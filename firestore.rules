@@ -1,0 +1,414 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email == 'thilakdc358@gmail.com' && request.auth.token.email_verified == true)
+      );
+    }
+
+    function isDoctor() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'doctor';
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidUserRole(data) {
+      return data.keys().hasAll(['uid', 'role', 'fullName', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'role', 'fullName', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.role in ['patient', 'doctor', 'admin'] &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPatient(data) {
+      return data.keys().hasAll(['patientId', 'uid', 'fullName', 'age', 'gender', 'email', 'phone', 'medicalCondition', 'registrationTimestamp']) &&
+        data.keys().hasOnly(['patientId', 'uid', 'fullName', 'age', 'gender', 'email', 'phone', 'medicalCondition', 'assignedDoctorId', 'assignedDoctorName', 'queueNumber', 'appointmentDate', 'registrationTimestamp']) &&
+        isValidId(data.patientId) &&
+        isValidId(data.uid) &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100 &&
+        data.age is int && data.age >= 0 && data.age <= 130 &&
+        data.gender in ['Female', 'Male', 'Other'] &&
+        data.email is string && data.email.size() <= 160 &&
+        data.phone is string && data.phone.size() >= 3 && data.phone.size() <= 30 &&
+        data.medicalCondition is string && data.medicalCondition.size() <= 400 &&
+        (!('assignedDoctorId' in data) || (data.assignedDoctorId is string && data.assignedDoctorId.size() <= 128)) &&
+        (!('assignedDoctorName' in data) || (data.assignedDoctorName is string && data.assignedDoctorName.size() <= 100)) &&
+        (!('queueNumber' in data) || (data.queueNumber is string && data.queueNumber.size() <= 32)) &&
+        (!('appointmentDate' in data) || (data.appointmentDate is string && data.appointmentDate.size() <= 32)) &&
+        data.registrationTimestamp is timestamp;
+    }
+
+    function isValidDoctor(data) {
+      return data.keys().hasAll(['doctorId', 'fullName', 'department', 'specialization', 'treatableConditions', 'availabilityStatus', 'currentPatientCount', 'maxCapacity', 'updatedAt']) &&
+        data.keys().hasOnly(['doctorId', 'fullName', 'department', 'specialization', 'treatableConditions', 'availabilityStatus', 'currentPatientCount', 'maxCapacity', 'updatedAt']) &&
+        isValidId(data.doctorId) &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100 &&
+        data.department is string && data.department.size() >= 2 && data.department.size() <= 80 &&
+        data.specialization is string && data.specialization.size() >= 2 && data.specialization.size() <= 100 &&
+        data.treatableConditions is string && data.treatableConditions.size() >= 2 && data.treatableConditions.size() <= 300 &&
+        data.availabilityStatus in ['Available', 'Busy', 'Unavailable'] &&
+        data.currentPatientCount is int && data.currentPatientCount >= 0 && data.currentPatientCount <= 500 &&
+        data.maxCapacity is int && data.maxCapacity >= 1 && data.maxCapacity <= 500 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDoctorAccount(data) {
+      return data.keys().hasAll(['doctorId', 'email', 'createdAt']) &&
+        data.keys().hasOnly(['doctorId', 'email', 'createdAt']) &&
+        isValidId(data.doctorId) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidQueueEntry(data) {
+      return data.keys().hasAll(['queueId', 'patientId', 'patientUid', 'patientName', 'age', 'medicalCondition', 'assignedDoctorId', 'assignedDoctorName', 'department', 'queueNumber', 'queueSeq', 'queueStatus', 'priority', 'timestamp', 'updatedAt']) &&
+        data.keys().hasOnly(['queueId', 'patientId', 'patientUid', 'patientName', 'age', 'medicalCondition', 'assignedDoctorId', 'assignedDoctorName', 'department', 'queueNumber', 'queueSeq', 'queueStatus', 'priority', 'timestamp', 'updatedAt']) &&
+        isValidId(data.queueId) &&
+        isValidId(data.patientId) &&
+        isValidId(data.patientUid) &&
+        data.patientName is string && data.patientName.size() >= 2 && data.patientName.size() <= 100 &&
+        data.age is int && data.age >= 0 && data.age <= 130 &&
+        data.medicalCondition is string && data.medicalCondition.size() <= 400 &&
+        isValidId(data.assignedDoctorId) &&
+        data.assignedDoctorName is string && data.assignedDoctorName.size() >= 2 && data.assignedDoctorName.size() <= 100 &&
+        data.department is string && data.department.size() >= 2 && data.department.size() <= 80 &&
+        data.queueNumber is string && data.queueNumber.size() >= 2 && data.queueNumber.size() <= 32 &&
+        data.queueSeq is int && data.queueSeq >= 1 &&
+        data.queueStatus in ['Waiting', 'In Consultation', 'Completed', 'Cancelled'] &&
+        data.priority in ['Normal', 'Emergency'] &&
+        data.timestamp is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidQueuePublic(data) {
+      return data.keys().hasAll(['queueId', 'patientUid', 'assignedDoctorId', 'assignedDoctorName', 'department', 'queueNumber', 'queueSeq', 'queueStatus', 'priority', 'timestamp', 'updatedAt']) &&
+        data.keys().hasOnly(['queueId', 'patientUid', 'assignedDoctorId', 'assignedDoctorName', 'department', 'queueNumber', 'queueSeq', 'queueStatus', 'priority', 'timestamp', 'updatedAt']) &&
+        isValidId(data.queueId) &&
+        isValidId(data.patientUid) &&
+        isValidId(data.assignedDoctorId) &&
+        data.assignedDoctorName is string && data.assignedDoctorName.size() >= 2 && data.assignedDoctorName.size() <= 100 &&
+        data.department is string && data.department.size() >= 2 && data.department.size() <= 80 &&
+        data.queueNumber is string && data.queueNumber.size() >= 2 && data.queueNumber.size() <= 32 &&
+        data.queueSeq is int && data.queueSeq >= 1 &&
+        data.queueStatus in ['Waiting', 'In Consultation', 'Completed', 'Cancelled'] &&
+        data.priority in ['Normal', 'Emergency'] &&
+        data.timestamp is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEmergencyCase(data) {
+      return data.keys().hasAll(['emergencyId', 'patientName', 'emergencyDescription', 'severityLevel', 'assignedDoctorId', 'assignedDoctorName', 'assignedDepartment', 'emergencyStatus', 'registrationTime', 'updatedAt']) &&
+        data.keys().hasOnly(['emergencyId', 'patientName', 'emergencyDescription', 'severityLevel', 'assignedDoctorId', 'assignedDoctorName', 'assignedDepartment', 'emergencyStatus', 'registrationTime', 'updatedAt']) &&
+        isValidId(data.emergencyId) &&
+        data.patientName is string && data.patientName.size() >= 2 && data.patientName.size() <= 100 &&
+        data.emergencyDescription is string && data.emergencyDescription.size() >= 3 && data.emergencyDescription.size() <= 500 &&
+        data.severityLevel in ['Critical', 'High', 'Moderate'] &&
+        isValidId(data.assignedDoctorId) &&
+        data.assignedDoctorName is string && data.assignedDoctorName.size() >= 2 && data.assignedDoctorName.size() <= 100 &&
+        data.assignedDepartment is string && data.assignedDepartment.size() >= 2 && data.assignedDepartment.size() <= 80 &&
+        data.emergencyStatus in ['Active', 'In Treatment', 'Stabilized', 'Resolved'] &&
+        data.registrationTime is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEmergencyFeed(data) {
+      return data.keys().hasAll(['emergencyId', 'severityLevel', 'assignedDepartment', 'emergencyStatus', 'registrationTime', 'updatedAt']) &&
+        data.keys().hasOnly(['emergencyId', 'severityLevel', 'assignedDepartment', 'emergencyStatus', 'registrationTime', 'updatedAt']) &&
+        isValidId(data.emergencyId) &&
+        data.severityLevel in ['Critical', 'High', 'Moderate'] &&
+        data.assignedDepartment is string && data.assignedDepartment.size() >= 2 && data.assignedDepartment.size() <= 80 &&
+        data.emergencyStatus in ['Active', 'In Treatment', 'Stabilized', 'Resolved'] &&
+        data.registrationTime is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCounter(data) {
+      return data.keys().hasAll(['nextSeq', 'updatedAt']) &&
+        data.keys().hasOnly(['nextSeq', 'updatedAt']) &&
+        data.nextSeq is int && data.nextSeq >= 1 &&
+        data.updatedAt is timestamp;
+    }
+
+    // Admins collection
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isValidId(uid) && isAdmin();
+    }
+
+    // User role registry (prevents self-assigned doctor/admin roles)
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isSignedIn() && isValidUserRole(incoming()) &&
+        incoming().uid == uid &&
+        incoming().createdAt == request.time &&
+        (
+          (isOwner(uid) && incoming().role == 'patient') ||
+          isAdmin()
+        );
+      allow update: if isValidId(uid) && isAdmin() && isValidUserRole(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    // Patients PII collection: isolated to owner patient, assigned doctor, and admin
+    match /patients/{patientId} {
+      allow get: if isValidId(patientId) && isSignedIn() && (
+        isAdmin() ||
+        existing().uid == request.auth.uid ||
+        (isDoctor() && existing().assignedDoctorId == request.auth.uid)
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        existing().uid == request.auth.uid ||
+        (isDoctor() && existing().assignedDoctorId == request.auth.uid)
+      );
+      allow create: if isValidId(patientId) && isSignedIn() && isValidPatient(incoming()) &&
+        incoming().registrationTimestamp == request.time &&
+        (
+          isAdmin() ||
+          (incoming().uid == request.auth.uid && patientId == request.auth.uid)
+        );
+      allow update: if isValidId(patientId) && isSignedIn() && isValidPatient(incoming()) &&
+        incoming().patientId == existing().patientId &&
+        incoming().uid == existing().uid &&
+        incoming().registrationTimestamp == existing().registrationTimestamp &&
+        (
+          isAdmin() ||
+          (
+            existing().uid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['assignedDoctorId', 'assignedDoctorName', 'queueNumber', 'appointmentDate', 'medicalCondition', 'phone'])
+          )
+        );
+      allow delete: if isValidId(patientId) && isAdmin();
+    }
+
+    // Doctors public professional directory
+    match /doctors/{doctorId} {
+      allow get: if isValidId(doctorId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isValidId(doctorId) && isAdmin() && isValidDoctor(incoming()) &&
+        incoming().doctorId == doctorId &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(doctorId) && isSignedIn() && isValidDoctor(incoming()) &&
+        incoming().doctorId == existing().doctorId &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isDoctor() && request.auth.uid == doctorId &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['availabilityStatus', 'currentPatientCount', 'updatedAt'])
+          ) ||
+          (
+            existing().availabilityStatus == 'Available' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['currentPatientCount', 'updatedAt']) &&
+            incoming().currentPatientCount == existing().currentPatientCount + 1 &&
+            incoming().currentPatientCount <= existing().maxCapacity
+          ) ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['currentPatientCount', 'updatedAt']) &&
+            incoming().currentPatientCount == existing().currentPatientCount - 1 &&
+            incoming().currentPatientCount >= 0 &&
+            exists(/databases/$(database)/documents/patients/$(request.auth.uid)) &&
+            get(/databases/$(database)/documents/patients/$(request.auth.uid)).data.assignedDoctorId == doctorId &&
+            get(/databases/$(database)/documents/patients/$(request.auth.uid)).data.queueNumber != '' &&
+            getAfter(/databases/$(database)/documents/patients/$(request.auth.uid)).data.queueNumber == ''
+          )
+        );
+      allow delete: if isValidId(doctorId) && isAdmin();
+    }
+
+    // Doctor PII email collection
+    match /doctor_accounts/{doctorId} {
+      allow get: if isValidId(doctorId) && (isOwner(doctorId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(doctorId) && isAdmin() && isValidDoctorAccount(incoming()) &&
+        incoming().doctorId == doctorId &&
+        incoming().createdAt == request.time;
+      allow update, delete: if isValidId(doctorId) && isAdmin();
+    }
+
+    // Full clinical queue records: owner patient, assigned doctor, or admin
+    match /queue/{queueId} {
+      allow get: if isValidId(queueId) && isSignedIn() && (
+        isAdmin() ||
+        existing().patientUid == request.auth.uid ||
+        (isDoctor() && existing().assignedDoctorId == request.auth.uid)
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        existing().patientUid == request.auth.uid ||
+        (isDoctor() && existing().assignedDoctorId == request.auth.uid)
+      );
+      allow create: if isValidId(queueId) && isSignedIn() && isValidQueueEntry(incoming()) &&
+        incoming().queueId == queueId &&
+        incoming().timestamp == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/doctors/$(incoming().assignedDoctorId)) &&
+        (
+          isAdmin() ||
+          (
+            incoming().patientUid == request.auth.uid &&
+            incoming().queueStatus == 'Waiting' &&
+            incoming().priority == 'Normal' &&
+            existsAfter(/databases/$(database)/documents/queue_public/$(queueId))
+          )
+        );
+      allow update: if isValidId(queueId) && isSignedIn() && isValidQueueEntry(incoming()) &&
+        incoming().queueId == existing().queueId &&
+        incoming().patientId == existing().patientId &&
+        incoming().patientUid == existing().patientUid &&
+        incoming().timestamp == existing().timestamp &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().queueStatus in ['Waiting', 'In Consultation'] &&
+            isDoctor() && existing().assignedDoctorId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['queueStatus', 'priority', 'updatedAt'])
+          ) ||
+          (
+            existing().queueStatus == 'Waiting' &&
+            existing().patientUid == request.auth.uid &&
+            incoming().queueStatus == 'Cancelled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['queueStatus', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(queueId) && isAdmin();
+    }
+
+    // Non-PII public queue slot counters
+    match /queue_public/{queueId} {
+      allow get: if isValidId(queueId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isValidId(queueId) && isSignedIn() && isValidQueuePublic(incoming()) &&
+        incoming().queueId == queueId &&
+        incoming().timestamp == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            incoming().patientUid == request.auth.uid &&
+            incoming().queueStatus == 'Waiting' &&
+            incoming().priority == 'Normal' &&
+            existsAfter(/databases/$(database)/documents/queue/$(queueId))
+          )
+        );
+      allow update: if isValidId(queueId) && isSignedIn() && isValidQueuePublic(incoming()) &&
+        incoming().queueId == existing().queueId &&
+        incoming().patientUid == existing().patientUid &&
+        incoming().timestamp == existing().timestamp &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().queueStatus in ['Waiting', 'In Consultation'] &&
+            isDoctor() && existing().assignedDoctorId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['queueStatus', 'priority', 'updatedAt'])
+          ) ||
+          (
+            existing().queueStatus == 'Waiting' &&
+            existing().patientUid == request.auth.uid &&
+            incoming().queueStatus == 'Cancelled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['queueStatus', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(queueId) && isAdmin();
+    }
+
+    // Full emergency records: restricted to assigned doctor and admins
+    match /emergencies/{emergencyId} {
+      allow get: if isValidId(emergencyId) && isSignedIn() && (
+        isAdmin() ||
+        (isDoctor() && existing().assignedDoctorId == request.auth.uid)
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        (isDoctor() && existing().assignedDoctorId == request.auth.uid)
+      );
+      allow create: if isValidId(emergencyId) && isSignedIn() && isValidEmergencyCase(incoming()) &&
+        incoming().emergencyId == emergencyId &&
+        incoming().registrationTime == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/doctors/$(incoming().assignedDoctorId)) &&
+        (isAdmin() || isDoctor());
+      allow update: if isValidId(emergencyId) && isSignedIn() && isValidEmergencyCase(incoming()) &&
+        incoming().emergencyId == existing().emergencyId &&
+        incoming().registrationTime == existing().registrationTime &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            existing().emergencyStatus != 'Resolved' &&
+            isDoctor() && existing().assignedDoctorId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['emergencyStatus', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(emergencyId) && isAdmin();
+    }
+
+    // Anonymized emergency feed for Patient Dashboard (no PII)
+    match /emergency_feed/{emergencyId} {
+      allow get: if isValidId(emergencyId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isValidId(emergencyId) && isSignedIn() && isValidEmergencyFeed(incoming()) &&
+        incoming().emergencyId == emergencyId &&
+        incoming().registrationTime == request.time &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isDoctor());
+      allow update: if isValidId(emergencyId) && isSignedIn() && isValidEmergencyFeed(incoming()) &&
+        incoming().emergencyId == existing().emergencyId &&
+        incoming().registrationTime == existing().registrationTime &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || isDoctor());
+      allow delete: if isValidId(emergencyId) && isAdmin();
+    }
+
+    // Atomic sequence counter for queue numbers
+    match /counters/{counterId} {
+      allow get: if isValidId(counterId) && isSignedIn();
+      allow create: if isValidId(counterId) && isSignedIn() && isValidCounter(incoming()) &&
+        incoming().nextSeq == 1 &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(counterId) && isSignedIn() && isValidCounter(incoming()) &&
+        incoming().nextSeq == existing().nextSeq + 1 &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Startup connectivity check document
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+  }
+}

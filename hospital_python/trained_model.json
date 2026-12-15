@@ -1,0 +1,930 @@
+{
+  "trained_at": "2026-12-11T14:22:48",
+  "dataset_file": "appointments_f622eab3.csv",
+  "engine": "Python L2 LogisticRegression (GD)",
+  "total_records": 200,
+  "supervised_records": 149,
+  "train_records": 119,
+  "test_records": 30,
+  "status_counts": {
+    "Scheduled": 51,
+    "No-show": 52,
+    "Cancelled": 51,
+    "Completed": 46
+  },
+  "reason_counts": {
+    "Therapy": 42,
+    "Consultation": 43,
+    "Emergency": 29,
+    "Checkup": 45,
+    "Follow-up": 41
+  },
+  "metrics": {
+    "accuracy_pct": 70.0,
+    "precision_pct": 70.4,
+    "recall_pct": 95.0,
+    "f1_score_pct": 80.8,
+    "baseline_disruption_pct": 69.7,
+    "confusion_matrix": {
+      "tp": 19,
+      "tn": 2,
+      "fp": 8,
+      "fn": 1
+    }
+  },
+  "weights": [
+    -0.5902232561087645,
+    0.09009576734871874,
+    0.43717304156959724,
+    0.5050657374284465,
+    -0.0623739981579463,
+    1.571482225397832,
+    0.13773785807853073,
+    0.03454416253204094,
+    0.5307175903716685,
+    0.23770677800805826,
+    -0.48782780127272146,
+    -0.4584655940013422
+  ],
+  "feature_weights": [
+    {
+      "feature": "Bias",
+      "weight": -0.5902
+    },
+    {
+      "feature": "Hour of Day (Centered)",
+      "weight": 0.0901
+    },
+    {
+      "feature": "Afternoon Slot (>=13:00)",
+      "weight": 0.4372
+    },
+    {
+      "feature": "Early Morning Slot (<=09:00)",
+      "weight": 0.5051
+    },
+    {
+      "feature": "Weekend Day",
+      "weight": -0.0624
+    },
+    {
+      "feature": "Patient Historical Disruption Rate",
+      "weight": 1.5715
+    },
+    {
+      "feature": "Doctor Historical Disruption Rate",
+      "weight": 0.1377
+    },
+    {
+      "feature": "Reason: Therapy",
+      "weight": 0.0345
+    },
+    {
+      "feature": "Reason: Consultation",
+      "weight": 0.5307
+    },
+    {
+      "feature": "Reason: Emergency",
+      "weight": 0.2377
+    },
+    {
+      "feature": "Reason: Checkup",
+      "weight": -0.4878
+    },
+    {
+      "feature": "Reason: Follow-up",
+      "weight": -0.4585
+    }
+  ],
+  "patient_risk_map": {
+    "P048": 0.679,
+    "P025": 0.879,
+    "P040": 0.479,
+    "P016": 0.879,
+    "P022": 0.8487,
+    "P029": 0.3992,
+    "P012": 0.9496,
+    "P026": 0.6279,
+    "P014": 0.479,
+    "P028": 0.679,
+    "P005": 0.8992,
+    "P049": 0.5658,
+    "P030": 0.8487,
+    "P046": 0.7983,
+    "P021": 0.679,
+    "P039": 0.879,
+    "P010": 0.7325,
+    "P034": 0.5987,
+    "P031": 0.5987,
+    "P032": 0.7325,
+    "P001": 0.7983,
+    "P045": 0.679,
+    "P024": 0.879,
+    "P020": 0.7983,
+    "P035": 0.5987,
+    "P033": 0.7983,
+    "P044": 0.8487,
+    "P013": 0.5658,
+    "P050": 0.679,
+    "P023": 0.6279,
+    "P017": 0.7325,
+    "P007": 0.879,
+    "P004": 0.465,
+    "P036": 0.5987,
+    "P018": 0.465,
+    "P041": 0.3487,
+    "P019": 0.7325,
+    "P047": 0.3487,
+    "P042": 0.5987,
+    "P011": 0.7983,
+    "P009": 0.7983,
+    "P038": 0.5987,
+    "P037": 0.7983
+  },
+  "doctor_risk_map": {
+    "D004": 0.8266,
+    "D006": 0.7274,
+    "D003": 0.6525,
+    "D010": 0.591,
+    "D007": 0.7092,
+    "D001": 0.7187,
+    "D009": 0.6994,
+    "D008": 0.6728,
+    "D005": 0.7829,
+    "D002": 0.578
+  },
+  "global_disruption_prior": 0.6975,
+  "hourly_distribution": [
+    {
+      "hour": "08:00",
+      "hour_num": 8,
+      "total_appointments": 21,
+      "completed": 4,
+      "noshow": 4,
+      "cancelled": 6,
+      "scheduled": 7,
+      "emergency_count": 1,
+      "crowd_band": "Moderate"
+    },
+    {
+      "hour": "09:00",
+      "hour_num": 9,
+      "total_appointments": 17,
+      "completed": 2,
+      "noshow": 6,
+      "cancelled": 5,
+      "scheduled": 4,
+      "emergency_count": 2,
+      "crowd_band": "Moderate"
+    },
+    {
+      "hour": "10:00",
+      "hour_num": 10,
+      "total_appointments": 19,
+      "completed": 5,
+      "noshow": 5,
+      "cancelled": 5,
+      "scheduled": 4,
+      "emergency_count": 2,
+      "crowd_band": "Moderate"
+    },
+    {
+      "hour": "11:00",
+      "hour_num": 11,
+      "total_appointments": 18,
+      "completed": 4,
+      "noshow": 5,
+      "cancelled": 3,
+      "scheduled": 6,
+      "emergency_count": 1,
+      "crowd_band": "Moderate"
+    },
+    {
+      "hour": "12:00",
+      "hour_num": 12,
+      "total_appointments": 21,
+      "completed": 9,
+      "noshow": 2,
+      "cancelled": 5,
+      "scheduled": 5,
+      "emergency_count": 4,
+      "crowd_band": "Moderate"
+    },
+    {
+      "hour": "13:00",
+      "hour_num": 13,
+      "total_appointments": 20,
+      "completed": 5,
+      "noshow": 5,
+      "cancelled": 5,
+      "scheduled": 5,
+      "emergency_count": 5,
+      "crowd_band": "Moderate"
+    },
+    {
+      "hour": "14:00",
+      "hour_num": 14,
+      "total_appointments": 20,
+      "completed": 4,
+      "noshow": 5,
+      "cancelled": 6,
+      "scheduled": 5,
+      "emergency_count": 1,
+      "crowd_band": "Moderate"
+    },
+    {
+      "hour": "15:00",
+      "hour_num": 15,
+      "total_appointments": 28,
+      "completed": 7,
+      "noshow": 8,
+      "cancelled": 8,
+      "scheduled": 5,
+      "emergency_count": 4,
+      "crowd_band": "High"
+    },
+    {
+      "hour": "16:00",
+      "hour_num": 16,
+      "total_appointments": 15,
+      "completed": 2,
+      "noshow": 4,
+      "cancelled": 5,
+      "scheduled": 4,
+      "emergency_count": 1,
+      "crowd_band": "Moderate"
+    },
+    {
+      "hour": "17:00",
+      "hour_num": 17,
+      "total_appointments": 21,
+      "completed": 4,
+      "noshow": 8,
+      "cancelled": 3,
+      "scheduled": 6,
+      "emergency_count": 8,
+      "crowd_band": "Moderate"
+    }
+  ],
+  "doctor_summary": [
+    {
+      "doctor_id": "D001",
+      "total_appointments": 25,
+      "completed": 6,
+      "noshow": 7,
+      "cancelled": 7,
+      "scheduled": 5,
+      "emergencies": 6,
+      "disruption_rate_pct": 56.0
+    },
+    {
+      "doctor_id": "D002",
+      "total_appointments": 21,
+      "completed": 5,
+      "noshow": 1,
+      "cancelled": 8,
+      "scheduled": 7,
+      "emergencies": 2,
+      "disruption_rate_pct": 42.9
+    },
+    {
+      "doctor_id": "D003",
+      "total_appointments": 22,
+      "completed": 6,
+      "noshow": 7,
+      "cancelled": 4,
+      "scheduled": 5,
+      "emergencies": 2,
+      "disruption_rate_pct": 50.0
+    },
+    {
+      "doctor_id": "D004",
+      "total_appointments": 14,
+      "completed": 3,
+      "noshow": 5,
+      "cancelled": 3,
+      "scheduled": 3,
+      "emergencies": 3,
+      "disruption_rate_pct": 57.1
+    },
+    {
+      "doctor_id": "D005",
+      "total_appointments": 29,
+      "completed": 4,
+      "noshow": 9,
+      "cancelled": 6,
+      "scheduled": 10,
+      "emergencies": 3,
+      "disruption_rate_pct": 51.7
+    },
+    {
+      "doctor_id": "D006",
+      "total_appointments": 24,
+      "completed": 5,
+      "noshow": 6,
+      "cancelled": 6,
+      "scheduled": 7,
+      "emergencies": 6,
+      "disruption_rate_pct": 50.0
+    },
+    {
+      "doctor_id": "D007",
+      "total_appointments": 13,
+      "completed": 5,
+      "noshow": 2,
+      "cancelled": 5,
+      "scheduled": 1,
+      "emergencies": 0,
+      "disruption_rate_pct": 53.8
+    },
+    {
+      "doctor_id": "D008",
+      "total_appointments": 16,
+      "completed": 4,
+      "noshow": 4,
+      "cancelled": 5,
+      "scheduled": 3,
+      "emergencies": 1,
+      "disruption_rate_pct": 56.2
+    },
+    {
+      "doctor_id": "D009",
+      "total_appointments": 17,
+      "completed": 3,
+      "noshow": 6,
+      "cancelled": 4,
+      "scheduled": 4,
+      "emergencies": 3,
+      "disruption_rate_pct": 58.8
+    },
+    {
+      "doctor_id": "D010",
+      "total_appointments": 19,
+      "completed": 5,
+      "noshow": 5,
+      "cancelled": 3,
+      "scheduled": 6,
+      "emergencies": 3,
+      "disruption_rate_pct": 42.1
+    }
+  ],
+  "reason_summary": [
+    {
+      "reason": "Therapy",
+      "total": 42,
+      "completed": 9,
+      "noshow": 15,
+      "cancelled": 10,
+      "scheduled": 8,
+      "disruption_rate_pct": 59.5
+    },
+    {
+      "reason": "Consultation",
+      "total": 43,
+      "completed": 4,
+      "noshow": 11,
+      "cancelled": 15,
+      "scheduled": 13,
+      "disruption_rate_pct": 60.5
+    },
+    {
+      "reason": "Emergency",
+      "total": 29,
+      "completed": 5,
+      "noshow": 10,
+      "cancelled": 8,
+      "scheduled": 6,
+      "disruption_rate_pct": 62.1
+    },
+    {
+      "reason": "Checkup",
+      "total": 45,
+      "completed": 16,
+      "noshow": 10,
+      "cancelled": 8,
+      "scheduled": 11,
+      "disruption_rate_pct": 40.0
+    },
+    {
+      "reason": "Follow-up",
+      "total": 41,
+      "completed": 12,
+      "noshow": 6,
+      "cancelled": 10,
+      "scheduled": 13,
+      "disruption_rate_pct": 39.0
+    }
+  ],
+  "scheduled_risk_watchlist": [
+    {
+      "appointment_id": "A134",
+      "patient_id": "P025",
+      "doctor_id": "D006",
+      "appointment_date": "2023-10-17",
+      "appointment_time": "15:15:00",
+      "reason_for_visit": "Consultation",
+      "disruption_risk_pct": 87.1,
+      "risk_band": "High"
+    },
+    {
+      "appointment_id": "A118",
+      "patient_id": "P024",
+      "doctor_id": "D003",
+      "appointment_date": "2023-08-09",
+      "appointment_time": "8:15:00",
+      "reason_for_visit": "Consultation",
+      "disruption_risk_pct": 86.4,
+      "risk_band": "High"
+    },
+    {
+      "appointment_id": "A185",
+      "patient_id": "P009",
+      "doctor_id": "D009",
+      "appointment_date": "2023-03-21",
+      "appointment_time": "14:00:00",
+      "reason_for_visit": "Consultation",
+      "disruption_risk_pct": 85.4,
+      "risk_band": "High"
+    },
+    {
+      "appointment_id": "A038",
+      "patient_id": "P037",
+      "doctor_id": "D009",
+      "appointment_date": "2023-02-23",
+      "appointment_time": "13:00:00",
+      "reason_for_visit": "Consultation",
+      "disruption_risk_pct": 85.2,
+      "risk_band": "High"
+    },
+    {
+      "appointment_id": "A126",
+      "patient_id": "P025",
+      "doctor_id": "D010",
+      "appointment_date": "2023-11-02",
+      "appointment_time": "9:45:00",
+      "reason_for_visit": "Emergency",
+      "disruption_risk_pct": 82.7,
+      "risk_band": "High"
+    },
+    {
+      "appointment_id": "A017",
+      "patient_id": "P037",
+      "doctor_id": "D009",
+      "appointment_date": "2023-07-11",
+      "appointment_time": "17:00:00",
+      "reason_for_visit": "Emergency",
+      "disruption_risk_pct": 82.1,
+      "risk_band": "High"
+    },
+    {
+      "appointment_id": "A084",
+      "patient_id": "P035",
+      "doctor_id": "D006",
+      "appointment_date": "2023-05-31",
+      "appointment_time": "16:00:00",
+      "reason_for_visit": "Consultation",
+      "disruption_risk_pct": 81.6,
+      "risk_band": "High"
+    },
+    {
+      "appointment_id": "A045",
+      "patient_id": "P010",
+      "doctor_id": "D006",
+      "appointment_date": "2023-09-28",
+      "appointment_time": "17:00:00",
+      "reason_for_visit": "Emergency",
+      "disruption_risk_pct": 80.6,
+      "risk_band": "High"
+    },
+    {
+      "appointment_id": "A080",
+      "patient_id": "P031",
+      "doctor_id": "D005",
+      "appointment_date": "2023-06-26",
+      "appointment_time": "8:30:00",
+      "reason_for_visit": "Consultation",
+      "disruption_risk_pct": 80.6,
+      "risk_band": "High"
+    },
+    {
+      "appointment_id": "A110",
+      "patient_id": "P049",
+      "doctor_id": "D005",
+      "appointment_date": "2023-07-19",
+      "appointment_time": "14:30:00",
+      "reason_for_visit": "Consultation",
+      "disruption_risk_pct": 80.4,
+      "risk_band": "High"
+    },
+    {
+      "appointment_id": "A016",
+      "patient_id": "P016",
+      "doctor_id": "D008",
+      "appointment_date": "2023-06-30",
+      "appointment_time": "11:00:00",
+      "reason_for_visit": "Consultation",
+      "disruption_risk_pct": 80.2,
+      "risk_band": "High"
+    },
+    {
+      "appointment_id": "A148",
+      "patient_id": "P031",
+      "doctor_id": "D002",
+      "appointment_date": "2023-12-06",
+      "appointment_time": "8:30:00",
+      "reason_for_visit": "Consultation",
+      "disruption_risk_pct": 80.1,
+      "risk_band": "High"
+    },
+    {
+      "appointment_id": "A037",
+      "patient_id": "P030",
+      "doctor_id": "D004",
+      "appointment_date": "2023-03-28",
+      "appointment_time": "11:00:00",
+      "reason_for_visit": "Consultation",
+      "disruption_risk_pct": 79.7,
+      "risk_band": "High"
+    },
+    {
+      "appointment_id": "A135",
+      "patient_id": "P022",
+      "doctor_id": "D005",
+      "appointment_date": "2023-09-09",
+      "appointment_time": "16:30:00",
+      "reason_for_visit": "Therapy",
+      "disruption_risk_pct": 79.1,
+      "risk_band": "High"
+    },
+    {
+      "appointment_id": "A151",
+      "patient_id": "P016",
+      "doctor_id": "D002",
+      "appointment_date": "2023-01-28",
+      "appointment_time": "9:15:00",
+      "reason_for_visit": "Therapy",
+      "disruption_risk_pct": 78.5,
+      "risk_band": "High"
+    },
+    {
+      "appointment_id": "A007",
+      "patient_id": "P001",
+      "doctor_id": "D007",
+      "appointment_date": "2023-04-09",
+      "appointment_time": "10:30:00",
+      "reason_for_visit": "Consultation",
+      "disruption_risk_pct": 76.8,
+      "risk_band": "High"
+    },
+    {
+      "appointment_id": "A161",
+      "patient_id": "P045",
+      "doctor_id": "D005",
+      "appointment_date": "2023-06-17",
+      "appointment_time": "10:45:00",
+      "reason_for_visit": "Consultation",
+      "disruption_risk_pct": 73.4,
+      "risk_band": "High"
+    },
+    {
+      "appointment_id": "A092",
+      "patient_id": "P026",
+      "doctor_id": "D001",
+      "appointment_date": "2023-01-30",
+      "appointment_time": "14:15:00",
+      "reason_for_visit": "Therapy",
+      "disruption_risk_pct": 73.2,
+      "risk_band": "High"
+    },
+    {
+      "appointment_id": "A001",
+      "patient_id": "P034",
+      "doctor_id": "D009",
+      "appointment_date": "2023-08-09",
+      "appointment_time": "15:15:00",
+      "reason_for_visit": "Therapy",
+      "disruption_risk_pct": 72.6,
+      "risk_band": "High"
+    },
+    {
+      "appointment_id": "A027",
+      "patient_id": "P005",
+      "doctor_id": "D005",
+      "appointment_date": "2023-11-14",
+      "appointment_time": "12:45:00",
+      "reason_for_visit": "Therapy",
+      "disruption_risk_pct": 72.4,
+      "risk_band": "High"
+    },
+    {
+      "appointment_id": "A101",
+      "patient_id": "P036",
+      "doctor_id": "D001",
+      "appointment_date": "2023-09-21",
+      "appointment_time": "13:15:00",
+      "reason_for_visit": "Therapy",
+      "disruption_risk_pct": 71.9,
+      "risk_band": "High"
+    },
+    {
+      "appointment_id": "A189",
+      "patient_id": "P005",
+      "doctor_id": "D010",
+      "appointment_date": "2023-10-05",
+      "appointment_time": "13:30:00",
+      "reason_for_visit": "Follow-up",
+      "disruption_risk_pct": 71.1,
+      "risk_band": "High"
+    },
+    {
+      "appointment_id": "A071",
+      "patient_id": "P001",
+      "doctor_id": "D006",
+      "appointment_date": "2023-01-26",
+      "appointment_time": "17:00:00",
+      "reason_for_visit": "Follow-up",
+      "disruption_risk_pct": 69.7,
+      "risk_band": "Moderate"
+    },
+    {
+      "appointment_id": "A100",
+      "patient_id": "P029",
+      "doctor_id": "D006",
+      "appointment_date": "2023-03-02",
+      "appointment_time": "8:00:00",
+      "reason_for_visit": "Emergency",
+      "disruption_risk_pct": 69.2,
+      "risk_band": "Moderate"
+    },
+    {
+      "appointment_id": "A009",
+      "patient_id": "P039",
+      "doctor_id": "D010",
+      "appointment_date": "2023-03-05",
+      "appointment_time": "13:45:00",
+      "reason_for_visit": "Follow-up",
+      "disruption_risk_pct": 69.1,
+      "risk_band": "Moderate"
+    },
+    {
+      "appointment_id": "A145",
+      "patient_id": "P007",
+      "doctor_id": "D002",
+      "appointment_date": "2023-11-11",
+      "appointment_time": "14:45:00",
+      "reason_for_visit": "Checkup",
+      "disruption_risk_pct": 68.9,
+      "risk_band": "Moderate"
+    },
+    {
+      "appointment_id": "A068",
+      "patient_id": "P037",
+      "doctor_id": "D005",
+      "appointment_date": "2023-03-14",
+      "appointment_time": "15:00:00",
+      "reason_for_visit": "Checkup",
+      "disruption_risk_pct": 68.5,
+      "risk_band": "Moderate"
+    },
+    {
+      "appointment_id": "A106",
+      "patient_id": "P037",
+      "doctor_id": "D005",
+      "appointment_date": "2023-10-29",
+      "appointment_time": "11:15:00",
+      "reason_for_visit": "Therapy",
+      "disruption_risk_pct": 67.4,
+      "risk_band": "Moderate"
+    },
+    {
+      "appointment_id": "A072",
+      "patient_id": "P033",
+      "doctor_id": "D002",
+      "appointment_date": "2023-06-12",
+      "appointment_time": "13:30:00",
+      "reason_for_visit": "Checkup",
+      "disruption_risk_pct": 67.1,
+      "risk_band": "Moderate"
+    },
+    {
+      "appointment_id": "A042",
+      "patient_id": "P036",
+      "doctor_id": "D001",
+      "appointment_date": "2023-03-21",
+      "appointment_time": "11:15:00",
+      "reason_for_visit": "Emergency",
+      "disruption_risk_pct": 66.1,
+      "risk_band": "Moderate"
+    },
+    {
+      "appointment_id": "A006",
+      "patient_id": "P045",
+      "doctor_id": "D006",
+      "appointment_date": "2023-06-19",
+      "appointment_time": "16:15:00",
+      "reason_for_visit": "Checkup",
+      "disruption_risk_pct": 64.5,
+      "risk_band": "Moderate"
+    },
+    {
+      "appointment_id": "A063",
+      "patient_id": "P050",
+      "doctor_id": "D004",
+      "appointment_date": "2023-06-29",
+      "appointment_time": "9:00:00",
+      "reason_for_visit": "Follow-up",
+      "disruption_risk_pct": 64.2,
+      "risk_band": "Moderate"
+    },
+    {
+      "appointment_id": "A195",
+      "patient_id": "P048",
+      "doctor_id": "D010",
+      "appointment_date": "2023-08-19",
+      "appointment_time": "17:15:00",
+      "reason_for_visit": "Checkup",
+      "disruption_risk_pct": 63.1,
+      "risk_band": "Moderate"
+    },
+    {
+      "appointment_id": "A187",
+      "patient_id": "P027",
+      "doctor_id": "D003",
+      "appointment_date": "2023-02-13",
+      "appointment_time": "12:30:00",
+      "reason_for_visit": "Consultation",
+      "disruption_risk_pct": 62.3,
+      "risk_band": "Moderate"
+    },
+    {
+      "appointment_id": "A111",
+      "patient_id": "P035",
+      "doctor_id": "D010",
+      "appointment_date": "2023-05-22",
+      "appointment_time": "15:30:00",
+      "reason_for_visit": "Follow-up",
+      "disruption_risk_pct": 61.4,
+      "risk_band": "Moderate"
+    },
+    {
+      "appointment_id": "A039",
+      "patient_id": "P023",
+      "doctor_id": "D002",
+      "appointment_date": "2023-04-17",
+      "appointment_time": "8:00:00",
+      "reason_for_visit": "Follow-up",
+      "disruption_risk_pct": 61.1,
+      "risk_band": "Moderate"
+    },
+    {
+      "appointment_id": "A167",
+      "patient_id": "P035",
+      "doctor_id": "D001",
+      "appointment_date": "2023-11-15",
+      "appointment_time": "8:15:00",
+      "reason_for_visit": "Follow-up",
+      "disruption_risk_pct": 60.4,
+      "risk_band": "Moderate"
+    },
+    {
+      "appointment_id": "A035",
+      "patient_id": "P036",
+      "doctor_id": "D003",
+      "appointment_date": "2023-04-18",
+      "appointment_time": "8:45:00",
+      "reason_for_visit": "Follow-up",
+      "disruption_risk_pct": 60.2,
+      "risk_band": "Moderate"
+    },
+    {
+      "appointment_id": "A109",
+      "patient_id": "P035",
+      "doctor_id": "D005",
+      "appointment_date": "2023-07-29",
+      "appointment_time": "14:00:00",
+      "reason_for_visit": "Follow-up",
+      "disruption_risk_pct": 60.1,
+      "risk_band": "Moderate"
+    },
+    {
+      "appointment_id": "A054",
+      "patient_id": "P016",
+      "doctor_id": "D008",
+      "appointment_date": "2023-12-16",
+      "appointment_time": "11:45:00",
+      "reason_for_visit": "Follow-up",
+      "disruption_risk_pct": 58.5,
+      "risk_band": "Moderate"
+    },
+    {
+      "appointment_id": "A172",
+      "patient_id": "P018",
+      "doctor_id": "D006",
+      "appointment_date": "2023-03-09",
+      "appointment_time": "16:15:00",
+      "reason_for_visit": "Checkup",
+      "disruption_risk_pct": 56.5,
+      "risk_band": "Moderate"
+    },
+    {
+      "appointment_id": "A013",
+      "patient_id": "P003",
+      "doctor_id": "D002",
+      "appointment_date": "2023-08-16",
+      "appointment_time": "12:00:00",
+      "reason_for_visit": "Emergency",
+      "disruption_risk_pct": 54.9,
+      "risk_band": "Moderate"
+    },
+    {
+      "appointment_id": "A190",
+      "patient_id": "P029",
+      "doctor_id": "D003",
+      "appointment_date": "2023-11-16",
+      "appointment_time": "15:15:00",
+      "reason_for_visit": "Checkup",
+      "disruption_risk_pct": 53.3,
+      "risk_band": "Moderate"
+    },
+    {
+      "appointment_id": "A032",
+      "patient_id": "P048",
+      "doctor_id": "D005",
+      "appointment_date": "2023-11-06",
+      "appointment_time": "10:45:00",
+      "reason_for_visit": "Checkup",
+      "disruption_risk_pct": 51.5,
+      "risk_band": "Moderate"
+    },
+    {
+      "appointment_id": "A055",
+      "patient_id": "P002",
+      "doctor_id": "D010",
+      "appointment_date": "2023-10-06",
+      "appointment_time": "17:30:00",
+      "reason_for_visit": "Checkup",
+      "disruption_risk_pct": 50.1,
+      "risk_band": "Moderate"
+    },
+    {
+      "appointment_id": "A194",
+      "patient_id": "P008",
+      "doctor_id": "D002",
+      "appointment_date": "2023-04-06",
+      "appointment_time": "12:45:00",
+      "reason_for_visit": "Therapy",
+      "disruption_risk_pct": 49.9,
+      "risk_band": "Low"
+    },
+    {
+      "appointment_id": "A070",
+      "patient_id": "P003",
+      "doctor_id": "D003",
+      "appointment_date": "2023-08-26",
+      "appointment_time": "17:00:00",
+      "reason_for_visit": "Follow-up",
+      "disruption_risk_pct": 49.4,
+      "risk_band": "Low"
+    },
+    {
+      "appointment_id": "A170",
+      "patient_id": "P043",
+      "doctor_id": "D005",
+      "appointment_date": "2023-03-03",
+      "appointment_time": "9:00:00",
+      "reason_for_visit": "Checkup",
+      "disruption_risk_pct": 48.8,
+      "risk_band": "Low"
+    },
+    {
+      "appointment_id": "A056",
+      "patient_id": "P049",
+      "doctor_id": "D004",
+      "appointment_date": "2023-01-02",
+      "appointment_time": "12:45:00",
+      "reason_for_visit": "Checkup",
+      "disruption_risk_pct": 48.1,
+      "risk_band": "Low"
+    },
+    {
+      "appointment_id": "A067",
+      "patient_id": "P043",
+      "doctor_id": "D001",
+      "appointment_date": "2023-08-10",
+      "appointment_time": "11:00:00",
+      "reason_for_visit": "Follow-up",
+      "disruption_risk_pct": 37.8,
+      "risk_band": "Low"
+    },
+    {
+      "appointment_id": "A082",
+      "patient_id": "P002",
+      "doctor_id": "D008",
+      "appointment_date": "2023-01-20",
+      "appointment_time": "10:45:00",
+      "reason_for_visit": "Follow-up",
+      "disruption_risk_pct": 37.3,
+      "risk_band": "Low"
+    }
+  ]
+}

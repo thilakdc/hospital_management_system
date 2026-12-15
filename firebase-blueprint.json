@@ -1,0 +1,187 @@
+{
+  "entities": {
+    "UserRole": {
+      "title": "UserRole",
+      "description": "Role assignment and display identity for authenticated hospital users.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["patient", "doctor", "admin"] },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role", "fullName", "createdAt"]
+    },
+    "Patient": {
+      "title": "Patient",
+      "description": "Private patient profile, medical condition, and current queue assignment.",
+      "type": "object",
+      "properties": {
+        "patientId": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "age": { "type": "integer" },
+        "gender": { "type": "string", "enum": ["Female", "Male", "Other"] },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "minLength": 3, "maxLength": 30 },
+        "medicalCondition": { "type": "string", "maxLength": 400 },
+        "assignedDoctorId": { "type": "string", "maxLength": 128 },
+        "assignedDoctorName": { "type": "string", "maxLength": 100 },
+        "queueNumber": { "type": "string", "maxLength": 32 },
+        "appointmentDate": { "type": "string", "maxLength": 32 },
+        "registrationTimestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["patientId", "uid", "fullName", "age", "gender", "email", "phone", "medicalCondition", "registrationTimestamp"]
+    },
+    "Doctor": {
+      "title": "Doctor",
+      "description": "Hospital doctor directory profile, specialization, availability, and patient load.",
+      "type": "object",
+      "properties": {
+        "doctorId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "department": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "specialization": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "treatableConditions": { "type": "string", "minLength": 2, "maxLength": 300 },
+        "availabilityStatus": { "type": "string", "enum": ["Available", "Busy", "Unavailable"] },
+        "currentPatientCount": { "type": "integer" },
+        "maxCapacity": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["doctorId", "fullName", "department", "specialization", "treatableConditions", "availabilityStatus", "currentPatientCount", "maxCapacity", "updatedAt"]
+    },
+    "DoctorAccount": {
+      "title": "DoctorAccount",
+      "description": "Isolated PII record holding registered doctor work email.",
+      "type": "object",
+      "properties": {
+        "doctorId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["doctorId", "email", "createdAt"]
+    },
+    "QueueEntry": {
+      "title": "QueueEntry",
+      "description": "Private clinical queue ticket visible only to owning patient, assigned doctor, and admin.",
+      "type": "object",
+      "properties": {
+        "queueId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "patientId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "patientUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "patientName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "age": { "type": "integer" },
+        "medicalCondition": { "type": "string", "maxLength": 400 },
+        "assignedDoctorId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assignedDoctorName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "department": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "queueNumber": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "queueSeq": { "type": "integer" },
+        "queueStatus": { "type": "string", "enum": ["Waiting", "In Consultation", "Completed", "Cancelled"] },
+        "priority": { "type": "string", "enum": ["Normal", "Emergency"] },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["queueId", "patientId", "patientUid", "patientName", "age", "medicalCondition", "assignedDoctorId", "assignedDoctorName", "department", "queueNumber", "queueSeq", "queueStatus", "priority", "timestamp", "updatedAt"]
+    },
+    "QueuePublicSlot": {
+      "title": "QueuePublicSlot",
+      "description": "Non-PII queue slot token used to compute waiting totals and ahead-of-you counts without exposing patient identity.",
+      "type": "object",
+      "properties": {
+        "queueId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "patientUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assignedDoctorId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assignedDoctorName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "department": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "queueNumber": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "queueSeq": { "type": "integer" },
+        "queueStatus": { "type": "string", "enum": ["Waiting", "In Consultation", "Completed", "Cancelled"] },
+        "priority": { "type": "string", "enum": ["Normal", "Emergency"] },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["queueId", "patientUid", "assignedDoctorId", "assignedDoctorName", "department", "queueNumber", "queueSeq", "queueStatus", "priority", "timestamp", "updatedAt"]
+    },
+    "EmergencyCase": {
+      "title": "EmergencyCase",
+      "description": "Full emergency clinical case visible only to assigned doctor and hospital administrators.",
+      "type": "object",
+      "properties": {
+        "emergencyId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "patientName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "emergencyDescription": { "type": "string", "minLength": 3, "maxLength": 500 },
+        "severityLevel": { "type": "string", "enum": ["Critical", "High", "Moderate"] },
+        "assignedDoctorId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assignedDoctorName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "assignedDepartment": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "emergencyStatus": { "type": "string", "enum": ["Active", "In Treatment", "Stabilized", "Resolved"] },
+        "registrationTime": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["emergencyId", "patientName", "emergencyDescription", "severityLevel", "assignedDoctorId", "assignedDoctorName", "assignedDepartment", "emergencyStatus", "registrationTime", "updatedAt"]
+    },
+    "EmergencyPublicFeed": {
+      "title": "EmergencyPublicFeed",
+      "description": "Privacy-safe emergency status summary for Patient Dashboard without personal names or medical notes.",
+      "type": "object",
+      "properties": {
+        "emergencyId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "severityLevel": { "type": "string", "enum": ["Critical", "High", "Moderate"] },
+        "assignedDepartment": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "emergencyStatus": { "type": "string", "enum": ["Active", "In Treatment", "Stabilized", "Resolved"] },
+        "registrationTime": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["emergencyId", "severityLevel", "assignedDepartment", "emergencyStatus", "registrationTime", "updatedAt"]
+    },
+    "QueueCounter": {
+      "title": "QueueCounter",
+      "description": "Atomic sequence counter preventing duplicate queue numbers.",
+      "type": "object",
+      "properties": {
+        "nextSeq": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["nextSeq", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserRole" },
+      "description": "Authenticated user role assignments."
+    },
+    "/patients/{patientId}": {
+      "schema": { "$ref": "#/entities/Patient" },
+      "description": "Private patient medical and queue profiles."
+    },
+    "/doctors/{doctorId}": {
+      "schema": { "$ref": "#/entities/Doctor" },
+      "description": "Public hospital doctor directory and availability."
+    },
+    "/doctor_accounts/{doctorId}": {
+      "schema": { "$ref": "#/entities/DoctorAccount" },
+      "description": "Restricted PII contact emails for authorized doctors."
+    },
+    "/queue/{queueId}": {
+      "schema": { "$ref": "#/entities/QueueEntry" },
+      "description": "Full clinical queue records protected per patient and assigned doctor."
+    },
+    "/queue_public/{queueId}": {
+      "schema": { "$ref": "#/entities/QueuePublicSlot" },
+      "description": "Non-PII live queue counters and slot status."
+    },
+    "/emergencies/{emergencyId}": {
+      "schema": { "$ref": "#/entities/EmergencyCase" },
+      "description": "Full emergency trauma records restricted to staff and admins."
+    },
+    "/emergency_feed/{emergencyId}": {
+      "schema": { "$ref": "#/entities/EmergencyPublicFeed" },
+      "description": "Anonymized active emergency board for patient waiting overview."
+    },
+    "/counters/{counterId}": {
+      "schema": { "$ref": "#/entities/QueueCounter" },
+      "description": "Atomic sequential queue number allocator."
+    }
+  }
+}

@@ -1,0 +1,2479 @@
+{
+  "model_version": "3.0.0",
+  "trained_at": "2026-12-13T08:07:27",
+  "sklearn_enabled": false,
+  "total_unique_clinical_records": 366996,
+  "datasets_trained": 8,
+  "disease_symptom_profiles": {
+    "source_files": [
+      {
+        "file": "Disease_symptom_and_patient_profile_dataset_79cd5314.csv",
+        "rows": 349
+      },
+      {
+        "file": "Disease_symptom_and_patient_profile_dataset__1__79cd5314.csv",
+        "rows": 349
+      }
+    ],
+    "deduplicated_records": 300,
+    "unique_diseases": 116,
+    "outcome_positive_count": 157,
+    "risk_classifier": {
+      "engine": "Python L2 LogisticRegression",
+      "training_accuracy_pct": 70.3,
+      "features": [
+        "Bias",
+        "Fever",
+        "Cough",
+        "Fatigue",
+        "Difficulty Breathing",
+        "Age (Standardized)",
+        "Blood Pressure High",
+        "Blood Pressure Low",
+        "Cholesterol High"
+      ],
+      "weights": [
+        -1.1128,
+        0.55128,
+        -0.12078,
+        0.52273,
+        0.21996,
+        -0.00202,
+        0.34078,
+        -0.26239,
+        0.95415
+      ]
+    },
+    "diseases": [
+      {
+        "disease": "Acne",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 40.0,
+        "department_id": "DEPT-FTK",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Allergic Rhinitis",
+        "sample_count": 6,
+        "positive_rate": 0.167,
+        "avg_age": 40.3,
+        "department_id": "DEPT-FTK",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.357,
+          "cough": 0.643,
+          "fatigue": 0.643,
+          "difficulty_breathing": 0.071,
+          "bp_high": 0.5,
+          "bp_low": 0.214,
+          "cholesterol_high": 0.214
+        }
+      },
+      {
+        "disease": "Alzheimer's Disease",
+        "sample_count": 3,
+        "positive_rate": 0.667,
+        "avg_age": 66.7,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.375,
+          "cough": 0.375,
+          "fatigue": 0.625,
+          "difficulty_breathing": 0.125,
+          "bp_high": 0.625,
+          "bp_low": 0.125,
+          "cholesterol_high": 0.625
+        }
+      },
+      {
+        "disease": "Anemia",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 50.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Anxiety Disorders",
+        "sample_count": 6,
+        "positive_rate": 0.5,
+        "avg_age": 43.2,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.5,
+          "cough": 0.5,
+          "fatigue": 0.5,
+          "difficulty_breathing": 0.214,
+          "bp_high": 0.357,
+          "bp_low": 0.214,
+          "cholesterol_high": 0.357
+        }
+      },
+      {
+        "disease": "Appendicitis",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 55.0,
+        "department_id": "DEPT-EMG",
+        "urgency_hint": "Urgent Emergency",
+        "symptom_probs": {
+          "fever": 0.75,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Asthma",
+        "sample_count": 16,
+        "positive_rate": 0.75,
+        "avg_age": 37.4,
+        "department_id": "DEPT-EMG",
+        "urgency_hint": "Urgent Emergency",
+        "symptom_probs": {
+          "fever": 0.735,
+          "cough": 0.676,
+          "fatigue": 0.559,
+          "difficulty_breathing": 0.912,
+          "bp_high": 0.265,
+          "bp_low": 0.088,
+          "cholesterol_high": 0.324
+        }
+      },
+      {
+        "disease": "Atherosclerosis",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 35.0,
+        "department_id": "DEPT-CRD",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Autism Spectrum Disorder (ASD)",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 45.0,
+        "department_id": "DEPT-PED",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Bipolar Disorder",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 30.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Bladder Cancer",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 65.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Brain Tumor",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 40.0,
+        "department_id": "DEPT-EMG",
+        "urgency_hint": "Urgent Emergency",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Breast Cancer",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 60.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Bronchitis",
+        "sample_count": 7,
+        "positive_rate": 0.571,
+        "avg_age": 46.4,
+        "department_id": "DEPT-EMG",
+        "urgency_hint": "Urgent Emergency",
+        "symptom_probs": {
+          "fever": 0.688,
+          "cough": 0.688,
+          "fatigue": 0.688,
+          "difficulty_breathing": 0.938,
+          "bp_high": 0.688,
+          "bp_low": 0.188,
+          "cholesterol_high": 0.562
+        }
+      },
+      {
+        "disease": "Cataracts",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 45.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Cerebral Palsy",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 30.0,
+        "department_id": "DEPT-EMG",
+        "urgency_hint": "Urgent Emergency",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.75,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Chickenpox",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 40.0,
+        "department_id": "DEPT-PED",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.75,
+          "fatigue": 0.25,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Cholecystitis",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 70.0,
+        "department_id": "DEPT-EMG",
+        "urgency_hint": "Urgent Emergency",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Cholera",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 50.0,
+        "department_id": "DEPT-EMG",
+        "urgency_hint": "Urgent Emergency",
+        "symptom_probs": {
+          "fever": 0.75,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.75,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Chronic Kidney Disease",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 60.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Chronic Obstructive Pulmonary Disease (COPD)",
+        "sample_count": 2,
+        "positive_rate": 0.5,
+        "avg_age": 67.5,
+        "department_id": "DEPT-EMG",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.5,
+          "cough": 0.5,
+          "fatigue": 0.833,
+          "difficulty_breathing": 0.833,
+          "bp_high": 0.5,
+          "bp_low": 0.167,
+          "cholesterol_high": 0.833
+        }
+      },
+      {
+        "disease": "Chronic Obstructive Pulmonary...",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 35.0,
+        "department_id": "DEPT-EMG",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.75,
+          "cough": 0.75,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.75,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Cirrhosis",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 35.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Colorectal Cancer",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 30.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Common Cold",
+        "sample_count": 6,
+        "positive_rate": 0.167,
+        "avg_age": 36.2,
+        "department_id": "DEPT-FTK",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.643,
+          "cough": 0.5,
+          "fatigue": 0.643,
+          "difficulty_breathing": 0.357,
+          "bp_high": 0.5,
+          "bp_low": 0.214,
+          "cholesterol_high": 0.357
+        }
+      },
+      {
+        "disease": "Conjunctivitis (Pink Eye)",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 35.0,
+        "department_id": "DEPT-FTK",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.75,
+          "fatigue": 0.25,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Coronary Artery Disease",
+        "sample_count": 3,
+        "positive_rate": 0.667,
+        "avg_age": 51.7,
+        "department_id": "DEPT-CRD",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.375,
+          "cough": 0.375,
+          "fatigue": 0.625,
+          "difficulty_breathing": 0.125,
+          "bp_high": 0.625,
+          "bp_low": 0.125,
+          "cholesterol_high": 0.625
+        }
+      },
+      {
+        "disease": "Crohn's Disease",
+        "sample_count": 5,
+        "positive_rate": 0.4,
+        "avg_age": 47.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.583,
+          "cough": 0.417,
+          "fatigue": 0.917,
+          "difficulty_breathing": 0.083,
+          "bp_high": 0.583,
+          "bp_low": 0.083,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Cystic Fibrosis",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 40.0,
+        "department_id": "DEPT-EMG",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.75,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Dementia",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 65.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Dengue Fever",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 30.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.75,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Depression",
+        "sample_count": 6,
+        "positive_rate": 0.5,
+        "avg_age": 39.8,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.357,
+          "cough": 0.357,
+          "fatigue": 0.643,
+          "difficulty_breathing": 0.357,
+          "bp_high": 0.5,
+          "bp_low": 0.214,
+          "cholesterol_high": 0.5
+        }
+      },
+      {
+        "disease": "Diabetes",
+        "sample_count": 10,
+        "positive_rate": 0.5,
+        "avg_age": 47.4,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.5,
+          "cough": 0.5,
+          "fatigue": 0.591,
+          "difficulty_breathing": 0.136,
+          "bp_high": 0.409,
+          "bp_low": 0.136,
+          "cholesterol_high": 0.682
+        }
+      },
+      {
+        "disease": "Diverticulitis",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 65.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Down Syndrome",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 50.0,
+        "department_id": "DEPT-PED",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Eating Disorders (Anorexia,...",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 40.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Ebola Virus",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 50.0,
+        "department_id": "DEPT-EMG",
+        "urgency_hint": "Urgent Emergency",
+        "symptom_probs": {
+          "fever": 0.75,
+          "cough": 0.75,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.75,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Eczema",
+        "sample_count": 6,
+        "positive_rate": 0.5,
+        "avg_age": 32.5,
+        "department_id": "DEPT-FTK",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.357,
+          "cough": 0.643,
+          "fatigue": 0.357,
+          "difficulty_breathing": 0.071,
+          "bp_high": 0.643,
+          "bp_low": 0.071,
+          "cholesterol_high": 0.5
+        }
+      },
+      {
+        "disease": "Endometriosis",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 50.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.75,
+          "cough": 0.25,
+          "fatigue": 0.25,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Epilepsy",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 35.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Esophageal Cancer",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 55.0,
+        "department_id": "DEPT-EMG",
+        "urgency_hint": "Urgent Emergency",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Fibromyalgia",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 40.0,
+        "department_id": "DEPT-ORT",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Gastroenteritis",
+        "sample_count": 6,
+        "positive_rate": 0.5,
+        "avg_age": 37.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.643,
+          "cough": 0.643,
+          "fatigue": 0.643,
+          "difficulty_breathing": 0.357,
+          "bp_high": 0.5,
+          "bp_low": 0.214,
+          "cholesterol_high": 0.5
+        }
+      },
+      {
+        "disease": "Glaucoma",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 40.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Gout",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 70.0,
+        "department_id": "DEPT-ORT",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.75,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "HIV/AIDS",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 55.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.75,
+          "cough": 0.25,
+          "fatigue": 0.25,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Hemophilia",
+        "sample_count": 2,
+        "positive_rate": 1.0,
+        "avg_age": 50.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.167,
+          "cough": 0.167,
+          "fatigue": 0.833,
+          "difficulty_breathing": 0.167,
+          "bp_high": 0.167,
+          "bp_low": 0.167,
+          "cholesterol_high": 0.167
+        }
+      },
+      {
+        "disease": "Hemorrhoids",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 55.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.25,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Hepatitis",
+        "sample_count": 2,
+        "positive_rate": 0.0,
+        "avg_age": 37.5,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.833,
+          "cough": 0.5,
+          "fatigue": 0.833,
+          "difficulty_breathing": 0.5,
+          "bp_high": 0.833,
+          "bp_low": 0.167,
+          "cholesterol_high": 0.5
+        }
+      },
+      {
+        "disease": "Hepatitis B",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 60.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.75,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Hyperglycemia",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 45.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Hypertension",
+        "sample_count": 10,
+        "positive_rate": 0.5,
+        "avg_age": 52.0,
+        "department_id": "DEPT-CRD",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.5,
+          "cough": 0.409,
+          "fatigue": 0.5,
+          "difficulty_breathing": 0.045,
+          "bp_high": 0.5,
+          "bp_low": 0.136,
+          "cholesterol_high": 0.318
+        }
+      },
+      {
+        "disease": "Hypertensive Heart Disease",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 30.0,
+        "department_id": "DEPT-CRD",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Hyperthyroidism",
+        "sample_count": 5,
+        "positive_rate": 0.4,
+        "avg_age": 39.6,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.417,
+          "cough": 0.583,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.083,
+          "bp_high": 0.417,
+          "bp_low": 0.083,
+          "cholesterol_high": 0.417
+        }
+      },
+      {
+        "disease": "Hypoglycemia",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 40.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Hypothyroidism",
+        "sample_count": 5,
+        "positive_rate": 0.6,
+        "avg_age": 48.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.417,
+          "cough": 0.417,
+          "fatigue": 0.917,
+          "difficulty_breathing": 0.083,
+          "bp_high": 0.583,
+          "bp_low": 0.083,
+          "cholesterol_high": 0.917
+        }
+      },
+      {
+        "disease": "Influenza",
+        "sample_count": 7,
+        "positive_rate": 0.714,
+        "avg_age": 34.3,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.688,
+          "cough": 0.688,
+          "fatigue": 0.688,
+          "difficulty_breathing": 0.562,
+          "bp_high": 0.312,
+          "bp_low": 0.188,
+          "cholesterol_high": 0.312
+        }
+      },
+      {
+        "disease": "Kidney Cancer",
+        "sample_count": 6,
+        "positive_rate": 0.333,
+        "avg_age": 43.7,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.357,
+          "cough": 0.5,
+          "fatigue": 0.643,
+          "difficulty_breathing": 0.214,
+          "bp_high": 0.357,
+          "bp_low": 0.214,
+          "cholesterol_high": 0.357
+        }
+      },
+      {
+        "disease": "Kidney Disease",
+        "sample_count": 5,
+        "positive_rate": 0.4,
+        "avg_age": 47.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.583,
+          "cough": 0.583,
+          "fatigue": 0.583,
+          "difficulty_breathing": 0.417,
+          "bp_high": 0.417,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.417
+        }
+      },
+      {
+        "disease": "Klinefelter Syndrome",
+        "sample_count": 2,
+        "positive_rate": 1.0,
+        "avg_age": 44.5,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.167,
+          "cough": 0.167,
+          "fatigue": 0.833,
+          "difficulty_breathing": 0.167,
+          "bp_high": 0.167,
+          "bp_low": 0.167,
+          "cholesterol_high": 0.167
+        }
+      },
+      {
+        "disease": "Liver Cancer",
+        "sample_count": 6,
+        "positive_rate": 0.667,
+        "avg_age": 43.2,
+        "department_id": "DEPT-EMG",
+        "urgency_hint": "Urgent Emergency",
+        "symptom_probs": {
+          "fever": 0.643,
+          "cough": 0.643,
+          "fatigue": 0.786,
+          "difficulty_breathing": 0.5,
+          "bp_high": 0.643,
+          "bp_low": 0.071,
+          "cholesterol_high": 0.5
+        }
+      },
+      {
+        "disease": "Liver Disease",
+        "sample_count": 5,
+        "positive_rate": 0.4,
+        "avg_age": 43.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.417,
+          "cough": 0.583,
+          "fatigue": 0.583,
+          "difficulty_breathing": 0.417,
+          "bp_high": 0.417,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.417
+        }
+      },
+      {
+        "disease": "Lung Cancer",
+        "sample_count": 3,
+        "positive_rate": 0.667,
+        "avg_age": 57.3,
+        "department_id": "DEPT-EMG",
+        "urgency_hint": "Urgent Emergency",
+        "symptom_probs": {
+          "fever": 0.875,
+          "cough": 0.375,
+          "fatigue": 0.875,
+          "difficulty_breathing": 0.375,
+          "bp_high": 0.375,
+          "bp_low": 0.125,
+          "cholesterol_high": 0.625
+        }
+      },
+      {
+        "disease": "Lyme Disease",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 50.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.75,
+          "cough": 0.25,
+          "fatigue": 0.25,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Lymphoma",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 40.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.75,
+          "fatigue": 0.25,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Malaria",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 35.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.75,
+          "cough": 0.25,
+          "fatigue": 0.25,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Marfan Syndrome",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 55.0,
+        "department_id": "DEPT-CRD",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Measles",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 60.0,
+        "department_id": "DEPT-PED",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.75,
+          "cough": 0.75,
+          "fatigue": 0.25,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Melanoma",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 45.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.75,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Migraine",
+        "sample_count": 10,
+        "positive_rate": 0.5,
+        "avg_age": 41.1,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.5,
+          "cough": 0.5,
+          "fatigue": 0.5,
+          "difficulty_breathing": 0.136,
+          "bp_high": 0.409,
+          "bp_low": 0.136,
+          "cholesterol_high": 0.409
+        }
+      },
+      {
+        "disease": "Multiple Sclerosis",
+        "sample_count": 3,
+        "positive_rate": 0.667,
+        "avg_age": 42.3,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.375,
+          "cough": 0.375,
+          "fatigue": 0.625,
+          "difficulty_breathing": 0.125,
+          "bp_high": 0.625,
+          "bp_low": 0.125,
+          "cholesterol_high": 0.625
+        }
+      },
+      {
+        "disease": "Mumps",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 65.0,
+        "department_id": "DEPT-PED",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Muscular Dystrophy",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 30.0,
+        "department_id": "DEPT-ORT",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Myocardial Infarction (Heart...",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 30.0,
+        "department_id": "DEPT-CRD",
+        "urgency_hint": "Urgent Emergency",
+        "symptom_probs": {
+          "fever": 0.75,
+          "cough": 0.75,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.75,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Obsessive-Compulsive Disorde...",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 35.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Osteoarthritis",
+        "sample_count": 6,
+        "positive_rate": 0.5,
+        "avg_age": 46.7,
+        "department_id": "DEPT-ORT",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.5,
+          "cough": 0.5,
+          "fatigue": 0.643,
+          "difficulty_breathing": 0.357,
+          "bp_high": 0.643,
+          "bp_low": 0.071,
+          "cholesterol_high": 0.357
+        }
+      },
+      {
+        "disease": "Osteomyelitis",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 60.0,
+        "department_id": "DEPT-ORT",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Osteoporosis",
+        "sample_count": 12,
+        "positive_rate": 0.5,
+        "avg_age": 54.1,
+        "department_id": "DEPT-ORT",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.5,
+          "cough": 0.423,
+          "fatigue": 0.577,
+          "difficulty_breathing": 0.192,
+          "bp_high": 0.5,
+          "bp_low": 0.115,
+          "cholesterol_high": 0.423
+        }
+      },
+      {
+        "disease": "Otitis Media (Ear Infection)",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 65.0,
+        "department_id": "DEPT-FTK",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.75,
+          "cough": 0.75,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Ovarian Cancer",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 45.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Pancreatic Cancer",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 50.0,
+        "department_id": "DEPT-EMG",
+        "urgency_hint": "Urgent Emergency",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Pancreatitis",
+        "sample_count": 5,
+        "positive_rate": 0.4,
+        "avg_age": 43.8,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.417,
+          "cough": 0.583,
+          "fatigue": 0.583,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.417,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.417
+        }
+      },
+      {
+        "disease": "Parkinson's Disease",
+        "sample_count": 3,
+        "positive_rate": 0.333,
+        "avg_age": 61.7,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.375,
+          "cough": 0.375,
+          "fatigue": 0.625,
+          "difficulty_breathing": 0.125,
+          "bp_high": 0.375,
+          "bp_low": 0.125,
+          "cholesterol_high": 0.125
+        }
+      },
+      {
+        "disease": "Pneumocystis Pneumonia (PCP)",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 45.0,
+        "department_id": "DEPT-EMG",
+        "urgency_hint": "Urgent Emergency",
+        "symptom_probs": {
+          "fever": 0.75,
+          "cough": 0.75,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Pneumonia",
+        "sample_count": 7,
+        "positive_rate": 0.714,
+        "avg_age": 41.4,
+        "department_id": "DEPT-EMG",
+        "urgency_hint": "Urgent Emergency",
+        "symptom_probs": {
+          "fever": 0.812,
+          "cough": 0.812,
+          "fatigue": 0.812,
+          "difficulty_breathing": 0.938,
+          "bp_high": 0.438,
+          "bp_low": 0.062,
+          "cholesterol_high": 0.438
+        }
+      },
+      {
+        "disease": "Pneumothorax",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 50.0,
+        "department_id": "DEPT-EMG",
+        "urgency_hint": "Urgent Emergency",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.75,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Polio",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 60.0,
+        "department_id": "DEPT-PED",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.75,
+          "cough": 0.75,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Polycystic Ovary Syndrome (PCOS)",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 55.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.75,
+          "cough": 0.75,
+          "fatigue": 0.25,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Prader-Willi Syndrome",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 60.0,
+        "department_id": "DEPT-PED",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Prostate Cancer",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 70.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.75,
+          "cough": 0.75,
+          "fatigue": 0.25,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Psoriasis",
+        "sample_count": 5,
+        "positive_rate": 0.6,
+        "avg_age": 38.0,
+        "department_id": "DEPT-FTK",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.417,
+          "cough": 0.583,
+          "fatigue": 0.417,
+          "difficulty_breathing": 0.083,
+          "bp_high": 0.417,
+          "bp_low": 0.083,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Rabies",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 40.0,
+        "department_id": "DEPT-EMG",
+        "urgency_hint": "Urgent Emergency",
+        "symptom_probs": {
+          "fever": 0.75,
+          "cough": 0.75,
+          "fatigue": 0.25,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Rheumatoid Arthritis",
+        "sample_count": 6,
+        "positive_rate": 0.5,
+        "avg_age": 42.3,
+        "department_id": "DEPT-ORT",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.357,
+          "cough": 0.5,
+          "fatigue": 0.643,
+          "difficulty_breathing": 0.214,
+          "bp_high": 0.357,
+          "bp_low": 0.214,
+          "cholesterol_high": 0.357
+        }
+      },
+      {
+        "disease": "Rubella",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 35.0,
+        "department_id": "DEPT-PED",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.75,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Schizophrenia",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 70.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.75,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Scoliosis",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 45.0,
+        "department_id": "DEPT-ORT",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.25,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Sepsis",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 50.0,
+        "department_id": "DEPT-EMG",
+        "urgency_hint": "Urgent Emergency",
+        "symptom_probs": {
+          "fever": 0.75,
+          "cough": 0.75,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Sickle Cell Anemia",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 45.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Sinusitis",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 30.0,
+        "department_id": "DEPT-FTK",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.75,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Sleep Apnea",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 50.0,
+        "department_id": "DEPT-EMG",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.75,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.75,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Spina Bifida",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 35.0,
+        "department_id": "DEPT-ORT",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Stroke",
+        "sample_count": 11,
+        "positive_rate": 0.636,
+        "avg_age": 59.9,
+        "department_id": "DEPT-EMG",
+        "urgency_hint": "Urgent Emergency",
+        "symptom_probs": {
+          "fever": 0.708,
+          "cough": 0.458,
+          "fatigue": 0.792,
+          "difficulty_breathing": 0.208,
+          "bp_high": 0.625,
+          "bp_low": 0.042,
+          "cholesterol_high": 0.542
+        }
+      },
+      {
+        "disease": "Systemic Lupus Erythematosus...",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 55.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.75,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Testicular Cancer",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 70.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Tetanus",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 45.0,
+        "department_id": "DEPT-EMG",
+        "urgency_hint": "Urgent Emergency",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Thyroid Cancer",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 60.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Tonsillitis",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 70.0,
+        "department_id": "DEPT-FTK",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.75,
+          "cough": 0.75,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Tourette Syndrome",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 65.0,
+        "department_id": "DEPT-PED",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Tuberculosis",
+        "sample_count": 2,
+        "positive_rate": 1.0,
+        "avg_age": 50.0,
+        "department_id": "DEPT-EMG",
+        "urgency_hint": "Urgent Emergency",
+        "symptom_probs": {
+          "fever": 0.833,
+          "cough": 0.833,
+          "fatigue": 0.833,
+          "difficulty_breathing": 0.5,
+          "bp_high": 0.833,
+          "bp_low": 0.167,
+          "cholesterol_high": 0.833
+        }
+      },
+      {
+        "disease": "Turner Syndrome",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 45.0,
+        "department_id": "DEPT-PED",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      },
+      {
+        "disease": "Typhoid Fever",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 55.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.75,
+          "fatigue": 0.25,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Ulcerative Colitis",
+        "sample_count": 5,
+        "positive_rate": 0.6,
+        "avg_age": 36.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.417,
+          "cough": 0.583,
+          "fatigue": 0.583,
+          "difficulty_breathing": 0.083,
+          "bp_high": 0.417,
+          "bp_low": 0.083,
+          "cholesterol_high": 0.583
+        }
+      },
+      {
+        "disease": "Urinary Tract Infection",
+        "sample_count": 5,
+        "positive_rate": 0.4,
+        "avg_age": 40.2,
+        "department_id": "DEPT-FTK",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.583,
+          "cough": 0.583,
+          "fatigue": 0.583,
+          "difficulty_breathing": 0.417,
+          "bp_high": 0.417,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.417
+        }
+      },
+      {
+        "disease": "Urinary Tract Infection (UTI)",
+        "sample_count": 3,
+        "positive_rate": 0.333,
+        "avg_age": 43.3,
+        "department_id": "DEPT-FTK",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.625,
+          "cough": 0.375,
+          "fatigue": 0.625,
+          "difficulty_breathing": 0.125,
+          "bp_high": 0.625,
+          "bp_low": 0.125,
+          "cholesterol_high": 0.375
+        }
+      },
+      {
+        "disease": "Williams Syndrome",
+        "sample_count": 1,
+        "positive_rate": 1.0,
+        "avg_age": 70.0,
+        "department_id": "DEPT-PED",
+        "urgency_hint": "Prompt",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.25,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.25,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.25
+        }
+      },
+      {
+        "disease": "Zika Virus",
+        "sample_count": 1,
+        "positive_rate": 0.0,
+        "avg_age": 45.0,
+        "department_id": "DEPT-GEN",
+        "urgency_hint": "Routine",
+        "symptom_probs": {
+          "fever": 0.25,
+          "cough": 0.75,
+          "fatigue": 0.75,
+          "difficulty_breathing": 0.25,
+          "bp_high": 0.75,
+          "bp_low": 0.25,
+          "cholesterol_high": 0.75
+        }
+      }
+    ]
+  },
+  "mental_health_triage": {
+    "source_files": [
+      "mental_health_diagnosis_treatment__b5fadddf.csv"
+    ],
+    "total_records": 500,
+    "severity_classifier": {
+      "engine": "Python L2 LogisticRegression",
+      "training_accuracy_pct": 92.0,
+      "features": [
+        "Bias",
+        "Symptom Severity",
+        "Stress Level",
+        "Low Mood",
+        "Poor Sleep"
+      ],
+      "weights": [
+        -1.06727,
+        1.78034,
+        1.8742,
+        -0.06225,
+        0.17758
+      ]
+    },
+    "diagnoses": [
+      {
+        "diagnosis": "Bipolar Disorder",
+        "sample_count": 124,
+        "avg_symptom_severity": 7.6,
+        "avg_stress_level": 7.59,
+        "avg_mood_score": 5.54,
+        "avg_sleep_quality": 6.6,
+        "high_severity_share_pct": 79.0,
+        "improved_outcome_pct": 35.5,
+        "top_therapies": [
+          "Mindfulness-Based Therapy",
+          "Dialectical Behavioral Therapy",
+          "Interpersonal Therapy"
+        ],
+        "top_medications": [
+          "Antipsychotics",
+          "Mood Stabilizers",
+          "Antidepressants"
+        ],
+        "common_emotional_states": [
+          "Neutral",
+          "Anxious",
+          "Excited",
+          "Depressed"
+        ],
+        "department_id": "DEPT-GEN"
+      },
+      {
+        "diagnosis": "Generalized Anxiety",
+        "sample_count": 135,
+        "avg_symptom_severity": 7.6,
+        "avg_stress_level": 7.47,
+        "avg_mood_score": 5.36,
+        "avg_sleep_quality": 6.62,
+        "high_severity_share_pct": 77.8,
+        "improved_outcome_pct": 39.3,
+        "top_therapies": [
+          "Dialectical Behavioral Therapy",
+          "Interpersonal Therapy",
+          "Mindfulness-Based Therapy"
+        ],
+        "top_medications": [
+          "Mood Stabilizers",
+          "SSRIs",
+          "Antipsychotics"
+        ],
+        "common_emotional_states": [
+          "Anxious",
+          "Stressed",
+          "Neutral",
+          "Happy"
+        ],
+        "department_id": "DEPT-GEN"
+      },
+      {
+        "diagnosis": "Major Depressive Disorder",
+        "sample_count": 125,
+        "avg_symptom_severity": 7.36,
+        "avg_stress_level": 7.5,
+        "avg_mood_score": 5.42,
+        "avg_sleep_quality": 6.16,
+        "high_severity_share_pct": 72.0,
+        "improved_outcome_pct": 25.6,
+        "top_therapies": [
+          "Cognitive Behavioral Therapy",
+          "Interpersonal Therapy",
+          "Dialectical Behavioral Therapy"
+        ],
+        "top_medications": [
+          "Benzodiazepines",
+          "Antidepressants",
+          "SSRIs"
+        ],
+        "common_emotional_states": [
+          "Anxious",
+          "Happy",
+          "Excited",
+          "Stressed"
+        ],
+        "department_id": "DEPT-GEN"
+      },
+      {
+        "diagnosis": "Panic Disorder",
+        "sample_count": 116,
+        "avg_symptom_severity": 7.34,
+        "avg_stress_level": 7.61,
+        "avg_mood_score": 5.64,
+        "avg_sleep_quality": 6.49,
+        "high_severity_share_pct": 76.7,
+        "improved_outcome_pct": 35.3,
+        "top_therapies": [
+          "Cognitive Behavioral Therapy",
+          "Dialectical Behavioral Therapy",
+          "Interpersonal Therapy"
+        ],
+        "top_medications": [
+          "SSRIs",
+          "Antipsychotics",
+          "Mood Stabilizers"
+        ],
+        "common_emotional_states": [
+          "Excited",
+          "Anxious",
+          "Depressed",
+          "Stressed"
+        ],
+        "department_id": "DEPT-GEN"
+      }
+    ]
+  },
+  "eye_cancer_oncology": {
+    "source_files": [
+      "eye_cancer_patients_ac734b39.csv"
+    ],
+    "total_records": 5000,
+    "staging_urgency_classifier": {
+      "engine": "Python L2 LogisticRegression",
+      "training_accuracy_pct": 100.0,
+      "features": [
+        "Bias",
+        "Stage (I-IV)",
+        "Bilateral",
+        "Genetic Markers",
+        "Family History",
+        "Age"
+      ],
+      "weights": [
+        0.47866,
+        1.81874,
+        2.30892,
+        0.01083,
+        0.02126,
+        0.01382
+      ]
+    },
+    "cancer_types": [
+      {
+        "cancer_type": "Lymphoma",
+        "sample_count": 1637,
+        "avg_age": 45.0,
+        "avg_survival_months": 60.4,
+        "bilateral_pct": 34.6,
+        "genetic_marker_pct": 49.5,
+        "family_history_pct": 48.5,
+        "stage_distribution": {
+          "Stage I": 405,
+          "Stage IV": 406,
+          "Stage II": 424,
+          "Stage III": 402
+        },
+        "top_treatments": [
+          "Surgery",
+          "Radiation",
+          "Chemotherapy"
+        ],
+        "outcome_distribution": {
+          "In Remission": 551,
+          "Deceased": 557,
+          "Active": 529
+        },
+        "recommended_department_id": "DEPT-GEN"
+      },
+      {
+        "cancer_type": "Melanoma",
+        "sample_count": 1691,
+        "avg_age": 44.9,
+        "avg_survival_months": 61.0,
+        "bilateral_pct": 33.2,
+        "genetic_marker_pct": 50.0,
+        "family_history_pct": 48.4,
+        "stage_distribution": {
+          "Stage II": 440,
+          "Stage IV": 436,
+          "Stage III": 431,
+          "Stage I": 384
+        },
+        "top_treatments": [
+          "Surgery",
+          "Radiation",
+          "Chemotherapy"
+        ],
+        "outcome_distribution": {
+          "Active": 535,
+          "In Remission": 564,
+          "Deceased": 592
+        },
+        "recommended_department_id": "DEPT-GEN"
+      },
+      {
+        "cancer_type": "Retinoblastoma",
+        "sample_count": 1672,
+        "avg_age": 45.2,
+        "avg_survival_months": 60.8,
+        "bilateral_pct": 33.9,
+        "genetic_marker_pct": 50.7,
+        "family_history_pct": 50.8,
+        "stage_distribution": {
+          "Stage IV": 400,
+          "Stage III": 448,
+          "Stage I": 401,
+          "Stage II": 423
+        },
+        "top_treatments": [
+          "Chemotherapy",
+          "Radiation",
+          "Surgery"
+        ],
+        "outcome_distribution": {
+          "Deceased": 561,
+          "In Remission": 560,
+          "Active": 551
+        },
+        "recommended_department_id": "DEPT-GEN"
+      }
+    ]
+  },
+  "appointment_crowd": {
+    "source_files": [
+      "appointments_f622eab3.csv"
+    ],
+    "total_records": 200,
+    "quietest_hours": [
+      "16:00",
+      "09:00",
+      "11:00"
+    ],
+    "peak_hours": [
+      "15:00",
+      "17:00",
+      "12:00"
+    ]
+  },
+  "cancer_diagnostics": {
+    "source_files": [
+      "Cancer_Data_1425d9af.csv"
+    ],
+    "total_records": 569,
+    "malignant_count": 212,
+    "benign_count": 357,
+    "malignant_pct": 37.3,
+    "malignant_profile_means": {
+      "radius_mean": 17.463,
+      "texture_mean": 21.605,
+      "perimeter_mean": 115.365,
+      "area_mean": 978.376,
+      "smoothness_mean": 0.103,
+      "compactness_mean": 0.145,
+      "concavity_mean": 0.161,
+      "concave points_mean": 0.088
+    },
+    "benign_profile_means": {
+      "radius_mean": 12.147,
+      "texture_mean": 17.915,
+      "perimeter_mean": 78.075,
+      "area_mean": 462.79,
+      "smoothness_mean": 0.092,
+      "compactness_mean": 0.08,
+      "concavity_mean": 0.046,
+      "concave points_mean": 0.026
+    },
+    "malignancy_classifier": {
+      "engine": "Python L2 LogisticRegression",
+      "training_accuracy_pct": 93.7,
+      "features": [
+        "Bias",
+        "radius_mean",
+        "texture_mean",
+        "perimeter_mean",
+        "area_mean",
+        "smoothness_mean",
+        "compactness_mean",
+        "concavity_mean",
+        "concave points_mean"
+      ],
+      "feature_means": {
+        "radius_mean": 14.1273,
+        "texture_mean": 19.2896,
+        "perimeter_mean": 91.969,
+        "area_mean": 654.8891,
+        "smoothness_mean": 0.0964,
+        "compactness_mean": 0.1043,
+        "concavity_mean": 0.0888,
+        "concave points_mean": 0.0489
+      },
+      "feature_stds": {
+        "radius_mean": 3.521,
+        "texture_mean": 4.2973,
+        "perimeter_mean": 24.2776,
+        "area_mean": 351.6048,
+        "smoothness_mean": 0.0141,
+        "compactness_mean": 0.0528,
+        "concavity_mean": 0.0796,
+        "concave points_mean": 0.0388
+      },
+      "weights": [
+        -0.59616,
+        0.76922,
+        0.81063,
+        0.74867,
+        0.7398,
+        0.49302,
+        0.18126,
+        0.59121,
+        0.87544
+      ]
+    }
+  },
+  "brain_stroke_risk": {
+    "source_files": [
+      "brain_stroke_7a984ab8.csv"
+    ],
+    "total_records": 4981,
+    "stroke_positive_count": 248,
+    "overall_stroke_pct": 4.98,
+    "hypertension_stroke_pct": 13.78,
+    "heart_disease_stroke_pct": 17.09,
+    "high_glucose_stroke_pct": 11.63,
+    "senior_60_plus_stroke_pct": 13.25,
+    "stroke_classifier": {
+      "engine": "Python L2 LogisticRegression",
+      "training_accuracy_pct": 95.0,
+      "features": [
+        "Bias",
+        "Age (Standardized)",
+        "Hypertension",
+        "Heart Disease",
+        "Avg Glucose Level (Standardized)",
+        "BMI (Standardized)",
+        "Smoking History"
+      ],
+      "weights": [
+        -3.3036,
+        0.78881,
+        0.14063,
+        0.12092,
+        0.20837,
+        0.02167,
+        0.01955
+      ]
+    }
+  },
+  "diabetes_clinical": {
+    "source_files": [
+      "diabetes_f4e9f530.csv"
+    ],
+    "total_records": 101766,
+    "early_readmission_30d_pct": 11.2,
+    "any_readmission_pct": 46.1,
+    "high_a1c_readmission_pct": 44.9,
+    "high_glucose_readmission_pct": 51.5,
+    "insulin_therapy_readmission_pct": 48.2,
+    "prior_emergency_readmission_pct": 63.5,
+    "top_specialties": [
+      "InternalMedicine",
+      "Emergency/Trauma",
+      "Family/GeneralPractice",
+      "Cardiology",
+      "Surgery-General"
+    ],
+    "readmission_classifier": {
+      "engine": "Python MiniBatch L2 LogisticRegression",
+      "training_accuracy_pct": 60.2,
+      "training_sample_rows": 25442,
+      "features": [
+        "Bias",
+        "Age",
+        "Time in Hospital",
+        "Medication Count",
+        "Prior Emergency Visits",
+        "Prior Inpatient Visits",
+        "High A1C (>7)",
+        "High Serum Glucose (>200)",
+        "On Insulin"
+      ],
+      "weights": [
+        -0.62702,
+        0.03898,
+        0.03887,
+        0.03402,
+        0.32776,
+        0.41299,
+        0.02635,
+        0.01003,
+        -0.01869
+      ]
+    }
+  },
+  "heart_disease_indicators": {
+    "source_files": [
+      "heart_disease_health_indicators_BRFSS2015_953fb23b.csv"
+    ],
+    "total_records": 253680,
+    "cardiac_positive_count": 23893,
+    "overall_cardiac_pct": 9.42,
+    "high_bp_cardiac_pct": 16.5,
+    "high_chol_cardiac_pct": 15.6,
+    "both_bp_chol_cardiac_pct": 21.1,
+    "diabetes_cardiac_pct": 21.4,
+    "prior_stroke_cardiac_pct": 38.3,
+    "cardiac_classifier": {
+      "engine": "Python MiniBatch L2 LogisticRegression",
+      "training_accuracy_pct": 90.5,
+      "training_sample_rows": 25368,
+      "features": [
+        "Bias",
+        "High BP",
+        "High Cholesterol",
+        "BMI",
+        "Smoker",
+        "Prior Stroke",
+        "Diabetes",
+        "Physical Activity",
+        "General Health (1-5)",
+        "Difficulty Walking",
+        "Age Bracket",
+        "Sex"
+      ],
+      "weights": [
+        -2.44951,
+        0.15818,
+        0.18241,
+        0.00926,
+        0.01821,
+        0.35321,
+        0.17276,
+        -0.57627,
+        0.52944,
+        0.06651,
+        0.62445,
+        0.22192
+      ]
+    }
+  }
+}

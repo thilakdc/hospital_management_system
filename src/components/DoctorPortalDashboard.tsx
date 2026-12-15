@@ -1,0 +1,1941 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Activity,
+  Bell,
+  CalendarClock,
+  Camera,
+  CheckCircle2,
+  Clock,
+  FileText,
+  LayoutDashboard,
+  Loader2,
+  Lock,
+  LogOut,
+  MapPin,
+  Menu,
+  Plus,
+  RefreshCw,
+  Save,
+  Siren,
+  Stethoscope,
+  Upload,
+  UserCheck,
+  Users,
+  X,
+} from 'lucide-react';
+import { useRoleAuth } from '../context/RoleAuthContext';
+import { roleHospitalApi } from '../lib/roleApi';
+import type {
+  DoctorOverviewResponse,
+  RoleAppointmentItem,
+  RoleEmergencyItem,
+} from '../types/roleHospital';
+import { ThemeToggle } from './ThemeToggle';
+
+type DoctorTab =
+  | 'overview'
+  | 'registrations'
+  | 'appointments'
+  | 'availability'
+  | 'records'
+  | 'profile'
+  | 'notifications';
+
+interface DoctorPortalDashboardProps {
+  onNotify: (kind: 'info' | 'error' | 'success', text: string) => void;
+}
+
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+const CURATED_DOCTOR_PORTRAITS = [
+  { label: 'Cardiology Portrait', url: '/src/assets/images/doctor_male_cardio_1797006944966.jpg' },
+  { label: 'Neurology Portrait', url: '/src/assets/images/doctor_female_neuro_1797006942612.jpg' },
+  { label: 'Endocrinology Portrait', url: '/src/assets/images/doctor_female_endo_1797150548435.jpg' },
+  { label: 'Pulmonology Portrait', url: '/src/assets/images/doctor_male_pulm_1797150548896.jpg' },
+  { label: 'Ophthalmology Portrait', url: '/src/assets/images/doctor_female_ophth_1797150549620.jpg' },
+  { label: 'Psychiatry Portrait', url: '/src/assets/images/doctor_male_psych_1797150549043.jpg' },
+  { label: 'Pediatrics Portrait', url: '/src/assets/images/doctor_female_peds_1797006943032.jpg' },
+  { label: 'Orthopedics Portrait', url: '/src/assets/images/doctor_male_ortho_1797006943218.jpg' },
+];
+
+export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ onNotify }) => {
+  const { sessionUser, logout } = useRoleAuth();
+
+  const [activeTab, setActiveTab] = useState<DoctorTab>('overview');
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [overview, setOverview] = useState<DoctorOverviewResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+
+  // Appointment search/filter
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [searchTerm, setSearchTerm] = useState('');
+
+  // Complete appointment modal
+  const [completeTarget, setCompleteTarget] = useState<RoleAppointmentItem | null>(null);
+  const [diagnosis, setDiagnosis] = useState('');
+  const [prescription, setPrescription] = useState('');
+  const [notes, setNotes] = useState('');
+
+  // Reschedule modal
+  const [rescheduleTarget, setRescheduleTarget] = useState<RoleAppointmentItem | null>(null);
+  const [rescheduleDate, setRescheduleDate] = useState('');
+  const [rescheduleSlot, setRescheduleSlot] = useState('');
+
+  // Cancel modal
+  const [cancelTarget, setCancelTarget] = useState<RoleAppointmentItem | null>(null);
+  const [cancelReason, setCancelReason] = useState('Physician called into emergency procedure');
+
+  // Emergency triage modal
+  const [triageTarget, setTriageTarget] = useState<RoleEmergencyItem | null>(null);
+  const [triageStatus, setTriageStatus] = useState<
+    'Pending Triage' | 'In Treatment' | 'Stabilized' | 'Resolved'
+  >('In Treatment');
+  const [treatmentStage, setTreatmentStage] = useState('Immediate Stabilization');
+  const [triageNotes, setTriageNotes] = useState('');
+
+  // Availability editor state
+  const [availDays, setAvailDays] = useState<string[]>(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']);
+  const [workStart, setWorkStart] = useState('09:00');
+  const [workEnd, setWorkEnd] = useState('17:00');
+  const [breakStart, setBreakStart] = useState('13:00');
+  const [breakEnd, setBreakEnd] = useState('14:00');
+  const [customSlots, setCustomSlots] = useState<string[]>([]);
+  const [blockedSlots, setBlockedSlots] = useState<string[]>([]);
+  const [doctorStatus, setDoctorStatus] = useState('Available');
+  const [newSlotInput, setNewSlotInput] = useState('17:00');
+  const [blockDateInput, setBlockDateInput] = useState(() => new Date().toISOString().slice(0, 10));
+  const [blockTimeInput, setBlockTimeInput] = useState('10:00');
+  const [availabilityHydrated, setAvailabilityHydrated] = useState(false);
+
+  // Medical record quick form
+  const [recordPatientId, setRecordPatientId] = useState('');
+  const [recordDiagnosis, setRecordDiagnosis] = useState('');
+  const [recordSymptoms, setRecordSymptoms] = useState('');
+  const [recordPrescription, setRecordPrescription] = useState('');
+  const [recordNotes, setRecordNotes] = useState('');
+
+  // Doctor Self-Profile editor (name & email strictly locked)
+  const [profilePhotoUrl, setProfilePhotoUrl] = useState('');
+  const [profileAddress, setProfileAddress] = useState('');
+  const [profilePhone, setProfilePhone] = useState('');
+  const [profileQualifications, setProfileQualifications] = useState('');
+  const [profileLanguages, setProfileLanguages] = useState('English');
+  const [profileBio, setProfileBio] = useState('');
+  const [profileExp, setProfileExp] = useState(8);
+  const [profileFee, setProfileFee] = useState(110);
+  const [profileStatus, setProfileStatus] = useState('Available');
+  const [profileHydrated, setProfileHydrated] = useState(false);
+
+  const fetchOverview = useCallback(async () => {
+    try {
+      const data = await roleHospitalApi.getDoctorOverview();
+      setOverview(data);
+      if (!availabilityHydrated && data.availability) {
+        setAvailDays(data.availability.available_days);
+        setWorkStart(data.availability.work_start);
+        setWorkEnd(data.availability.work_end);
+        setBreakStart(data.availability.break_start);
+        setBreakEnd(data.availability.break_end);
+        setCustomSlots(data.availability.custom_slots);
+        setBlockedSlots(data.availability.blocked_slots);
+        setDoctorStatus(data.doctor.status);
+        setAvailabilityHydrated(true);
+      }
+      if (!profileHydrated) {
+        setProfilePhotoUrl(data.doctor.photo_url || '');
+        setProfileAddress(data.doctor.address || '');
+        setProfilePhone(data.doctor.phone || '');
+        setProfileQualifications(data.doctor.qualifications || '');
+        setProfileLanguages(data.doctor.languages || 'English');
+        setProfileBio(data.doctor.bio || '');
+        setProfileExp(data.doctor.experience_years);
+        setProfileFee(data.doctor.consultation_fee);
+        setProfileStatus(data.doctor.status);
+        setProfileHydrated(true);
+      }
+    } catch (err) {
+      onNotify('error', err instanceof Error ? err.message : 'Unable to load doctor dashboard.');
+    } finally {
+      setLoading(false);
+    }
+  }, [availabilityHydrated, onNotify, profileHydrated]);
+
+  useEffect(() => {
+    fetchOverview();
+    const timer = setInterval(() => {
+      roleHospitalApi
+        .getDoctorOverview()
+        .then(setOverview)
+        .catch(() => {});
+    }, 10000);
+    return () => clearInterval(timer);
+  }, [fetchOverview]);
+
+  const sortedAppointments = useMemo(() => {
+    if (!overview) return [];
+    const list = overview.appointments.filter((a) => {
+      if (statusFilter !== 'ALL' && a.status !== statusFilter) return false;
+      if (searchTerm.trim()) {
+        const q = searchTerm.toLowerCase();
+        return (
+          (a.patient_name || '').toLowerCase().includes(q) ||
+          a.patient_id.toLowerCase().includes(q) ||
+          a.appointment_id.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+    return [...list].sort((a, b) => {
+      const aEmg = a.appointment_type === 'Emergency' && a.status !== 'Completed' ? 0 : 1;
+      const bEmg = b.appointment_type === 'Emergency' && b.status !== 'Completed' ? 0 : 1;
+      if (aEmg !== bEmg) return aEmg - bEmg;
+      return `${b.appointment_date}${b.time_slot}`.localeCompare(`${a.appointment_date}${a.time_slot}`);
+    });
+  }, [overview, statusFilter, searchTerm]);
+
+  const uniquePatients = useMemo(() => {
+    if (!overview) return [];
+    const map = new Map<string, RoleAppointmentItem>();
+    for (const appt of overview.appointments) {
+      if (!map.has(appt.patient_id)) {
+        map.set(appt.patient_id, appt);
+      }
+    }
+    return Array.from(map.values());
+  }, [overview]);
+
+  const activeEmergencies = useMemo(
+    () => (overview?.emergencies ?? []).filter((e) => e.status !== 'Resolved'),
+    [overview]
+  );
+
+  const unreadCount = useMemo(
+    () => (overview?.notifications ?? []).filter((n) => n.is_read === 0).length,
+    [overview]
+  );
+
+  async function handleConfirmAppointment(appointmentId: string) {
+    setBusy(true);
+    try {
+      await roleHospitalApi.updateDoctorAppointment(appointmentId, { status: 'Confirmed' });
+      onNotify('success', `Appointment ${appointmentId} confirmed.`);
+      await fetchOverview();
+    } catch (err) {
+      onNotify('error', err instanceof Error ? err.message : 'Unable to confirm appointment.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleCompleteSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!completeTarget) return;
+    setBusy(true);
+    try {
+      await roleHospitalApi.updateDoctorAppointment(completeTarget.appointment_id, {
+        status: 'Completed',
+        diagnosis: diagnosis.trim() || 'Clinical consultation completed',
+        prescription: prescription.trim(),
+        notes: notes.trim(),
+      });
+      onNotify('success', `Appointment ${completeTarget.appointment_id} completed and medical record saved.`);
+      setCompleteTarget(null);
+      setDiagnosis('');
+      setPrescription('');
+      setNotes('');
+      await fetchOverview();
+    } catch (err) {
+      onNotify('error', err instanceof Error ? err.message : 'Unable to complete appointment.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRescheduleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!rescheduleTarget || !rescheduleDate || !rescheduleSlot) return;
+    setBusy(true);
+    try {
+      await roleHospitalApi.updateDoctorAppointment(rescheduleTarget.appointment_id, {
+        appointment_date: rescheduleDate,
+        time_slot: rescheduleSlot,
+      });
+      onNotify(
+        'success',
+        `Rescheduled ${rescheduleTarget.appointment_id} to ${rescheduleDate} at ${rescheduleSlot}.`
+      );
+      setRescheduleTarget(null);
+      await fetchOverview();
+    } catch (err) {
+      onNotify('error', err instanceof Error ? err.message : 'Unable to reschedule slot.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleCancelSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!cancelTarget) return;
+    setBusy(true);
+    try {
+      await roleHospitalApi.updateDoctorAppointment(cancelTarget.appointment_id, {
+        status: 'Cancelled',
+        cancel_reason: cancelReason.trim() || 'Cancelled by physician',
+      });
+      onNotify('success', `Appointment ${cancelTarget.appointment_id} cancelled.`);
+      setCancelTarget(null);
+      await fetchOverview();
+    } catch (err) {
+      onNotify('error', err instanceof Error ? err.message : 'Unable to cancel appointment.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleTriageSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!triageTarget) return;
+    setBusy(true);
+    try {
+      await roleHospitalApi.triageEmergency(triageTarget.emergency_id, {
+        status: triageStatus,
+        treatment_stage: treatmentStage,
+        triage_notes: triageNotes,
+      });
+      onNotify('success', `Emergency ${triageTarget.emergency_id} triage updated to ${triageStatus}.`);
+      setTriageTarget(null);
+      setTriageNotes('');
+      await fetchOverview();
+    } catch (err) {
+      onNotify('error', err instanceof Error ? err.message : 'Unable to update triage.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSaveAvailability(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await roleHospitalApi.saveDoctorAvailability({
+        available_days: availDays,
+        work_start: workStart,
+        work_end: workEnd,
+        break_start: breakStart,
+        break_end: breakEnd,
+        custom_slots: customSlots,
+        blocked_slots: blockedSlots,
+        status: doctorStatus,
+      });
+      onNotify('success', 'Working schedule, break times, and blocked slots saved.');
+      await fetchOverview();
+    } catch (err) {
+      onNotify('error', err instanceof Error ? err.message : 'Failed to save schedule.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleCreateRecord(e: React.FormEvent) {
+    e.preventDefault();
+    if (!recordPatientId || !recordDiagnosis.trim()) return;
+    setBusy(true);
+    try {
+      await roleHospitalApi.addMedicalRecord({
+        patient_id: recordPatientId,
+        diagnosis: recordDiagnosis.trim(),
+        symptoms: recordSymptoms.trim(),
+        prescription: recordPrescription.trim(),
+        notes: recordNotes.trim(),
+      });
+      onNotify('success', 'Clinical medical record saved.');
+      setRecordDiagnosis('');
+      setRecordSymptoms('');
+      setRecordPrescription('');
+      setRecordNotes('');
+      await fetchOverview();
+    } catch (err) {
+      onNotify('error', err instanceof Error ? err.message : 'Failed to save medical record.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function handlePhotoFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      onNotify('error', 'Please choose a valid image file (PNG, JPG, WebP).');
+      return;
+    }
+    if (file.size > 1_400_000) {
+      onNotify('error', 'Uploaded photo must be smaller than 1.4 MB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setProfilePhotoUrl(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
+  async function handleSaveProfile(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const res = await roleHospitalApi.updateDoctorProfile({
+        photo_url: profilePhotoUrl.trim(),
+        address: profileAddress.trim(),
+        phone: profilePhone.trim(),
+        qualifications: profileQualifications.trim(),
+        languages: profileLanguages.trim(),
+        bio: profileBio.trim(),
+        experience_years: Number(profileExp),
+        consultation_fee: Number(profileFee),
+        status: profileStatus,
+      });
+      setOverview((prev) => (prev ? { ...prev, doctor: res.doctor } : prev));
+      setDoctorStatus(res.doctor.status);
+      onNotify('success', 'Your doctor profile, photo, and clinic address were updated.');
+    } catch (err) {
+      onNotify('error', err instanceof Error ? err.message : 'Unable to update doctor profile.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const navItems: Array<{
+    id: DoctorTab;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    badge?: number;
+  }> = [
+    { id: 'overview', label: 'Doctor Overview', icon: LayoutDashboard },
+    { id: 'registrations', label: 'My Patient Registrations', icon: Users },
+    {
+      id: 'appointments',
+      label: 'Appointments & Triage',
+      icon: CalendarClock,
+      badge: activeEmergencies.length,
+    },
+    { id: 'availability', label: 'Availability & Breaks', icon: Clock },
+    { id: 'records', label: 'Medical Records', icon: FileText },
+    { id: 'profile', label: 'My Profile', icon: UserCheck },
+    { id: 'notifications', label: 'Notifications', icon: Bell, badge: unreadCount },
+  ];
+
+  const activeNav = navItems.find((n) => n.id === activeTab) ?? navItems[0];
+
+  return (
+    <div className="flex min-h-screen bg-[#F4FAFD] text-[#183247] transition-colors dark:bg-slate-950 dark:text-slate-100">
+      {mobileNavOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-[#183247]/45 backdrop-blur-[1px] lg:hidden"
+          onClick={() => setMobileNavOpen(false)}
+        />
+      )}
+
+      {/* Doctor Sidebar */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-gradient-to-b from-[#075B8E] via-[#064B76] to-[#0A5A63] text-white transition-transform duration-200 lg:static lg:translate-x-0 ${
+          mobileNavOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        <div className="flex h-16 items-center justify-between border-b border-white/10 px-5">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-[#12B8A6] to-[#38BDF8] text-white">
+              <Activity className="h-4 w-4" />
+            </div>
+            <span className="font-display text-base font-bold tracking-tight text-white whitespace-nowrap">
+              LifePulse Doctor
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(false)}
+            aria-label="Close sidebar"
+            className="rounded-lg p-1 text-sky-200 hover:text-white lg:hidden"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="border-b border-white/10 px-5 py-3.5">
+          <div className="flex items-center gap-2 text-xs font-medium text-[#7EF0DF]">
+            <Stethoscope className="h-3.5 w-3.5" />
+            Physician Workspace
+          </div>
+          <div className="mt-0.5 truncate text-sm font-semibold text-white">
+            {overview?.doctor.full_name || sessionUser?.fullName}
+          </div>
+          <div className="truncate text-xs text-sky-200/90">
+            {overview?.doctor.specialty || 'Specialist'} ·{' '}
+            {overview?.doctor.department_name || 'Clinical'}
+          </div>
+        </div>
+
+        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setActiveTab(item.id);
+                  setMobileNavOpen(false);
+                }}
+                className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-all whitespace-nowrap ${
+                  isActive
+                    ? 'bg-gradient-to-r from-[#12B8A6] to-[#0E9F90] text-white shadow-xs'
+                    : 'text-sky-100/90 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span>{item.label}</span>
+                </span>
+                {typeof item.badge === 'number' && item.badge > 0 && (
+                  <span
+                    className={`font-mono text-xs font-semibold tabular-nums ${
+                      item.id === 'appointments' ? 'text-red-200' : 'text-[#7EF0DF]'
+                    }`}
+                  >
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="border-t border-white/10 p-4">
+          <button
+            type="button"
+            onClick={() => void logout()}
+            className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-sky-100 transition-colors hover:bg-white/10"
+          >
+            <LogOut className="h-3.5 w-3.5 text-[#7EF0DF]" />
+            Logout
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-[#D5ECF7] bg-white px-5 dark:border-slate-800 dark:bg-slate-900 lg:px-8">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              aria-label="Open menu"
+              className="rounded-lg border border-[#D5ECF7] p-2 text-[#183247] hover:bg-[#E8F6FC] dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 lg:hidden"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
+            <div className="truncate">
+              <div className="text-xs font-medium text-[#075B8E] dark:text-sky-400">Doctor Portal</div>
+              <h1 className="font-display text-base font-bold text-[#183247] truncate dark:text-white">
+                {activeNav.label}
+              </h1>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            <ThemeToggle compact />
+            <button
+              type="button"
+              onClick={() => fetchOverview()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#D5ECF7] px-3 py-2 text-xs font-medium text-[#183247] hover:bg-[#E8F6FC] dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void logout()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#12B8A6]/30 bg-[#DDF7EF] px-3 py-2 text-xs font-semibold text-[#0A6B61] transition-colors hover:bg-[#CBEFE4] dark:border-teal-700/50 dark:bg-teal-950/50 dark:text-teal-300 dark:hover:bg-teal-900/50"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Logout</span>
+            </button>
+          </div>
+        </header>
+
+        <main className="flex-1 p-5 lg:p-8">
+          {loading || !overview ? (
+            <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500 shadow-xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+              <Loader2 className="mx-auto mb-2.5 h-5 w-5 animate-spin text-sky-600 dark:text-sky-400" />
+              Loading your assigned patient queue, appointments, and schedule...
+            </div>
+          ) : (
+            <div className="space-y-6">
+              {/* RED HIGH PRIORITY Emergency Section pinned at top whenever emergency cases exist */}
+              {activeEmergencies.length > 0 && (
+                <div className="rounded-xl border border-red-300 bg-red-50 p-5 dark:border-red-900/60 dark:bg-red-950/35">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <Siren className="h-5 w-5 text-red-700 shrink-0 dark:text-red-400" />
+                      <div>
+                        <h2 className="text-sm font-bold text-red-900 dark:text-red-300">
+                          HIGH PRIORITY EMERGENCY CASES ({activeEmergencies.length})
+                        </h2>
+                        <p className="text-xs text-red-800 dark:text-red-200/80">
+                          Clinical triage verification and immediate priority intervention required
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+                    {activeEmergencies.map((emg) => (
+                      <div
+                        key={emg.emergency_id}
+                        className="rounded-xl border border-red-200 bg-white p-4 text-xs dark:border-red-900/60 dark:bg-slate-900"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono font-bold text-red-700 dark:text-red-400">
+                            HIGH PRIORITY · {emg.priority_level} · {emg.emergency_id}
+                          </span>
+                          <span className="font-semibold text-slate-900 dark:text-slate-100">{emg.status}</span>
+                        </div>
+                        <div className="mt-1.5 font-semibold text-slate-900 dark:text-white">
+                          {emg.patient_name} ({emg.patient_id})
+                        </div>
+                        <p className="mt-1 text-slate-700 dark:text-slate-300">Symptoms: {emg.symptoms}</p>
+                        {emg.medical_history && (
+                          <p className="mt-0.5 text-slate-500 dark:text-slate-400">History: {emg.medical_history}</p>
+                        )}
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 dark:border-slate-800">
+                          <span className="text-[11px] text-slate-600 dark:text-slate-400">
+                            {emg.triage_verified ? 'Triage Verified' : 'Awaiting Triage Verification'} · Stage:{' '}
+                            {emg.treatment_stage}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTriageTarget(emg);
+                              setTriageStatus(
+                                emg.status === 'Pending Triage' ? 'In Treatment' : emg.status
+                              );
+                              setTreatmentStage(emg.treatment_stage || 'Immediate Stabilization');
+                              setTriageNotes(emg.triage_notes || '');
+                            }}
+                            className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
+                          >
+                            Verify Triage &amp; Update
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'overview' && (
+                <div className="space-y-6">
+                  {/* Doctor Identity Visual Header Card */}
+                  <div className="grid grid-cols-1 overflow-hidden rounded-2xl border border-[#CBE6F5] bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900 lg:grid-cols-12">
+                    <div className="flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-white via-[#F4FAFD] to-[#E8F6FC] p-6 dark:from-slate-900 dark:via-slate-900 dark:to-slate-800/80 lg:col-span-8">
+                      <div className="flex items-center gap-4">
+                        <img
+                          src={overview.doctor.photo_url}
+                          alt={overview.doctor.full_name}
+                          referrerPolicy="no-referrer"
+                          className="h-16 w-16 rounded-full object-cover object-top border-2 border-[#CBE6F5] shadow-xs dark:border-slate-700"
+                        />
+                        <div>
+                          <p className="text-xs font-semibold text-[#0A6B61] dark:text-teal-400">
+                            {overview.doctor.department_name} · {overview.doctor.specialty}
+                          </p>
+                          <h2 className="mt-0.5 font-display text-2xl font-bold text-[#183247] dark:text-white">
+                            {overview.doctor.full_name}
+                          </h2>
+                          <p className="mt-0.5 text-xs text-[#4E6980] dark:text-slate-400">
+                            Status: <span className="font-semibold text-[#075B8E] dark:text-sky-400">{overview.doctor.status}</span> ·{' '}
+                            {overview.doctor.experience_years} years experience · Consultation Fee ${overview.doctor.consultation_fee}
+                          </p>
+                          {(overview.doctor.qualifications || overview.doctor.address) && (
+                            <p className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-[#4E6980] dark:text-slate-400">
+                              {overview.doctor.qualifications && (
+                                <span className="font-medium text-[#183247] dark:text-slate-200">{overview.doctor.qualifications}</span>
+                              )}
+                              {overview.doctor.address && (
+                                <span className="inline-flex items-center gap-1">
+                                  <MapPin className="h-3 w-3 text-[#12B8A6]" />
+                                  {overview.doctor.address}
+                                </span>
+                              )}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('appointments')}
+                          className="rounded-lg bg-gradient-to-r from-[#075B8E] to-[#12B8A6] px-4 py-2 text-xs font-semibold text-white shadow-xs transition-all hover:from-[#064B76] hover:to-[#0FA393]"
+                        >
+                          Manage Appointments
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('availability')}
+                          className="rounded-lg border border-[#12B8A6]/35 bg-[#DDF7EF] px-4 py-2 text-xs font-semibold text-[#0A6B61] transition-colors hover:bg-[#CBEFE4] dark:border-teal-700/50 dark:bg-teal-950/50 dark:text-teal-300 dark:hover:bg-teal-900/50"
+                        >
+                          Edit Schedule &amp; Breaks
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('profile')}
+                          className="rounded-lg border border-[#CBE6F5] bg-white px-4 py-2 text-xs font-semibold text-[#075B8E] transition-colors hover:bg-[#E8F6FC] dark:border-slate-700 dark:bg-slate-800 dark:text-sky-300 dark:hover:bg-slate-700"
+                        >
+                          Edit Profile &amp; Photo
+                        </button>
+                      </div>
+                    </div>
+                    <div className="relative min-h-[150px] lg:col-span-4">
+                      <img
+                        src="/src/assets/images/hospital_care_team_1797067686202.jpg"
+                        alt="Hospital physicians and care staff"
+                        referrerPolicy="no-referrer"
+                        className="h-full w-full object-cover"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-r from-[#E8F6FC]/35 via-transparent to-transparent dark:from-slate-900/50" />
+                    </div>
+                  </div>
+
+                  {/* 6 KPI Cards */}
+                  <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
+                    <div className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs transition-shadow hover:shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Registered Patients</span>
+                        <div className="rounded-lg bg-sky-50 p-1.5 text-sky-600 dark:bg-sky-900/40 dark:text-sky-400">
+                          <Users className="h-3.5 w-3.5" />
+                        </div>
+                      </div>
+                      <div className="mt-2 font-mono text-2xl font-semibold text-slate-900 tabular-nums dark:text-white">
+                        {overview.summary.total_registered_patients}
+                      </div>
+                      <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">Assigned patients</div>
+                    </div>
+                    <div className="rounded-xl border border-sky-200 bg-sky-50/40 p-4 shadow-xs transition-shadow hover:shadow-sm dark:border-sky-800/60 dark:bg-sky-950/30">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-medium text-sky-800 dark:text-sky-300">Today&apos;s Appts</span>
+                        <div className="rounded-lg bg-sky-100 p-1.5 text-sky-700 dark:bg-sky-900/50 dark:text-sky-300">
+                          <CalendarClock className="h-3.5 w-3.5" />
+                        </div>
+                      </div>
+                      <div className="mt-2 font-mono text-2xl font-semibold text-sky-700 tabular-nums dark:text-sky-300">
+                        {overview.summary.today_appointments}
+                      </div>
+                      <div className="mt-1 text-xs text-sky-700 dark:text-sky-400">Scheduled today</div>
+                    </div>
+                    <div className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs transition-shadow hover:shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Upcoming</span>
+                        <div className="rounded-lg bg-slate-100 p-1.5 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                          <Clock className="h-3.5 w-3.5" />
+                        </div>
+                      </div>
+                      <div className="mt-2 font-mono text-2xl font-semibold text-slate-900 tabular-nums dark:text-white">
+                        {overview.summary.upcoming_appointments}
+                      </div>
+                      <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">Pending &amp; confirmed</div>
+                    </div>
+                    <div className="rounded-xl border border-teal-200 bg-teal-50/40 p-4 shadow-xs transition-shadow hover:shadow-sm dark:border-teal-800/60 dark:bg-teal-950/30">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-medium text-teal-800 dark:text-teal-300">Completed</span>
+                        <div className="rounded-lg bg-teal-100 p-1.5 text-teal-700 dark:bg-teal-900/50 dark:text-teal-300">
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                        </div>
+                      </div>
+                      <div className="mt-2 font-mono text-2xl font-semibold text-teal-700 tabular-nums dark:text-teal-300">
+                        {overview.summary.completed_appointments}
+                      </div>
+                      <div className="mt-1 text-xs text-teal-700 dark:text-teal-400">Visits closed</div>
+                    </div>
+                    <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-4 shadow-xs transition-shadow hover:shadow-sm dark:border-amber-800/60 dark:bg-amber-950/30">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-medium text-amber-800 dark:text-amber-300">Pending Approval</span>
+                        <div className="rounded-lg bg-amber-100 p-1.5 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">
+                          <Bell className="h-3.5 w-3.5" />
+                        </div>
+                      </div>
+                      <div className="mt-2 font-mono text-2xl font-semibold text-amber-700 tabular-nums dark:text-amber-300">
+                        {overview.summary.pending_appointments}
+                      </div>
+                      <div className="mt-1 text-xs text-amber-700 dark:text-amber-400">Awaiting confirm</div>
+                    </div>
+                    <div
+                      className={`rounded-xl border p-4 shadow-xs transition-shadow hover:shadow-sm ${
+                        overview.summary.emergency_cases > 0
+                          ? 'border-red-300 bg-red-50 dark:border-red-800/70 dark:bg-red-950/30'
+                          : 'border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span
+                          className={`text-xs font-medium ${
+                            overview.summary.emergency_cases > 0 ? 'text-red-800 dark:text-red-300' : 'text-slate-500 dark:text-slate-400'
+                          }`}
+                        >
+                          Emergency Cases
+                        </span>
+                        <div
+                          className={`rounded-lg p-1.5 ${
+                            overview.summary.emergency_cases > 0
+                              ? 'bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300'
+                              : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                          }`}
+                        >
+                          <Siren className="h-3.5 w-3.5" />
+                        </div>
+                      </div>
+                      <div
+                        className={`mt-2 font-mono text-2xl font-semibold tabular-nums ${
+                          overview.summary.emergency_cases > 0 ? 'text-red-700 dark:text-red-300' : 'text-slate-900 dark:text-white'
+                        }`}
+                      >
+                        {overview.summary.emergency_cases}
+                      </div>
+                      <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">Active high-priority</div>
+                    </div>
+                  </div>
+
+                  {/* Next Queue Preview */}
+                  <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                        Priority Consultation Schedule
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('appointments')}
+                        className="text-xs font-semibold text-sky-700 hover:underline dark:text-sky-400"
+                      >
+                        Open Full Schedule →
+                      </button>
+                    </div>
+                    <div className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
+                      {sortedAppointments.slice(0, 6).map((appt) => (
+                        <div
+                          key={appt.appointment_id}
+                          className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs"
+                        >
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono font-semibold text-slate-900 dark:text-white">
+                                {appt.queue_number || appt.appointment_id}
+                              </span>
+                              <span className="font-semibold text-slate-900 dark:text-slate-100">{appt.patient_name}</span>
+                              {appt.appointment_type === 'Emergency' && (
+                                <span className="font-bold text-red-700 dark:text-red-400">HIGH PRIORITY</span>
+                              )}
+                            </div>
+                            <div className="mt-0.5 text-slate-500 dark:text-slate-400">
+                              {appt.appointment_date} · {appt.time_slot} · Symptoms:{' '}
+                              {appt.symptoms || appt.reason}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-slate-700 dark:text-slate-300">{appt.status}</span>
+                            {appt.status === 'Pending' && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => handleConfirmAppointment(appt.appointment_id)}
+                                className="rounded-lg bg-emerald-600 px-2.5 py-1 font-semibold text-white hover:bg-emerald-700"
+                              >
+                                Confirm
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'registrations' && (
+                <div className="rounded-xl border border-slate-200 bg-white overflow-hidden dark:border-slate-800 dark:bg-slate-900">
+                  <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+                    <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                      My Patient Registrations (Authorized Clinical View)
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Patients registered with appointments or emergencies under {overview.doctor.full_name}
+                    </p>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-800/70 dark:text-slate-300">
+                        <tr>
+                          <th className="px-4 py-3 font-semibold">Patient ID</th>
+                          <th className="px-4 py-3 font-semibold">Patient Name</th>
+                          <th className="px-4 py-3 font-semibold">Age / Gender</th>
+                          <th className="px-4 py-3 font-semibold">Phone</th>
+                          <th className="px-4 py-3 font-semibold">Latest Appt</th>
+                          <th className="px-4 py-3 font-semibold">Authorized Medical History</th>
+                          <th className="px-4 py-3 font-semibold">Symptoms</th>
+                          <th className="px-4 py-3 font-semibold">Priority</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {uniquePatients.length === 0 ? (
+                          <tr>
+                            <td colSpan={8} className="px-4 py-8 text-center text-slate-500 dark:text-slate-400">
+                              No patients registered for your clinic yet.
+                            </td>
+                          </tr>
+                        ) : (
+                          uniquePatients.map((p) => (
+                            <tr key={p.patient_id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
+                              <td className="px-4 py-3 font-mono font-semibold text-slate-900 dark:text-white">
+                                {p.patient_id}
+                              </td>
+                              <td className="px-4 py-3 font-semibold text-slate-900 dark:text-slate-100">{p.patient_name}</td>
+                              <td className="px-4 py-3 tabular-nums text-slate-700 dark:text-slate-300">
+                                {p.age ?? '—'} / {p.gender ?? '—'}
+                              </td>
+                              <td className="px-4 py-3 font-mono text-slate-600 dark:text-slate-400">
+                                {p.patient_phone || '—'}
+                              </td>
+                              <td className="px-4 py-3 font-mono text-slate-700 tabular-nums dark:text-slate-300">
+                                {p.appointment_date} {p.time_slot}
+                              </td>
+                              <td className="px-4 py-3 text-slate-700 max-w-[200px] dark:text-slate-300">
+                                {p.medical_history || 'None reported'}
+                              </td>
+                              <td className="px-4 py-3 text-slate-700 max-w-[200px] dark:text-slate-300">
+                                {p.symptoms || p.reason}
+                              </td>
+                              <td className="px-4 py-3">
+                                <span
+                                  className={`font-semibold ${
+                                    p.priority_level === 'Critical'
+                                      ? 'text-red-700 dark:text-red-400'
+                                      : p.priority_level === 'Urgent'
+                                        ? 'text-amber-700 dark:text-amber-400'
+                                        : 'text-slate-700 dark:text-slate-300'
+                                  }`}
+                                >
+                                  {p.priority_level}
+                                </span>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'appointments' && (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                    <input
+                      type="text"
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      placeholder="Search by patient name, ID, or appointment ID..."
+                      className="w-full sm:w-72 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-sky-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                    />
+                    <select
+                      value={statusFilter}
+                      onChange={(e) => setStatusFilter(e.target.value)}
+                      className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                    >
+                      <option value="ALL">All Statuses</option>
+                      <option value="Pending">Pending</option>
+                      <option value="Confirmed">Confirmed</option>
+                      <option value="Completed">Completed</option>
+                      <option value="Cancelled">Cancelled</option>
+                    </select>
+                  </div>
+
+                  <div className="rounded-xl border border-slate-200 bg-white overflow-hidden dark:border-slate-800 dark:bg-slate-900">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-800/70 dark:text-slate-300">
+                          <tr>
+                            <th className="px-4 py-3 font-semibold">Appt / Queue</th>
+                            <th className="px-4 py-3 font-semibold">Patient &amp; Contact</th>
+                            <th className="px-4 py-3 font-semibold">Date &amp; Slot</th>
+                            <th className="px-4 py-3 font-semibold">Symptoms &amp; History</th>
+                            <th className="px-4 py-3 font-semibold">Priority</th>
+                            <th className="px-4 py-3 font-semibold">Status</th>
+                            <th className="px-4 py-3 font-semibold text-right">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                          {sortedAppointments.length === 0 ? (
+                            <tr>
+                              <td colSpan={7} className="px-4 py-8 text-center text-slate-500 dark:text-slate-400">
+                                No matching appointments found.
+                              </td>
+                            </tr>
+                          ) : (
+                            sortedAppointments.map((appt) => {
+                              const isClosed =
+                                appt.status === 'Completed' || appt.status === 'Cancelled';
+                              return (
+                                <tr
+                                  key={appt.appointment_id}
+                                  className={
+                                    appt.appointment_type === 'Emergency' && !isClosed
+                                      ? 'bg-red-50/40 dark:bg-red-950/20'
+                                      : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/50'
+                                  }
+                                >
+                                  <td className="px-4 py-3 font-mono tabular-nums">
+                                    <div className="font-semibold text-slate-900 dark:text-white">
+                                      {appt.appointment_id}
+                                    </div>
+                                    <div className="text-[11px] text-sky-700 dark:text-sky-400">
+                                      Queue {appt.queue_number || '—'}
+                                    </div>
+                                  </td>
+                                  <td className="px-4 py-3">
+                                    <div className="font-semibold text-slate-900 dark:text-slate-100">
+                                      {appt.patient_name} ({appt.patient_id})
+                                    </div>
+                                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                      {appt.age ?? '—'} yrs · {appt.gender ?? '—'} · {appt.patient_phone || '—'}
+                                    </div>
+                                  </td>
+                                  <td className="px-4 py-3 font-mono text-slate-700 tabular-nums dark:text-slate-300">
+                                    <div>{appt.appointment_date}</div>
+                                    <div>{appt.time_slot}</div>
+                                  </td>
+                                  <td className="px-4 py-3 max-w-[230px]">
+                                    <div className="text-slate-800 dark:text-slate-200">{appt.symptoms || appt.reason}</div>
+                                    {appt.medical_history && (
+                                      <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                                        History: {appt.medical_history}
+                                      </div>
+                                    )}
+                                  </td>
+                                  <td className="px-4 py-3">
+                                    {appt.appointment_type === 'Emergency' ? (
+                                      <span className="font-bold text-red-700 dark:text-red-400">
+                                        HIGH PRIORITY ({appt.priority_level})
+                                      </span>
+                                    ) : (
+                                      <span className="text-slate-700 dark:text-slate-300">{appt.priority_level}</span>
+                                    )}
+                                  </td>
+                                  <td className="px-4 py-3">
+                                    <span
+                                      className={`font-semibold ${
+                                        appt.status === 'Confirmed'
+                                          ? 'text-emerald-700 dark:text-emerald-400'
+                                          : appt.status === 'Completed'
+                                            ? 'text-sky-700 dark:text-sky-400'
+                                            : appt.status === 'Cancelled'
+                                              ? 'text-slate-400'
+                                              : 'text-amber-700 dark:text-amber-400'
+                                      }`}
+                                    >
+                                      {appt.status}
+                                    </span>
+                                  </td>
+                                  <td className="px-4 py-3 text-right">
+                                    {!isClosed ? (
+                                      <div className="inline-flex flex-wrap justify-end gap-1.5">
+                                        {appt.status === 'Pending' && (
+                                          <button
+                                            type="button"
+                                            disabled={busy}
+                                            onClick={() => handleConfirmAppointment(appt.appointment_id)}
+                                            className="rounded-md bg-emerald-600 px-2.5 py-1 font-semibold text-white hover:bg-emerald-700"
+                                          >
+                                            Confirm
+                                          </button>
+                                        )}
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setRescheduleTarget(appt);
+                                            setRescheduleDate(appt.appointment_date);
+                                            setRescheduleSlot(appt.time_slot);
+                                          }}
+                                          className="rounded-md border border-sky-200 bg-sky-50 px-2.5 py-1 font-medium text-sky-800 hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-300 dark:hover:bg-sky-900/50"
+                                        >
+                                          Reschedule
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setCompleteTarget(appt);
+                                            setDiagnosis('');
+                                            setPrescription('');
+                                            setNotes('');
+                                          }}
+                                          className="rounded-md bg-sky-600 px-2.5 py-1 font-semibold text-white hover:bg-sky-700"
+                                        >
+                                          Complete
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => setCancelTarget(appt)}
+                                          className="rounded-md border border-red-200 px-2.5 py-1 font-medium text-red-700 hover:bg-red-50 dark:border-red-800/70 dark:text-red-400 dark:hover:bg-red-950/30"
+                                        >
+                                          Cancel
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <span className="text-slate-400">Closed</span>
+                                    )}
+                                  </td>
+                                </tr>
+                              );
+                            })
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'availability' && (
+                <form
+                  onSubmit={handleSaveAvailability}
+                  className="rounded-xl border border-slate-200 bg-white p-6 space-y-6 dark:border-slate-800 dark:bg-slate-900"
+                >
+                  <div>
+                    <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                      Working Hours, Break Times &amp; Slot Availability
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Patients cannot book appointments during breaks, non-working days, or blocked slots.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Duty Status</label>
+                      <select
+                        value={doctorStatus}
+                        onChange={(e) => setDoctorStatus(e.target.value)}
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                      >
+                        <option value="Available">Available</option>
+                        <option value="In Consultation">In Consultation</option>
+                        <option value="Emergency Duty">Emergency Duty</option>
+                        <option value="Off Shift">Off Shift</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Work Start</label>
+                      <input
+                        type="time"
+                        value={workStart}
+                        onChange={(e) => setWorkStart(e.target.value)}
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-mono text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Work End</label>
+                      <input
+                        type="time"
+                        value={workEnd}
+                        onChange={(e) => setWorkEnd(e.target.value)}
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-mono text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Break Start</label>
+                      <input
+                        type="time"
+                        value={breakStart}
+                        onChange={(e) => setBreakStart(e.target.value)}
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-mono text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Break End</label>
+                      <input
+                        type="time"
+                        value={breakEnd}
+                        onChange={(e) => setBreakEnd(e.target.value)}
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-mono text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Available Working Days</label>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {WEEKDAYS.map((day) => {
+                        const checked = availDays.includes(day);
+                        return (
+                          <button
+                            key={day}
+                            type="button"
+                            onClick={() =>
+                              setAvailDays((prev) =>
+                                prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day]
+                              )
+                            }
+                            className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                              checked
+                                ? 'border-teal-600 bg-teal-600 text-white'
+                                : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                            }`}
+                          >
+                            {day}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                      Configured Time Slots (Click to remove)
+                    </label>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {customSlots.map((slot) => (
+                        <button
+                          key={slot}
+                          type="button"
+                          onClick={() => setCustomSlots((prev) => prev.filter((s) => s !== slot))}
+                          className="rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 font-mono text-xs font-medium text-sky-900 hover:bg-red-50 hover:text-red-700 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-300 dark:hover:bg-red-950/40 dark:hover:text-red-300"
+                        >
+                          {slot} ×
+                        </button>
+                      ))}
+                    </div>
+                    <div className="mt-3 flex items-center gap-2">
+                      <input
+                        type="time"
+                        value={newSlotInput}
+                        onChange={(e) => setNewSlotInput(e.target.value)}
+                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-mono text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (newSlotInput && !customSlots.includes(newSlotInput)) {
+                            setCustomSlots((prev) => [...prev, newSlotInput].sort());
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        Add Slot
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="border-t border-slate-100 pt-4 dark:border-slate-800">
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                      Block Specific Date + Time Slot (Unavailable Override)
+                    </label>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <input
+                        type="date"
+                        value={blockDateInput}
+                        onChange={(e) => setBlockDateInput(e.target.value)}
+                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                      />
+                      <input
+                        type="time"
+                        value={blockTimeInput}
+                        onChange={(e) => setBlockTimeInput(e.target.value)}
+                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-mono text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const key = `${blockDateInput} ${blockTimeInput}`;
+                          if (blockDateInput && blockTimeInput && !blockedSlots.includes(key)) {
+                            setBlockedSlots((prev) => [...prev, key]);
+                          }
+                        }}
+                        className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-900/50"
+                      >
+                        Block Slot
+                      </button>
+                    </div>
+                    {blockedSlots.length > 0 && (
+                      <div className="mt-2.5 flex flex-wrap gap-2">
+                        {blockedSlots.map((b) => (
+                          <button
+                            key={b}
+                            type="button"
+                            onClick={() => setBlockedSlots((prev) => prev.filter((x) => x !== b))}
+                            className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 font-mono text-xs text-red-800 dark:border-red-800/70 dark:bg-red-950/40 dark:text-red-300"
+                          >
+                            {b} ×
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-sky-600 to-teal-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-all hover:from-sky-700 hover:to-teal-700 disabled:opacity-50"
+                  >
+                    {busy ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <CheckCircle2 className="h-4 w-4" />
+                    )}
+                    {busy ? 'Saving Schedule...' : 'Save Doctor Schedule & Availability'}
+                  </button>
+                </form>
+              )}
+
+              {activeTab === 'records' && (
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                  <form
+                    onSubmit={handleCreateRecord}
+                    className="rounded-xl border border-slate-200 bg-white p-6 space-y-4 lg:col-span-5 dark:border-slate-800 dark:bg-slate-900"
+                  >
+                    <h2 className="text-base font-semibold text-slate-900 dark:text-white">Add Clinical Note</h2>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Patient</label>
+                      <select
+                        required
+                        value={recordPatientId}
+                        onChange={(e) => setRecordPatientId(e.target.value)}
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                      >
+                        <option value="">Select assigned patient...</option>
+                        {uniquePatients.map((p) => (
+                          <option key={p.patient_id} value={p.patient_id}>
+                            {p.patient_name} ({p.patient_id})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Diagnosis</label>
+                      <input
+                        type="text"
+                        required
+                        value={recordDiagnosis}
+                        onChange={(e) => setRecordDiagnosis(e.target.value)}
+                        placeholder="Primary clinical diagnosis"
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Symptoms</label>
+                      <input
+                        type="text"
+                        value={recordSymptoms}
+                        onChange={(e) => setRecordSymptoms(e.target.value)}
+                        placeholder="Observed symptoms"
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Prescription</label>
+                      <input
+                        type="text"
+                        value={recordPrescription}
+                        onChange={(e) => setRecordPrescription(e.target.value)}
+                        placeholder="Medication & dosage"
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Notes</label>
+                      <textarea
+                        rows={2}
+                        value={recordNotes}
+                        onChange={(e) => setRecordNotes(e.target.value)}
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={busy}
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-sky-600 to-teal-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-all hover:from-sky-700 hover:to-teal-700 disabled:opacity-50"
+                    >
+                      {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                      {busy ? 'Saving Record...' : 'Save Medical Record'}
+                    </button>
+                  </form>
+
+                  <div className="rounded-xl border border-slate-200 bg-white p-6 lg:col-span-7 dark:border-slate-800 dark:bg-slate-900">
+                    <h3 className="text-base font-semibold text-slate-900 dark:text-white">Recorded Consultations</h3>
+                    <div className="mt-4 divide-y divide-slate-100 dark:divide-slate-800">
+                      {overview.medicalRecords.length === 0 ? (
+                        <p className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                          No consultation records saved yet.
+                        </p>
+                      ) : (
+                        overview.medicalRecords.map((rec) => (
+                          <div key={rec.record_id} className="py-3.5 text-xs">
+                            <div className="flex justify-between gap-2">
+                              <span className="font-semibold text-slate-900 dark:text-white">
+                                {rec.patient_name} · {rec.diagnosis}
+                              </span>
+                              <span className="font-mono text-slate-400">
+                                {rec.recorded_at.slice(0, 10)}
+                              </span>
+                            </div>
+                            {rec.prescription && (
+                              <p className="mt-1 text-emerald-800 dark:text-emerald-400">Rx: {rec.prescription}</p>
+                            )}
+                            {rec.notes && <p className="mt-0.5 text-slate-500 dark:text-slate-400">{rec.notes}</p>}
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'profile' && (
+                <form
+                  onSubmit={handleSaveProfile}
+                  className="grid grid-cols-1 gap-6 lg:grid-cols-12"
+                >
+                  {/* Photo & Identity Preview Card */}
+                  <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900 lg:col-span-5">
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                        Physician Photo &amp; Locked Identity
+                      </h2>
+                      <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                        <Lock className="h-3 w-3" />
+                        Name Locked
+                      </span>
+                    </div>
+
+                    <div className="mt-4 flex items-center gap-4">
+                      <img
+                        src={profilePhotoUrl || overview.doctor.photo_url}
+                        alt={overview.doctor.full_name}
+                        referrerPolicy="no-referrer"
+                        className="h-24 w-24 shrink-0 rounded-2xl border-2 border-[#CBE6F5] object-cover object-top shadow-xs dark:border-slate-700"
+                      />
+                      <div className="min-w-0">
+                        <div className="truncate text-base font-bold text-slate-900 dark:text-white">
+                          {overview.doctor.full_name}
+                        </div>
+                        <div className="truncate text-xs text-sky-700 dark:text-sky-400">
+                          {overview.doctor.specialty}
+                        </div>
+                        <div className="mt-1 truncate text-[11px] text-slate-500 dark:text-slate-400">
+                          {overview.doctor.department_name} · ID {overview.doctor.doctor_id}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mt-5 space-y-3">
+                      <div>
+                        <label className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">
+                          <Lock className="h-3 w-3 text-slate-400" />
+                          Registered Full Name (Admin-Locked)
+                        </label>
+                        <input
+                          type="text"
+                          value={overview.doctor.full_name}
+                          disabled
+                          readOnly
+                          className="mt-1 w-full cursor-not-allowed rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-400"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">
+                          <Lock className="h-3 w-3 text-slate-400" />
+                          Authorized Gmail Address (Admin-Locked)
+                        </label>
+                        <input
+                          type="email"
+                          value={overview.doctor.email}
+                          disabled
+                          readOnly
+                          className="mt-1 w-full cursor-not-allowed rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-400"
+                        />
+                      </div>
+
+                      <div className="border-t border-slate-100 pt-3 dark:border-slate-800">
+                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                          Upload Profile Photo (PNG/JPG, max 1.4 MB)
+                        </label>
+                        <label className="mt-1.5 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#12B8A6] bg-[#F4FAFD] px-3 py-2.5 text-xs font-semibold text-[#075B8E] transition-colors hover:bg-[#E8F6FC] dark:border-teal-600 dark:bg-slate-800 dark:text-sky-300 dark:hover:bg-slate-700">
+                          <Upload className="h-4 w-4 text-[#12B8A6]" />
+                          Choose Photo from Device
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp,image/gif"
+                            onChange={handlePhotoFileUpload}
+                            className="sr-only"
+                          />
+                        </label>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                          Or Choose a Hospital Clinical Portrait
+                        </label>
+                        <div className="mt-1.5 grid grid-cols-4 gap-2">
+                          {CURATED_DOCTOR_PORTRAITS.map((portrait) => {
+                            const selected = profilePhotoUrl === portrait.url;
+                            return (
+                              <button
+                                key={portrait.url}
+                                type="button"
+                                onClick={() => setProfilePhotoUrl(portrait.url)}
+                                title={portrait.label}
+                                className={`overflow-hidden rounded-lg border-2 transition-all ${
+                                  selected
+                                    ? 'border-[#12B8A6] ring-2 ring-[#12B8A6]/30'
+                                    : 'border-slate-200 hover:border-sky-400 dark:border-slate-700'
+                                }`}
+                              >
+                                <img
+                                  src={portrait.url}
+                                  alt={portrait.label}
+                                  referrerPolicy="no-referrer"
+                                  className="h-12 w-full object-cover object-top"
+                                />
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">
+                          <Camera className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
+                          Or Direct Photo URL
+                        </label>
+                        <input
+                          type="text"
+                          value={profilePhotoUrl}
+                          onChange={(e) => setProfilePhotoUrl(e.target.value)}
+                          placeholder="https://... or /src/assets/images/..."
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Editable Clinic Address & Professional Details */}
+                  <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900 lg:col-span-7">
+                    <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                      Clinic Address, Credentials &amp; Consultation Settings
+                    </h2>
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                      Update your clinic address, phone, qualifications, spoken languages, consultation fee, and bio visible to patients. Your registered name stays verified and locked by Admin.
+                    </p>
+
+                    <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <div className="sm:col-span-2">
+                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                          Hospital Wing / Clinic Address
+                        </label>
+                        <input
+                          type="text"
+                          value={profileAddress}
+                          onChange={(e) => setProfileAddress(e.target.value)}
+                          placeholder="e.g., Wing C, Floor 3, Suite 302 — LifePulse Medical Center"
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                          Contact Phone
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={profilePhone}
+                          onChange={(e) => setProfilePhone(e.target.value)}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                          Current Duty Status
+                        </label>
+                        <select
+                          value={profileStatus}
+                          onChange={(e) => setProfileStatus(e.target.value)}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        >
+                          <option value="Available">Available</option>
+                          <option value="In Consultation">In Consultation</option>
+                          <option value="Emergency Duty">Emergency Duty</option>
+                          <option value="Off Shift">Off Shift</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                          Medical Qualifications / Degrees
+                        </label>
+                        <input
+                          type="text"
+                          value={profileQualifications}
+                          onChange={(e) => setProfileQualifications(e.target.value)}
+                          placeholder="e.g., MD, DM Cardiology, FACC"
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                          Spoken Languages
+                        </label>
+                        <input
+                          type="text"
+                          value={profileLanguages}
+                          onChange={(e) => setProfileLanguages(e.target.value)}
+                          placeholder="e.g., English, Hindi, Kannada"
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                          Years of Experience
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={65}
+                          value={profileExp}
+                          onChange={(e) => setProfileExp(Number(e.target.value))}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                          Consultation Fee ($)
+                        </label>
+                        <input
+                          type="number"
+                          min={10}
+                          max={5000}
+                          value={profileFee}
+                          onChange={(e) => setProfileFee(Number(e.target.value))}
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                          Clinical Bio &amp; Patient Care Summary
+                        </label>
+                        <textarea
+                          rows={3}
+                          value={profileBio}
+                          onChange={(e) => setProfileBio(e.target.value)}
+                          placeholder="Describe your clinical focus, procedures, and patient care approach..."
+                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="mt-6 flex justify-end">
+                      <button
+                        type="submit"
+                        disabled={busy}
+                        className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#075B8E] to-[#12B8A6] px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition-all hover:brightness-105 disabled:opacity-50"
+                      >
+                        {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                        Save Doctor Profile Changes
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              )}
+
+              {activeTab === 'notifications' && (
+                <div className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+                  <div className="flex items-center justify-between gap-3">
+                    <h2 className="text-base font-semibold text-slate-900 dark:text-white">Doctor Notifications</h2>
+                    <button
+                      type="button"
+                      onClick={() => roleHospitalApi.markNotificationsRead().then(fetchOverview)}
+                      className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                    >
+                      Mark All Read
+                    </button>
+                  </div>
+                  <div className="mt-4 divide-y divide-slate-100 dark:divide-slate-800">
+                    {overview.notifications.length === 0 ? (
+                      <p className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">No notifications yet.</p>
+                    ) : (
+                      overview.notifications.map((n) => (
+                        <div key={n.notification_id} className="py-3.5 text-xs">
+                          <div className="flex justify-between gap-2">
+                            <span
+                              className={`font-semibold ${
+                                n.severity === 'Emergency'
+                                  ? 'text-red-700 dark:text-red-400'
+                                  : 'text-sky-800 dark:text-sky-400'
+                              }`}
+                            >
+                              {n.title}
+                            </span>
+                            <span className="font-mono text-slate-400 dark:text-slate-500">
+                              {n.created_at.slice(0, 16).replace('T', ' ')}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-slate-700 dark:text-slate-300">{n.message}</p>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </main>
+      </div>
+
+      {/* Complete Consultation Modal */}
+      {completeTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-xs">
+          <form
+            onSubmit={handleCompleteSubmit}
+            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl space-y-4 dark:border-slate-700 dark:bg-slate-900"
+          >
+            <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+              Complete Appointment · {completeTarget.patient_name}
+            </h3>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Diagnosis</label>
+              <input
+                type="text"
+                required
+                value={diagnosis}
+                onChange={(e) => setDiagnosis(e.target.value)}
+                placeholder="Clinical diagnosis"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Prescription</label>
+              <input
+                type="text"
+                value={prescription}
+                onChange={(e) => setPrescription(e.target.value)}
+                placeholder="Medication & follow-up instructions"
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Consultation Notes</label>
+              <textarea
+                rows={2}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setCompleteTarget(null)}
+                className="rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={busy}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-sky-600 to-teal-600 px-4 py-2 text-xs font-semibold text-white hover:from-sky-700 hover:to-teal-700 disabled:opacity-50"
+              >
+                {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                Mark Completed
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Reschedule Modal */}
+      {rescheduleTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-xs">
+          <form
+            onSubmit={handleRescheduleSubmit}
+            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl space-y-4 dark:border-slate-700 dark:bg-slate-900"
+          >
+            <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+              Reschedule · {rescheduleTarget.patient_name}
+            </h3>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">New Date</label>
+                <input
+                  type="date"
+                  required
+                  value={rescheduleDate}
+                  onChange={(e) => setRescheduleDate(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">New Time Slot</label>
+                <input
+                  type="time"
+                  required
+                  value={rescheduleSlot}
+                  onChange={(e) => setRescheduleSlot(e.target.value)}
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setRescheduleTarget(null)}
+                className="rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                Close
+              </button>
+              <button
+                type="submit"
+                disabled={busy}
+                className="rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-700"
+              >
+                Save New Slot
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Cancel Modal */}
+      {cancelTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-xs">
+          <form
+            onSubmit={handleCancelSubmit}
+            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl space-y-4 dark:border-slate-700 dark:bg-slate-900"
+          >
+            <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+              Cancel Appointment ({cancelTarget.appointment_id})
+            </h3>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                Reason for Cancellation (Required)
+              </label>
+              <input
+                type="text"
+                required
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setCancelTarget(null)}
+                className="rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                Keep
+              </button>
+              <button
+                type="submit"
+                disabled={busy}
+                className="rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700"
+              >
+                Confirm Cancel
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Emergency Triage Verification Modal */}
+      {triageTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-xs">
+          <form
+            onSubmit={handleTriageSubmit}
+            className="w-full max-w-md rounded-2xl border border-red-200 bg-white p-6 shadow-xl space-y-4 dark:border-red-800/70 dark:bg-slate-900"
+          >
+            <div className="flex items-center gap-2 text-red-700 dark:text-red-400">
+              <Siren className="h-5 w-5" />
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                Verify Triage · {triageTarget.emergency_id}
+              </h3>
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              Patient: <span className="font-semibold text-slate-900 dark:text-white">{triageTarget.patient_name}</span> ·{' '}
+              {triageTarget.symptoms}
+            </p>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Clinical Status</label>
+              <select
+                value={triageStatus}
+                onChange={(e) =>
+                  setTriageStatus(
+                    e.target.value as 'Pending Triage' | 'In Treatment' | 'Stabilized' | 'Resolved'
+                  )
+                }
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              >
+                <option value="In Treatment">In Treatment (Verify Triage)</option>
+                <option value="Stabilized">Stabilized</option>
+                <option value="Resolved">Resolved</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Treatment Stage</label>
+              <input
+                type="text"
+                value={treatmentStage}
+                onChange={(e) => setTreatmentStage(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Clinical Triage Notes</label>
+              <textarea
+                rows={2}
+                value={triageNotes}
+                onChange={(e) => setTriageNotes(e.target.value)}
+                placeholder="Vitals, clinical assessment, and triage actions..."
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setTriageTarget(null)}
+                className="rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                Close
+              </button>
+              <button
+                type="submit"
+                disabled={busy}
+                className="rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700"
+              >
+                Save Triage Decision
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+};
