@@ -546,7 +546,7 @@ export const PatientDashboard: React.FC<PatientDashboardProps> = ({ onNotify }) 
             </p>
             <p className="mt-1 text-xs text-slate-500">
               {doctors.length === 0
-                ? 'Ask your Hospital Administrator to create or seed doctor schedules.'
+                ? 'Ask your Head-Coordinator to create or seed doctor schedules.'
                 : 'Try clearing the search query or selecting "All" availability.'}
             </p>
           </div>

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   Bell,
@@ -6,11 +6,14 @@ import {
   Camera,
   CheckCircle2,
   Clock,
+  ExternalLink,
   FileText,
+  KeyRound,
   LayoutDashboard,
   Loader2,
   Lock,
   LogOut,
+  Mail,
   MapPin,
   Menu,
   Plus,
@@ -29,6 +32,7 @@ import type {
   DoctorOverviewResponse,
   RoleAppointmentItem,
   RoleEmergencyItem,
+  SlotStatus,
 } from '../types/roleHospital';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -58,13 +62,37 @@ const CURATED_DOCTOR_PORTRAITS = [
   { label: 'Orthopedics Portrait', url: '/src/assets/images/doctor_male_ortho_1797006943218.jpg' },
 ];
 
+function getLocalTodayDateString(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function getLocalTomorrowDateString(): string {
+  const now = new Date();
+  now.setDate(now.getDate() + 1);
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ onNotify }) => {
-  const { sessionUser, logout } = useRoleAuth();
+  const { sessionUser, consumeInitialOverview, logout } = useRoleAuth();
+
+  const initialOverviewRef = useRef<DoctorOverviewResponse | null>(undefined as never);
+  if (initialOverviewRef.current === undefined) {
+    initialOverviewRef.current = consumeInitialOverview<DoctorOverviewResponse>('doctor');
+  }
 
   const [activeTab, setActiveTab] = useState<DoctorTab>('overview');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [overview, setOverview] = useState<DoctorOverviewResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [overview, setOverview] = useState<DoctorOverviewResponse | null>(
+    () => initialOverviewRef.current
+  );
+  const [loading, setLoading] = useState(() => !initialOverviewRef.current);
   const [busy, setBusy] = useState(false);
 
   // Appointment search/filter
@@ -81,6 +109,9 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
   const [rescheduleTarget, setRescheduleTarget] = useState<RoleAppointmentItem | null>(null);
   const [rescheduleDate, setRescheduleDate] = useState('');
   const [rescheduleSlot, setRescheduleSlot] = useState('');
+  const [reschedSlotsLoading, setReschedSlotsLoading] = useState(false);
+  const [reschedDayAvailable, setReschedDayAvailable] = useState(true);
+  const [reschedSlots, setReschedSlots] = useState<SlotStatus[]>([]);
 
   // Cancel modal
   const [cancelTarget, setCancelTarget] = useState<RoleAppointmentItem | null>(null);
@@ -104,9 +135,18 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
   const [blockedSlots, setBlockedSlots] = useState<string[]>([]);
   const [doctorStatus, setDoctorStatus] = useState('Available');
   const [newSlotInput, setNewSlotInput] = useState('17:00');
-  const [blockDateInput, setBlockDateInput] = useState(() => new Date().toISOString().slice(0, 10));
+  const [blockDateInput, setBlockDateInput] = useState(() => getLocalTodayDateString());
   const [blockTimeInput, setBlockTimeInput] = useState('10:00');
   const [availabilityHydrated, setAvailabilityHydrated] = useState(false);
+
+  // Account security (Gmail password reset link)
+  const [passwordLinkLoading, setPasswordLinkLoading] = useState(false);
+  const [passwordLinkInfo, setPasswordLinkInfo] = useState<{
+    email: string;
+    resetUrl: string;
+    gmailLink: string;
+    expiresAt: string;
+  } | null>(null);
 
   // Medical record quick form
   const [recordPatientId, setRecordPatientId] = useState('');
@@ -127,10 +167,8 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
   const [profileStatus, setProfileStatus] = useState('Available');
   const [profileHydrated, setProfileHydrated] = useState(false);
 
-  const fetchOverview = useCallback(async () => {
-    try {
-      const data = await roleHospitalApi.getDoctorOverview();
-      setOverview(data);
+  const hydrateFromOverview = useCallback(
+    (data: DoctorOverviewResponse) => {
       if (!availabilityHydrated && data.availability) {
         setAvailDays(data.availability.available_days);
         setWorkStart(data.availability.work_start);
@@ -154,23 +192,65 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
         setProfileStatus(data.doctor.status);
         setProfileHydrated(true);
       }
+    },
+    [availabilityHydrated, profileHydrated]
+  );
+
+  const fetchOverview = useCallback(async () => {
+    try {
+      const data = await roleHospitalApi.getDoctorOverview();
+      setOverview(data);
+      hydrateFromOverview(data);
     } catch (err) {
       onNotify('error', err instanceof Error ? err.message : 'Unable to load doctor dashboard.');
     } finally {
       setLoading(false);
     }
-  }, [availabilityHydrated, onNotify, profileHydrated]);
+  }, [hydrateFromOverview, onNotify]);
 
   useEffect(() => {
-    fetchOverview();
+    if (initialOverviewRef.current) {
+      hydrateFromOverview(initialOverviewRef.current);
+      initialOverviewRef.current = null;
+    } else {
+      fetchOverview();
+    }
     const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
       roleHospitalApi
         .getDoctorOverview()
         .then(setOverview)
         .catch(() => {});
     }, 10000);
     return () => clearInterval(timer);
-  }, [fetchOverview]);
+  }, [fetchOverview, hydrateFromOverview]);
+
+  useEffect(() => {
+    if (!rescheduleTarget || !rescheduleDate || !overview?.doctor.doctor_id) return;
+    let active = true;
+    setReschedSlotsLoading(true);
+    roleHospitalApi
+      .getDoctorSlots(overview.doctor.doctor_id, rescheduleDate)
+      .then((res) => {
+        if (!active) return;
+        setReschedDayAvailable(res.isDayAvailable);
+        setReschedSlots(res.slots);
+        if (!res.slots.some((s) => s.time === rescheduleSlot && s.available)) {
+          const firstOpen = res.slots.find((s) => s.available);
+          setRescheduleSlot(firstOpen ? firstOpen.time : '');
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setReschedSlots([]);
+      })
+      .finally(() => {
+        if (active) setReschedSlotsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [rescheduleTarget, rescheduleDate, overview?.doctor.doctor_id]);
 
   const sortedAppointments = useMemo(() => {
     if (!overview) return [];
@@ -314,8 +394,54 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
     }
   }
 
+  function handleGenerate30MinSlots() {
+    if (!workStart || !workEnd || workStart >= workEnd) {
+      onNotify('error', 'Work Start time must be earlier than Work End time.');
+      return;
+    }
+    const toMins = (t: string) => {
+      const [h, m] = t.split(':').map(Number);
+      return h * 60 + m;
+    };
+    const startM = toMins(workStart);
+    const endM = toMins(workEnd);
+    const bStartM = breakStart && breakEnd && breakStart < breakEnd ? toMins(breakStart) : -1;
+    const bEndM = breakStart && breakEnd && breakStart < breakEnd ? toMins(breakEnd) : -1;
+    const generated: string[] = [];
+    for (let m = startM; m + 30 <= endM; m += 30) {
+      if (bStartM >= 0 && m >= bStartM && m < bEndM) continue;
+      const hh = String(Math.floor(m / 60)).padStart(2, '0');
+      const mm = String(m % 60).padStart(2, '0');
+      generated.push(`${hh}:${mm}`);
+    }
+    if (generated.length === 0) {
+      onNotify('error', 'No 30-minute slots fit inside the configured working hours.');
+      return;
+    }
+    setCustomSlots(generated);
+    onNotify('success', `Generated ${generated.length} 30-minute consultation slots.`);
+  }
+
   async function handleSaveAvailability(e: React.FormEvent) {
     e.preventDefault();
+    if (availDays.length === 0) {
+      onNotify('error', 'Select at least one working day.');
+      return;
+    }
+    if (workStart >= workEnd) {
+      onNotify('error', 'Work Start time must be earlier than Work End time.');
+      return;
+    }
+    if (breakStart && breakEnd) {
+      if (breakStart >= breakEnd) {
+        onNotify('error', 'Break Start time must be earlier than Break End time.');
+        return;
+      }
+      if (breakStart < workStart || breakEnd > workEnd) {
+        onNotify('error', 'Break window must fall inside working hours.');
+        return;
+      }
+    }
     setBusy(true);
     try {
       await roleHospitalApi.saveDoctorAvailability({
@@ -334,6 +460,24 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
       onNotify('error', err instanceof Error ? err.message : 'Failed to save schedule.');
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleRequestPasswordLink() {
+    setPasswordLinkLoading(true);
+    try {
+      const res = await roleHospitalApi.requestPasswordLink();
+      setPasswordLinkInfo({
+        email: res.email,
+        resetUrl: res.resetUrl,
+        gmailLink: res.gmailLink,
+        expiresAt: res.expiresAt,
+      });
+      onNotify('success', `Password reset link generated for ${res.email}.`);
+    } catch (err) {
+      onNotify('error', err instanceof Error ? err.message : 'Unable to generate Gmail password link.');
+    } finally {
+      setPasswordLinkLoading(false);
     }
   }
 
@@ -430,7 +574,18 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
   const activeNav = navItems.find((n) => n.id === activeTab) ?? navItems[0];
 
   return (
-    <div className="flex min-h-screen bg-[#F4FAFD] text-[#183247] transition-colors dark:bg-slate-950 dark:text-slate-100">
+    <div className="relative isolate flex min-h-screen bg-[#F4FAFD] text-[#183247] transition-colors dark:bg-slate-950 dark:text-slate-100">
+      <img
+        src="/src/assets/images/clinical_portal_backdrop_1797337970683.jpg"
+        alt=""
+        aria-hidden="true"
+        referrerPolicy="no-referrer"
+        className="pointer-events-none fixed inset-0 -z-20 h-full w-full object-cover opacity-20 dark:opacity-15"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 -z-10 bg-[#F4FAFD]/84 backdrop-blur-[1px] dark:bg-slate-950/90"
+      />
       {mobileNavOpen && (
         <div
           className="fixed inset-0 z-30 bg-[#183247]/45 backdrop-blur-[1px] lg:hidden"
@@ -527,7 +682,7 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-[#D5ECF7] bg-white px-5 dark:border-slate-800 dark:bg-slate-900 lg:px-8">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-[#D5ECF7] bg-white/95 backdrop-blur-xs px-5 dark:border-slate-800 dark:bg-slate-900/95 lg:px-8">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -1202,9 +1357,18 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-                      Configured Time Slots (Click to remove)
-                    </label>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                        Configured Time Slots (Click to remove)
+                      </label>
+                      <button
+                        type="button"
+                        onClick={handleGenerate30MinSlots}
+                        className="rounded-lg border border-teal-300 bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-800 hover:bg-teal-100 whitespace-nowrap dark:border-teal-700 dark:bg-teal-950/50 dark:text-teal-300"
+                      >
+                        Auto-Generate 30-Min Slots
+                      </button>
+                    </div>
                     <div className="mt-2 flex flex-wrap gap-2">
                       {customSlots.map((slot) => (
                         <button
@@ -1227,11 +1391,20 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
                       <button
                         type="button"
                         onClick={() => {
-                          if (newSlotInput && !customSlots.includes(newSlotInput)) {
+                          if (!newSlotInput) return;
+                          if (newSlotInput < workStart || newSlotInput >= workEnd) {
+                            onNotify('error', `Slot must fall inside working hours (${workStart} - ${workEnd}).`);
+                            return;
+                          }
+                          if (breakStart && breakEnd && newSlotInput >= breakStart && newSlotInput < breakEnd) {
+                            onNotify('error', `Slot overlaps break window (${breakStart} - ${breakEnd}).`);
+                            return;
+                          }
+                          if (!customSlots.includes(newSlotInput)) {
                             setCustomSlots((prev) => [...prev, newSlotInput].sort());
                           }
                         }}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                       >
                         <Plus className="h-3.5 w-3.5" />
                         Add Slot
@@ -1246,6 +1419,7 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                       <input
                         type="date"
+                        min={getLocalTodayDateString()}
                         value={blockDateInput}
                         onChange={(e) => setBlockDateInput(e.target.value)}
                         className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
@@ -1404,70 +1578,71 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
               )}
 
               {activeTab === 'profile' && (
-                <form
-                  onSubmit={handleSaveProfile}
-                  className="grid grid-cols-1 gap-6 lg:grid-cols-12"
-                >
-                  {/* Photo & Identity Preview Card */}
-                  <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900 lg:col-span-5">
-                    <div className="flex items-center justify-between gap-2">
-                      <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-                        Physician Photo &amp; Locked Identity
-                      </h2>
-                      <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                        <Lock className="h-3 w-3" />
-                        Name Locked
-                      </span>
-                    </div>
-
-                    <div className="mt-4 flex items-center gap-4">
-                      <img
-                        src={profilePhotoUrl || overview.doctor.photo_url}
-                        alt={overview.doctor.full_name}
-                        referrerPolicy="no-referrer"
-                        className="h-24 w-24 shrink-0 rounded-2xl border-2 border-[#CBE6F5] object-cover object-top shadow-xs dark:border-slate-700"
-                      />
-                      <div className="min-w-0">
-                        <div className="truncate text-base font-bold text-slate-900 dark:text-white">
-                          {overview.doctor.full_name}
-                        </div>
-                        <div className="truncate text-xs text-sky-700 dark:text-sky-400">
-                          {overview.doctor.specialty}
-                        </div>
-                        <div className="mt-1 truncate text-[11px] text-slate-500 dark:text-slate-400">
-                          {overview.doctor.department_name} · ID {overview.doctor.doctor_id}
-                        </div>
+                <div className="space-y-6">
+                  <form
+                    onSubmit={handleSaveProfile}
+                    className="grid grid-cols-1 gap-6 lg:grid-cols-12"
+                  >
+                    {/* Photo & Identity Preview Card */}
+                    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900 lg:col-span-5">
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                          Physician Photo &amp; Locked Identity
+                        </h2>
+                        <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                          <Lock className="h-3 w-3" />
+                          Name Locked
+                        </span>
                       </div>
-                    </div>
 
-                    <div className="mt-5 space-y-3">
-                      <div>
-                        <label className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">
-                          <Lock className="h-3 w-3 text-slate-400" />
-                          Registered Full Name (Admin-Locked)
-                        </label>
-                        <input
-                          type="text"
-                          value={overview.doctor.full_name}
-                          disabled
-                          readOnly
-                          className="mt-1 w-full cursor-not-allowed rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-400"
+                      <div className="mt-4 flex items-center gap-4">
+                        <img
+                          src={profilePhotoUrl || overview.doctor.photo_url}
+                          alt={overview.doctor.full_name}
+                          referrerPolicy="no-referrer"
+                          className="h-24 w-24 shrink-0 rounded-2xl border-2 border-[#CBE6F5] object-cover object-top shadow-xs dark:border-slate-700"
                         />
+                        <div className="min-w-0">
+                          <div className="truncate text-base font-bold text-slate-900 dark:text-white">
+                            {overview.doctor.full_name}
+                          </div>
+                          <div className="truncate text-xs text-sky-700 dark:text-sky-400">
+                            {overview.doctor.specialty}
+                          </div>
+                          <div className="mt-1 truncate text-[11px] text-slate-500 dark:text-slate-400">
+                            {overview.doctor.department_name} · ID {overview.doctor.doctor_id}
+                          </div>
+                        </div>
                       </div>
 
-                      <div>
-                        <label className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">
-                          <Lock className="h-3 w-3 text-slate-400" />
-                          Authorized Gmail Address (Admin-Locked)
-                        </label>
-                        <input
-                          type="email"
-                          value={overview.doctor.email}
-                          disabled
-                          readOnly
-                          className="mt-1 w-full cursor-not-allowed rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-400"
-                        />
-                      </div>
+                      <div className="mt-5 space-y-3">
+                        <div>
+                          <label className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">
+                            <Lock className="h-3 w-3 text-slate-400" />
+                            Registered Full Name (Coordinator-Locked)
+                          </label>
+                          <input
+                            type="text"
+                            value={overview.doctor.full_name}
+                            disabled
+                            readOnly
+                            className="mt-1 w-full cursor-not-allowed rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-400"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">
+                            <Lock className="h-3 w-3 text-slate-400" />
+                            Authorized Gmail Address (Coordinator-Locked)
+                          </label>
+                          <input
+                            type="email"
+                            value={overview.doctor.email}
+                            disabled
+                            readOnly
+                            className="mt-1 w-full cursor-not-allowed rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-400"
+                          />
+                        </div>
 
                       <div className="border-t border-slate-100 pt-3 dark:border-slate-800">
                         <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
@@ -1538,7 +1713,7 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
                       Clinic Address, Credentials &amp; Consultation Settings
                     </h2>
                     <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                      Update your clinic address, phone, qualifications, spoken languages, consultation fee, and bio visible to patients. Your registered name stays verified and locked by Admin.
+                      Update your clinic address, phone, qualifications, spoken languages, consultation fee, and bio visible to patients. Your registered name stays verified and locked by Head-Coordinator.
                     </p>
 
                     <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -1664,6 +1839,63 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
                     </div>
                   </div>
                 </form>
+
+                  {/* Password Change via Gmail Link */}
+                  <div className="rounded-2xl border border-[#CBE6F5] bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                      <div>
+                        <h3 className="flex items-center gap-2 font-display text-base font-bold text-[#183247] dark:text-white">
+                          <KeyRound className="h-4 w-4 text-[#075B8E] dark:text-sky-400" />
+                          Account Security &amp; Password Reset via Gmail Link
+                        </h3>
+                        <p className="mt-1 text-xs text-[#4E6980] dark:text-slate-400">
+                          Generate a secure single-use password reset link addressed to{' '}
+                          <span className="font-semibold text-[#183247] dark:text-slate-200">
+                            {overview.doctor.email}
+                          </span>{' '}
+                          in Gmail.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={passwordLinkLoading}
+                        onClick={handleRequestPasswordLink}
+                        className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#075B8E] to-[#12B8A6] px-4 py-2.5 text-xs font-semibold text-white shadow-xs hover:brightness-105 whitespace-nowrap shrink-0 disabled:opacity-60"
+                      >
+                        {passwordLinkLoading ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Mail className="h-3.5 w-3.5" />
+                        )}
+                        {passwordLinkLoading ? 'Generating Link...' : 'Generate Gmail Password Link'}
+                      </button>
+                    </div>
+                    {passwordLinkInfo && (
+                      <div className="mt-4 rounded-xl border border-teal-200 bg-teal-50/70 p-4 space-y-2.5 text-xs dark:border-teal-800 dark:bg-teal-950/40">
+                        <div className="font-semibold text-teal-900 dark:text-teal-200">
+                          Gmail Verification Link Ready · Expires {passwordLinkInfo.expiresAt.slice(0, 16).replace('T', ' ')}
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <a
+                            href={passwordLinkInfo.gmailLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-[#075B8E] px-3 py-2 text-xs font-semibold text-white hover:bg-[#064B76]"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                            Open Verification Link in Gmail
+                          </a>
+                          <a
+                            href={passwordLinkInfo.resetUrl}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-teal-300 bg-white px-3 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-50 dark:border-teal-700 dark:bg-slate-900 dark:text-teal-300"
+                          >
+                            Open Reset Page
+                          </a>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
               )}
 
               {activeTab === 'notifications' && (
@@ -1776,33 +2008,97 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-xs">
           <form
             onSubmit={handleRescheduleSubmit}
-            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl space-y-4 dark:border-slate-700 dark:bg-slate-900"
+            className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-xl space-y-4 dark:border-slate-700 dark:bg-slate-900"
           >
-            <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-              Reschedule · {rescheduleTarget.patient_name}
-            </h3>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">New Date</label>
-                <input
-                  type="date"
-                  required
-                  value={rescheduleDate}
-                  onChange={(e) => setRescheduleDate(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                />
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+              <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                Reschedule · {rescheduleTarget.patient_name}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setRescheduleTarget(null)}
+                className="rounded-lg p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">New Date</label>
+              <input
+                type="date"
+                required
+                min={getLocalTodayDateString()}
+                value={rescheduleDate}
+                onChange={(e) => setRescheduleDate(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              />
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Available Open Time Slots
+                </label>
+                {reschedSlotsLoading && (
+                  <span className="inline-flex items-center gap-1 text-[11px] text-sky-600 dark:text-sky-400">
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                    Checking live slots...
+                  </span>
+                )}
               </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">New Time Slot</label>
-                <input
-                  type="time"
-                  required
-                  value={rescheduleSlot}
-                  onChange={(e) => setRescheduleSlot(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                />
+
+              {!reschedDayAvailable ? (
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300">
+                  <span>Physician is off duty or date is in the past ({rescheduleDate}).</span>
+                  <button
+                    type="button"
+                    onClick={() => setRescheduleDate(getLocalTomorrowDateString())}
+                    className="rounded-md bg-amber-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-amber-800"
+                  >
+                    Jump to Tomorrow
+                  </button>
+                </div>
+              ) : reschedSlots.every((s) => !s.available) && reschedSlots.length > 0 ? (
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300">
+                  <span>No open slots left on {rescheduleDate}.</span>
+                  <button
+                    type="button"
+                    onClick={() => setRescheduleDate(getLocalTomorrowDateString())}
+                    className="rounded-md bg-amber-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-amber-800"
+                  >
+                    Jump to Tomorrow →
+                  </button>
+                </div>
+              ) : null}
+
+              <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">
+                {reschedSlots.map((slot) => {
+                  const selected = rescheduleSlot === slot.time;
+                  return (
+                    <button
+                      key={slot.time}
+                      type="button"
+                      disabled={!slot.available}
+                      onClick={() => setRescheduleSlot(slot.time)}
+                      className={`rounded-lg border px-2 py-2 text-center font-mono text-xs font-semibold tabular-nums transition-colors ${
+                        !slot.available
+                          ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 line-through dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-600'
+                          : selected
+                            ? 'border-sky-600 bg-gradient-to-r from-sky-600 to-teal-600 text-white shadow-xs'
+                            : 'border-teal-200 bg-teal-50/70 text-teal-800 hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/40 dark:text-teal-300'
+                      }`}
+                    >
+                      <div>{slot.time}</div>
+                      <div className="mt-0.5 font-sans text-[10px] font-normal">
+                        {slot.available ? 'Open' : slot.reason || 'Booked'}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
+
             <div className="flex justify-end gap-2">
               <button
                 type="button"
@@ -1813,8 +2109,8 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
               </button>
               <button
                 type="submit"
-                disabled={busy}
-                className="rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-700"
+                disabled={busy || !rescheduleSlot}
+                className="rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white hover:bg-sky-700 disabled:opacity-50"
               >
                 Save New Slot
               </button>

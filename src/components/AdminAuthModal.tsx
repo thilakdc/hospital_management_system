@@ -54,12 +54,12 @@ export const AdminAuthModal: React.FC<AdminAuthModalProps> = ({
             </div>
             <div>
               <h2 className="text-lg font-semibold text-slate-900">
-                {isFirstRun ? 'Claim Hospital Admin Access' : 'Hospital Admin Sign In'}
+                {isFirstRun ? 'Claim Head-Coordinator Access' : 'Head-Coordinator Sign In'}
               </h2>
               <p className="text-xs text-slate-500">
                 {isFirstRun
-                  ? 'First-run setup: create an administrator passcode to unlock live clinical operations.'
-                  : 'Enter the hospital administrator passcode to authorize operational changes.'}
+                  ? 'First-run setup: create a Head-Coordinator passcode to unlock live clinical operations.'
+                  : 'Enter the Head-Coordinator passcode to authorize operational changes.'}
               </p>
             </div>
           </div>
@@ -76,7 +76,7 @@ export const AdminAuthModal: React.FC<AdminAuthModalProps> = ({
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           {isFirstRun && (
             <div>
-              <label className="block text-xs font-medium text-slate-700">Administrator Name</label>
+              <label className="block text-xs font-medium text-slate-700">Head-Coordinator Name</label>
               <input
                 type="text"
                 required
@@ -89,7 +89,7 @@ export const AdminAuthModal: React.FC<AdminAuthModalProps> = ({
 
           <div>
             <label className="block text-xs font-medium text-slate-700">
-              {isFirstRun ? 'Create Passcode (min 6 characters)' : 'Administrator Passcode'}
+              {isFirstRun ? 'Create Passcode (min 6 characters)' : 'Head-Coordinator Passcode'}
             </label>
             <input
               type="password"

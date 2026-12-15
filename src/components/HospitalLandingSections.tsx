@@ -12,6 +12,7 @@ import {
   MapPin,
   MessageSquareHeart,
   PhoneCall,
+  Search,
   ShieldCheck,
   Siren,
   Sparkles,
@@ -52,7 +53,7 @@ const FAQS = [
   },
   {
     q: 'Are doctor profiles and availability updated in real time?',
-    a: 'Yes. Every physician listed on LifePulse is verified and managed by the Hospital Administrator, and open time slots reflect scheduled working hours, breaks, and existing bookings to prevent double booking.',
+    a: 'Yes. Every physician listed on LifePulse is verified and managed by the Head-Coordinator, and open time slots reflect scheduled working hours, breaks, and existing bookings to prevent double booking.',
   },
   {
     q: 'What happens if I have an urgent or emergency symptom?',
@@ -64,7 +65,7 @@ const FAQS = [
   },
   {
     q: 'How do authorized doctors access the Doctor Portal?',
-    a: 'Doctor accounts are provisioned solely by the Hospital Administrator using verified Gmail invitations. Doctors activate their account via their invitation link and sign in through the Doctor Portal.',
+    a: 'Doctor accounts are provisioned solely by the Head-Coordinator using verified Gmail invitations. Doctors activate their account via their invitation link and sign in through the Doctor Portal.',
   },
 ];
 
@@ -176,6 +177,7 @@ export const HospitalLandingSections: React.FC<HospitalLandingSectionsProps> = (
   onNavigateSection,
 }) => {
   const [specialtyFilter, setSpecialtyFilter] = useState(initialDepartmentFilter || 'ALL');
+  const [doctorSearch, setDoctorSearch] = useState('');
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
 
   useEffect(() => {
@@ -190,9 +192,18 @@ export const HospitalLandingSections: React.FC<HospitalLandingSectionsProps> = (
   const doctors = catalog?.doctors ?? [];
 
   const filteredDoctors = useMemo(() => {
-    if (specialtyFilter === 'ALL') return doctors;
-    return doctors.filter((d) => d.department_id === specialtyFilter);
-  }, [doctors, specialtyFilter]);
+    const q = doctorSearch.trim().toLowerCase();
+    return doctors.filter((d) => {
+      if (specialtyFilter !== 'ALL' && d.department_id !== specialtyFilter) return false;
+      if (!q) return true;
+      return (
+        d.full_name.toLowerCase().includes(q) ||
+        d.specialty.toLowerCase().includes(q) ||
+        d.department_name.toLowerCase().includes(q) ||
+        (d.qualifications || '').toLowerCase().includes(q)
+      );
+    });
+  }, [doctors, specialtyFilter, doctorSearch]);
 
   const previewDoctor: PublicDoctorCard | undefined = useMemo(
     () => doctors.find((d) => d.doctor_id === selectedDoctorId) ?? doctors[0],
@@ -229,19 +240,19 @@ export const HospitalLandingSections: React.FC<HospitalLandingSectionsProps> = (
             <button
               type="button"
               onClick={() => onNavigateSection('home')}
-              className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/15 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/25 whitespace-nowrap"
+              className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-xl border border-white/25 bg-white/15 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/25"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               Back to Home
             </button>
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/15 px-3.5 py-1 text-xs font-semibold text-[#DDF7EF] backdrop-blur-sm">
-              <Sparkles className="h-3.5 w-3.5 text-[#5EEAD4]" />
+            <span className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-[#A7F3D0]">
+              <span className="h-px w-5 bg-[#5EEAD4]" aria-hidden="true" />
               {heroMeta.badge}
             </span>
           </div>
 
           <div className="mt-6 max-w-3xl space-y-3">
-            <h1 className="font-display text-3xl font-bold tracking-tight text-white sm:text-4xl lg:text-[42px] lg:leading-[1.15]">
+            <h1 className="font-display text-balance text-3xl font-bold tracking-tight text-white sm:text-4xl lg:text-[42px] lg:leading-[1.15]">
               {heroMeta.title}
             </h1>
             <p className="text-sm leading-relaxed text-[#E8F6FC]/95 sm:text-base">
@@ -269,10 +280,10 @@ export const HospitalLandingSections: React.FC<HospitalLandingSectionsProps> = (
                 </div>
 
                 <div className="space-y-5 lg:col-span-6">
-                  <span className="inline-block rounded-full bg-gradient-to-r from-[#DDF7EF] to-[#E8F6FC] px-3.5 py-1 text-xs font-semibold text-[#075B8E] dark:from-teal-950 dark:to-sky-950 dark:text-teal-300">
+                  <div className="text-xs font-semibold tracking-wide text-[#0D9488] dark:text-teal-400">
                     Our Mission &amp; Care Standard
-                  </span>
-                  <h2 className="font-display text-3xl font-bold tracking-tight text-[#183247] sm:text-4xl dark:text-white">
+                  </div>
+                  <h2 className="font-display text-balance text-3xl font-bold tracking-tight text-[#183247] sm:text-4xl dark:text-white">
                     Smart Patient Flow With Warm Clinical Attention
                   </h2>
                   <p className="text-sm leading-relaxed text-[#183247]/80 sm:text-base dark:text-slate-300">
@@ -314,10 +325,10 @@ export const HospitalLandingSections: React.FC<HospitalLandingSectionsProps> = (
           <section className="bg-white py-14 dark:bg-slate-900/50">
             <div className="mx-auto max-w-7xl px-6">
               <div className="mx-auto max-w-2xl text-center">
-                <span className="inline-block rounded-full bg-[#E8F6FC] px-3.5 py-1 text-xs font-semibold text-[#075B8E] dark:bg-slate-800 dark:text-sky-300">
+                <div className="text-xs font-semibold tracking-wide text-[#0D9488] dark:text-teal-400">
                   Why Choose LifePulse
-                </span>
-                <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-[#183247] dark:text-white">
+                </div>
+                <h2 className="mt-2 font-display text-balance text-3xl font-bold tracking-tight text-[#183247] dark:text-white">
                   Designed Around Patient Comfort &amp; Trust
                 </h2>
               </div>
@@ -379,10 +390,10 @@ export const HospitalLandingSections: React.FC<HospitalLandingSectionsProps> = (
           <section className="bg-[#F4FAFD] py-14 dark:bg-slate-950">
             <div className="mx-auto max-w-7xl px-6">
               <div className="mx-auto max-w-2xl text-center">
-                <span className="inline-block rounded-full bg-white px-3.5 py-1 text-xs font-semibold text-[#075B8E] shadow-xs dark:bg-slate-800 dark:text-sky-300">
+                <div className="text-xs font-semibold tracking-wide text-[#0D9488] dark:text-teal-400">
                   Patient Experience
-                </span>
-                <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-[#183247] dark:text-white">
+                </div>
+                <h2 className="mt-2 font-display text-balance text-3xl font-bold tracking-tight text-[#183247] dark:text-white">
                   What Patients Appreciate About LifePulse
                 </h2>
               </div>
@@ -417,10 +428,10 @@ export const HospitalLandingSections: React.FC<HospitalLandingSectionsProps> = (
           <section className="bg-white py-14 dark:bg-slate-900/50">
             <div className="mx-auto max-w-4xl px-6">
               <div className="text-center">
-                <span className="inline-block rounded-full bg-[#E8F6FC] px-3.5 py-1 text-xs font-semibold text-[#075B8E] dark:bg-slate-800 dark:text-sky-300">
+                <div className="text-xs font-semibold tracking-wide text-[#0D9488] dark:text-teal-400">
                   Frequently Asked Questions
-                </span>
-                <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-[#183247] dark:text-white">
+                </div>
+                <h2 className="mt-2 font-display text-balance text-3xl font-bold tracking-tight text-[#183247] dark:text-white">
                   Helpful Answers Before Your Visit
                 </h2>
               </div>
@@ -465,11 +476,11 @@ export const HospitalLandingSections: React.FC<HospitalLandingSectionsProps> = (
           <section className="py-14 lg:py-16">
             <div className="mx-auto max-w-7xl px-6">
               <div className="mx-auto max-w-2xl text-center">
-                <span className="inline-block rounded-full bg-[#E8F6FC] px-3.5 py-1 text-xs font-semibold text-[#075B8E] dark:bg-slate-800 dark:text-sky-300">
+                <div className="text-xs font-semibold tracking-wide text-[#0D9488] dark:text-teal-400">
                   Our Medical Specialties
-                </span>
-                <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-[#183247] dark:text-white">
-                  Vibrant Specialty Care Across Every Floor
+                </div>
+                <h2 className="mt-2 font-display text-balance text-3xl font-bold tracking-tight text-[#183247] dark:text-white">
+                  Specialty Care Across Every Floor
                 </h2>
                 <p className="mt-2.5 text-sm text-[#183247]/75 dark:text-slate-400">
                   Live department wait estimates and physician availability help you plan your LifePulse visit comfortably.
@@ -496,12 +507,12 @@ export const HospitalLandingSections: React.FC<HospitalLandingSectionsProps> = (
                             <HeartPulse className="h-5 w-5" />
                           </div>
                           <span
-                            className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                            className={`text-xs font-semibold ${
                               dept.crowd_level === 'High'
-                                ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
+                                ? 'text-rose-700 dark:text-rose-400'
                                 : dept.crowd_level === 'Moderate'
-                                  ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
-                                  : 'bg-[#DDF7EF] text-[#075B8E] dark:bg-teal-950/50 dark:text-teal-300'
+                                  ? 'text-amber-700 dark:text-amber-400'
+                                  : 'text-[#0D9488] dark:text-teal-400'
                             }`}
                           >
                             {dept.crowd_level} Flow
@@ -511,8 +522,8 @@ export const HospitalLandingSections: React.FC<HospitalLandingSectionsProps> = (
                         <h3 className="mt-4 font-display text-lg font-semibold text-[#183247] dark:text-white">
                           {dept.name}
                         </h3>
-                        <p className="mt-1 text-xs text-[#183247]/70 dark:text-slate-400">
-                          Floor {dept.floor} · {dept.available_doctors} physician(s) currently on schedule
+                        <p className="mt-1 text-xs text-[#183247]/70 tabular-nums dark:text-slate-400">
+                          Floor {dept.floor} · {dept.available_doctors} physician(s) on schedule
                         </p>
 
                         <div className="mt-4 flex items-center justify-between border-t border-[#E8F6FC] pt-3.5 text-xs dark:border-slate-800">
@@ -522,7 +533,7 @@ export const HospitalLandingSections: React.FC<HospitalLandingSectionsProps> = (
                           <button
                             type="button"
                             onClick={() => onNavigateSection('doctors', dept.department_id)}
-                            className="font-semibold text-[#075B8E] transition-colors hover:text-[#12B8A6] dark:text-sky-400 dark:hover:text-teal-300"
+                            className="font-semibold text-[#075B8E] whitespace-nowrap shrink-0 transition-colors hover:text-[#12B8A6] dark:text-sky-400 dark:hover:text-teal-300"
                           >
                             View Doctors →
                           </button>
@@ -540,10 +551,10 @@ export const HospitalLandingSections: React.FC<HospitalLandingSectionsProps> = (
             <div className="mx-auto max-w-7xl px-6">
               <div className="grid grid-cols-1 items-center gap-8 rounded-3xl bg-gradient-to-br from-[#075B8E] via-[#0B7299] to-[#12B8A6] p-6 text-white shadow-xl sm:p-10 lg:grid-cols-12">
                 <div className="space-y-4 lg:col-span-6">
-                  <span className="inline-block rounded-full bg-white/15 px-3.5 py-1 text-xs font-semibold text-[#DDF7EF] backdrop-blur-sm">
+                  <div className="text-xs font-semibold tracking-wide text-[#A7F3D0]">
                     Our Healthcare Services
-                  </span>
-                  <h2 className="font-display text-2xl font-bold text-white sm:text-3xl">
+                  </div>
+                  <h2 className="font-display text-balance text-2xl font-bold text-white sm:text-3xl">
                     Integrated Care From Check-In to Follow-Up
                   </h2>
                   <div className="grid grid-cols-1 gap-3 pt-2 sm:grid-cols-2">
@@ -601,46 +612,78 @@ export const HospitalLandingSections: React.FC<HospitalLandingSectionsProps> = (
           <div className="mx-auto max-w-7xl px-6">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <span className="inline-block rounded-full bg-[#DDF7EF] px-3.5 py-1 text-xs font-semibold text-[#075B8E] dark:bg-teal-950/60 dark:text-teal-300">
+                <div className="text-xs font-semibold tracking-wide text-[#0D9488] dark:text-teal-400">
                   Verified Medical Team
-                </span>
-                <h2 className="mt-3 font-display text-3xl font-bold tracking-tight text-[#183247] dark:text-white">
+                </div>
+                <h2 className="mt-2 font-display text-balance text-3xl font-bold tracking-tight text-[#183247] dark:text-white">
                   Choose a LifePulse Specialist
                 </h2>
                 <p className="mt-1.5 text-sm text-[#183247]/75 dark:text-slate-400">
-                  All doctors shown below are verified and actively scheduled in our hospital database.
+                  Search or filter verified specialists actively scheduled in our hospital directory.
                 </p>
               </div>
 
-              <div className="flex flex-wrap gap-2">
+              <div className="relative w-full sm:w-80">
+                <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-[#4E6980]" />
+                <input
+                  type="search"
+                  value={doctorSearch}
+                  onChange={(e) => setDoctorSearch(e.target.value)}
+                  placeholder="Search doctor, e.g. Shashi Kiran, Vineeth..."
+                  aria-label="Search hospital doctors"
+                  className="w-full rounded-xl border border-[#CBE6F5] bg-white py-2.5 pl-10 pr-3.5 text-xs font-medium text-[#183247] focus:border-[#075B8E] focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                />
+              </div>
+            </div>
+
+            <div className="mt-5 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setSpecialtyFilter('ALL')}
+                className={`whitespace-nowrap shrink-0 rounded-xl px-4 py-2 text-xs font-semibold transition-colors ${
+                  specialtyFilter === 'ALL'
+                    ? 'bg-gradient-to-r from-[#075B8E] to-[#12B8A6] text-white shadow-xs'
+                    : 'border border-[#E8F6FC] bg-white text-[#183247] hover:bg-[#E8F6FC] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
+                }`}
+              >
+                All ({doctors.length})
+              </button>
+              {departments.map((d) => (
                 <button
+                  key={d.department_id}
                   type="button"
-                  onClick={() => setSpecialtyFilter('ALL')}
-                  className={`rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
-                    specialtyFilter === 'ALL'
+                  onClick={() => setSpecialtyFilter(d.department_id)}
+                  className={`whitespace-nowrap shrink-0 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors ${
+                    specialtyFilter === d.department_id
                       ? 'bg-gradient-to-r from-[#075B8E] to-[#12B8A6] text-white shadow-xs'
                       : 'border border-[#E8F6FC] bg-white text-[#183247] hover:bg-[#E8F6FC] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
                   }`}
                 >
-                  All ({doctors.length})
+                  {d.name}
                 </button>
-                {departments.map((d) => (
-                  <button
-                    key={d.department_id}
-                    type="button"
-                    onClick={() => setSpecialtyFilter(d.department_id)}
-                    className={`rounded-full px-3.5 py-2 text-xs font-semibold transition-colors ${
-                      specialtyFilter === d.department_id
-                        ? 'bg-gradient-to-r from-[#075B8E] to-[#12B8A6] text-white shadow-xs'
-                        : 'border border-[#E8F6FC] bg-white text-[#183247] hover:bg-[#E8F6FC] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
-                    }`}
-                  >
-                    {d.name}
-                  </button>
-                ))}
-              </div>
+              ))}
             </div>
 
+            {filteredDoctors.length === 0 ? (
+              <div className="mt-8 rounded-2xl border border-[#E8F6FC] bg-white p-10 text-center dark:border-slate-800 dark:bg-slate-900">
+                <p className="text-sm font-semibold text-[#183247] dark:text-white">
+                  No doctors match &ldquo;{doctorSearch || specialtyFilter}&rdquo;.
+                </p>
+                <p className="mt-1 text-xs text-[#4E6980] dark:text-slate-400">
+                  Clear your filter or search terms to browse all verified specialists.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDoctorSearch('');
+                    setSpecialtyFilter('ALL');
+                  }}
+                  className="mt-4 rounded-xl bg-[#075B8E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#064B76]"
+                >
+                  Reset Filters
+                </button>
+              </div>
+            ) : (
             <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {filteredDoctors.map((doc) => (
                 <article
@@ -657,17 +700,17 @@ export const HospitalLandingSections: React.FC<HospitalLandingSectionsProps> = (
                       />
                       <div className="min-w-0">
                         <span
-                          className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                          className={`text-[11px] font-semibold ${
                             doc.status === 'Available'
-                              ? 'bg-[#DDF7EF] text-[#075B8E] dark:bg-teal-950/70 dark:text-teal-300'
+                              ? 'text-[#0D9488] dark:text-teal-400'
                               : doc.status === 'Off Shift'
-                                ? 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
-                                : 'bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                                ? 'text-slate-500 dark:text-slate-400'
+                                : 'text-amber-700 dark:text-amber-400'
                           }`}
                         >
                           {doc.status}
                         </span>
-                        <h3 className="mt-1.5 truncate font-display text-lg font-bold text-[#183247] dark:text-white">
+                        <h3 className="mt-0.5 truncate font-display text-lg font-bold text-[#183247] dark:text-white">
                           {doc.full_name}
                         </h3>
                         <p className="truncate text-xs font-semibold text-[#075B8E] dark:text-sky-400">
@@ -716,7 +759,7 @@ export const HospitalLandingSections: React.FC<HospitalLandingSectionsProps> = (
                               key={slot}
                               type="button"
                               onClick={() => onBookDoctor(doc.doctor_id, doc.available_date, slot)}
-                              className="rounded-lg border border-[#12B8A6]/30 bg-[#F4FAFD] px-2.5 py-1 font-mono text-[11px] font-semibold text-[#075B8E] transition-colors hover:border-[#12B8A6] hover:bg-[#DDF7EF] dark:border-teal-800/60 dark:bg-slate-800 dark:text-teal-300 dark:hover:bg-teal-950/60"
+                              className="whitespace-nowrap shrink-0 rounded-lg border border-[#12B8A6]/30 bg-[#F4FAFD] px-2.5 py-1 font-mono text-[11px] font-semibold text-[#075B8E] transition-colors hover:border-[#12B8A6] hover:bg-[#DDF7EF] dark:border-teal-800/60 dark:bg-slate-800 dark:text-teal-300 dark:hover:bg-teal-950/60"
                             >
                               {slot}
                             </button>
@@ -730,7 +773,7 @@ export const HospitalLandingSections: React.FC<HospitalLandingSectionsProps> = (
                     <button
                       type="button"
                       onClick={() => onBookDoctor(doc.doctor_id, doc.available_date)}
-                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#075B8E] to-[#12B8A6] px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-all hover:brightness-105"
+                      className="inline-flex w-full items-center justify-center gap-2 whitespace-nowrap shrink-0 rounded-xl bg-gradient-to-r from-[#075B8E] to-[#12B8A6] px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-all hover:brightness-105"
                     >
                       <CalendarPlus className="h-4 w-4" />
                       Book Appointment
@@ -739,6 +782,7 @@ export const HospitalLandingSections: React.FC<HospitalLandingSectionsProps> = (
                 </article>
               ))}
             </div>
+            )}
           </div>
         </section>
       )}
@@ -749,10 +793,10 @@ export const HospitalLandingSections: React.FC<HospitalLandingSectionsProps> = (
           <div className="mx-auto max-w-7xl px-6">
             <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
               <div className="space-y-5 lg:col-span-5">
-                <span className="inline-block rounded-full bg-[#DDF7EF] px-3.5 py-1 text-xs font-semibold text-[#075B8E] dark:bg-teal-950/60 dark:text-teal-300">
+                <div className="text-xs font-semibold tracking-wide text-[#0D9488] dark:text-teal-400">
                   Easy Appointment Booking
-                </span>
-                <h2 className="font-display text-3xl font-bold tracking-tight text-[#183247] dark:text-white">
+                </div>
+                <h2 className="font-display text-balance text-3xl font-bold tracking-tight text-[#183247] dark:text-white">
                   Check Open Time Slots Before You Sign In
                 </h2>
                 <p className="text-sm leading-relaxed text-[#183247]/75 dark:text-slate-400">
@@ -815,7 +859,10 @@ export const HospitalLandingSections: React.FC<HospitalLandingSectionsProps> = (
                     <input
                       type="date"
                       value={selectedDate}
-                      min={new Date().toISOString().slice(0, 10)}
+                      min={(() => {
+                        const now = new Date();
+                        return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+                      })()}
                       onChange={(e) => onChangePreviewDate(e.target.value)}
                       className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F4FAFD] px-3 py-2.5 text-sm font-medium text-[#183247] tabular-nums focus:border-[#075B8E] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                     />
@@ -875,11 +922,11 @@ export const HospitalLandingSections: React.FC<HospitalLandingSectionsProps> = (
               {/* Emergency Contact Spotlight */}
               <div className="relative flex flex-col justify-between overflow-hidden rounded-3xl bg-gradient-to-br from-[#075B8E] via-[#0B7299] to-[#12B8A6] p-8 text-white shadow-lg lg:col-span-6">
                 <div>
-                  <div className="inline-flex items-center gap-2 rounded-full bg-rose-500/25 px-3.5 py-1 text-xs font-semibold text-white">
+                  <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-rose-200">
                     <Siren className="h-4 w-4 text-rose-200" />
-                    24/7 Emergency Triage &amp; Trauma Desk
+                    <span>24/7 Emergency Triage &amp; Trauma Desk</span>
                   </div>
-                  <h2 className="mt-4 font-display text-2xl font-bold sm:text-3xl">
+                  <h2 className="mt-4 font-display text-balance text-2xl font-bold sm:text-3xl">
                     Immediate Clinical Assistance When Every Minute Matters
                   </h2>
                   <p className="mt-2.5 text-sm leading-relaxed text-[#E8F6FC]">
@@ -890,7 +937,7 @@ export const HospitalLandingSections: React.FC<HospitalLandingSectionsProps> = (
                 <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="rounded-2xl border border-white/15 bg-white/15 p-4 backdrop-blur-xs">
                     <div className="text-xs text-[#E8F6FC]">Emergency Helpline</div>
-                    <div className="mt-1 flex items-center gap-2 font-mono text-lg font-bold">
+                    <div className="mt-1 flex items-center gap-2 font-mono text-lg font-bold tabular-nums">
                       <PhoneCall className="h-4 w-4" />
                       108 / +91-80-2699-0911
                     </div>
@@ -907,10 +954,10 @@ export const HospitalLandingSections: React.FC<HospitalLandingSectionsProps> = (
               {/* Hospital Contact Details */}
               <div className="flex flex-col justify-between rounded-3xl border border-[#E8F6FC] bg-white p-8 shadow-sm lg:col-span-6 dark:border-slate-800 dark:bg-slate-900">
                 <div>
-                  <span className="inline-block rounded-full bg-[#E8F6FC] px-3.5 py-1 text-xs font-semibold text-[#075B8E] dark:bg-slate-800 dark:text-sky-300">
+                  <div className="text-xs font-semibold tracking-wide text-[#0D9488] dark:text-teal-400">
                     Contact Us
-                  </span>
-                  <h2 className="mt-3 font-display text-2xl font-bold text-[#183247] dark:text-white">
+                  </div>
+                  <h2 className="mt-2 font-display text-balance text-2xl font-bold text-[#183247] dark:text-white">
                     LifePulse Campus &amp; Reception
                   </h2>
                   <div className="mt-5 space-y-4 text-sm text-[#183247]/85 dark:text-slate-300">
@@ -951,7 +998,7 @@ export const HospitalLandingSections: React.FC<HospitalLandingSectionsProps> = (
                     onClick={() => onOpenPortalRole('admin')}
                     className="rounded-xl border border-[#075B8E]/25 bg-[#F4FAFD] px-4 py-2.5 text-xs font-semibold text-[#075B8E] transition-colors hover:bg-[#E8F6FC] dark:border-slate-700 dark:bg-slate-800 dark:text-sky-300 dark:hover:bg-slate-700"
                   >
-                    Admin Console
+                    Head-Coordinator Console
                   </button>
                 </div>
               </div>

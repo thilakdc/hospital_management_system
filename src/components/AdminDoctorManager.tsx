@@ -101,10 +101,10 @@ export const AdminDoctorManager: React.FC<AdminDoctorManagerProps> = ({ onNotify
           <ShieldCheck className="mt-0.5 h-5 w-5 text-emerald-700 shrink-0" />
           <div>
             <h2 className="text-base font-semibold text-slate-900">
-              Administrator Doctor Provisioning &amp; Live Firestore Control
+              Head-Coordinator Doctor Provisioning &amp; Live Firestore Control
             </h2>
             <p className="text-xs text-slate-600">
-              Only Hospital Administrators can create doctor credentials, assign departments, and oversee live Firestore queues.
+              Only Head-Coordinators can create doctor credentials, assign departments, and oversee live Firestore queues.
             </p>
           </div>
         </div>

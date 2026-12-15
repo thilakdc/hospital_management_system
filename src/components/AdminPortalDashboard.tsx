@@ -1,19 +1,22 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
   BarChart3,
   Bell,
   CalendarClock,
+  Camera,
   Check,
   CheckCircle2,
   Clock,
   Copy,
   Cpu,
+  ExternalLink,
   KeyRound,
   LayoutDashboard,
   Loader2,
   LogOut,
+  Mail,
   MapPin,
   Menu,
   Plus,
@@ -23,6 +26,7 @@ import {
   Siren,
   Stethoscope,
   Trash2,
+  Upload,
   Users,
   X,
 } from 'lucide-react';
@@ -53,13 +57,31 @@ interface AdminPortalDashboardProps {
   onNotify: (kind: 'info' | 'error' | 'success', text: string) => void;
 }
 
+const CURATED_DOCTOR_PORTRAITS = [
+  { label: 'General Medicine Portrait', url: '/src/assets/images/doctor_male_cardio_1797006944966.jpg' },
+  { label: 'Orthopedics Portrait', url: '/src/assets/images/doctor_male_ortho_1797006943218.jpg' },
+  { label: 'Pulmonology Portrait', url: '/src/assets/images/doctor_male_pulm_1797150548896.jpg' },
+  { label: 'Psychiatry Portrait', url: '/src/assets/images/doctor_male_psych_1797150549043.jpg' },
+  { label: 'Neurology Portrait', url: '/src/assets/images/doctor_female_neuro_1797006942612.jpg' },
+  { label: 'Pediatrics Portrait', url: '/src/assets/images/doctor_female_peds_1797006943032.jpg' },
+  { label: 'Endocrinology Portrait', url: '/src/assets/images/doctor_female_endo_1797150548435.jpg' },
+  { label: 'Ophthalmology Portrait', url: '/src/assets/images/doctor_female_ophth_1797150549620.jpg' },
+];
+
 export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNotify }) => {
-  const { sessionUser, logout } = useRoleAuth();
+  const { sessionUser, consumeInitialOverview, logout } = useRoleAuth();
+
+  const initialOverviewRef = useRef<AdminOverviewResponse | null>(undefined as never);
+  if (initialOverviewRef.current === undefined) {
+    initialOverviewRef.current = consumeInitialOverview<AdminOverviewResponse>('admin');
+  }
 
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [overview, setOverview] = useState<AdminOverviewResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [overview, setOverview] = useState<AdminOverviewResponse | null>(
+    () => initialOverviewRef.current
+  );
+  const [loading, setLoading] = useState(() => !initialOverviewRef.current);
   const [busy, setBusy] = useState(false);
 
   // Patient Management filters & detail modal
@@ -97,7 +119,18 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
   const [editFee, setEditFee] = useState(100);
   const [editStatus, setEditStatus] = useState('Available');
   const [editActive, setEditActive] = useState(true);
+  const [editPhotoUrl, setEditPhotoUrl] = useState('');
   const [deactivateTarget, setDeactivateTarget] = useState<RoleDoctorItem | null>(null);
+
+  // Account security (Gmail password reset link)
+  const [securityModalOpen, setSecurityModalOpen] = useState(false);
+  const [passwordLinkLoading, setPasswordLinkLoading] = useState(false);
+  const [passwordLinkInfo, setPasswordLinkInfo] = useState<{
+    email: string;
+    resetUrl: string;
+    gmailLink: string;
+    expiresAt: string;
+  } | null>(null);
 
   // Appointment Management multi-filters
   const [apptDoctorFilter, setApptDoctorFilter] = useState('ALL');
@@ -114,15 +147,20 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
       const data = await roleHospitalApi.getAdminOverview();
       setOverview(data);
     } catch (err) {
-      onNotify('error', err instanceof Error ? err.message : 'Unable to load admin overview.');
+      onNotify('error', err instanceof Error ? err.message : 'Unable to load Head-Coordinator overview.');
     } finally {
       setLoading(false);
     }
   }, [onNotify]);
 
   useEffect(() => {
-    fetchOverview();
+    if (initialOverviewRef.current) {
+      initialOverviewRef.current = null;
+    } else {
+      fetchOverview();
+    }
     const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
       roleHospitalApi
         .getAdminOverview()
         .then(setOverview)
@@ -294,6 +332,44 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
     }
   }
 
+  function handleEditPhotoFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      onNotify('error', 'Please choose a valid image file (PNG, JPG, WebP).');
+      return;
+    }
+    if (file.size > 1_400_000) {
+      onNotify('error', 'Uploaded doctor photo must be smaller than 1.4 MB.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setEditPhotoUrl(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
+  async function handleRequestPasswordLink() {
+    setPasswordLinkLoading(true);
+    try {
+      const res = await roleHospitalApi.requestPasswordLink();
+      setPasswordLinkInfo({
+        email: res.email,
+        resetUrl: res.resetUrl,
+        gmailLink: res.gmailLink,
+        expiresAt: res.expiresAt,
+      });
+      onNotify('success', `Password reset link generated for ${res.email}.`);
+    } catch (err) {
+      onNotify('error', err instanceof Error ? err.message : 'Unable to generate Gmail password link.');
+    } finally {
+      setPasswordLinkLoading(false);
+    }
+  }
+
   async function handleSaveDoctorEdit(e: React.FormEvent) {
     e.preventDefault();
     if (!editDoctor) return;
@@ -308,6 +384,7 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
         consultation_fee: Number(editFee),
         status: editStatus,
         is_active: editActive,
+        photo_url: editPhotoUrl.trim() || editDoctor.photo_url,
       });
       onNotify('success', `Updated ${editName.trim() || editDoctor.full_name}.`);
       setEditDoctor(null);
@@ -342,7 +419,7 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
     try {
       await roleHospitalApi.updateDoctorAppointment(appointmentId, {
         status,
-        cancel_reason: status === 'Cancelled' ? 'Adjusted by Hospital Admin' : undefined,
+        cancel_reason: status === 'Cancelled' ? 'Adjusted by Head-Coordinator' : undefined,
       });
       onNotify('success', `Appointment ${appointmentId} marked ${status}.`);
       await fetchOverview();
@@ -408,7 +485,7 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
     icon: React.ComponentType<{ className?: string }>;
     badge?: number;
   }> = [
-    { id: 'overview', label: 'Admin Overview', icon: LayoutDashboard },
+    { id: 'overview', label: 'Coordinator Overview', icon: LayoutDashboard },
     { id: 'patients', label: 'Patient Management', icon: Users },
     { id: 'doctors', label: 'Doctor Management', icon: Stethoscope },
     { id: 'appointments', label: 'Appointments', icon: CalendarClock },
@@ -434,7 +511,18 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
   }, [overview, reportWindow]);
 
   return (
-    <div className="flex min-h-screen bg-[#F4FAFD] text-[#183247] transition-colors dark:bg-slate-950 dark:text-slate-100">
+    <div className="relative isolate flex min-h-screen bg-[#F4FAFD] text-[#183247] transition-colors dark:bg-slate-950 dark:text-slate-100">
+      <img
+        src="/src/assets/images/clinical_command_suite_1797067686325.jpg"
+        alt=""
+        aria-hidden="true"
+        referrerPolicy="no-referrer"
+        className="pointer-events-none fixed inset-0 -z-20 h-full w-full object-cover opacity-20 dark:opacity-15"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 -z-10 bg-[#F4FAFD]/84 backdrop-blur-[1px] dark:bg-slate-950/90"
+      />
       {mobileNavOpen && (
         <div
           className="fixed inset-0 z-30 bg-[#183247]/45 backdrop-blur-[1px] dark:bg-black/60 lg:hidden"
@@ -442,7 +530,7 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
         />
       )}
 
-      {/* Admin Sidebar */}
+      {/* Head-Coordinator Sidebar */}
       <aside
         className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-gradient-to-b from-[#075B8E] via-[#064B76] to-[#0A5A63] text-white transition-transform duration-200 dark:from-slate-900 dark:via-slate-900 dark:to-slate-950 dark:border-r dark:border-slate-800 lg:static lg:translate-x-0 ${
           mobileNavOpen ? 'translate-x-0' : '-translate-x-full'
@@ -454,7 +542,7 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
               <Activity className="h-4 w-4" />
             </div>
             <span className="font-display text-base font-bold tracking-tight text-white whitespace-nowrap">
-              LifePulse Admin
+              LifePulse Coordinator
             </span>
           </div>
           <button
@@ -470,10 +558,10 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
         <div className="border-b border-white/10 px-5 py-3.5">
           <div className="flex items-center gap-2 text-xs font-medium text-[#7EF0DF]">
             <ShieldCheck className="h-3.5 w-3.5" />
-            Hospital Administrator
+            Head-Coordinator
           </div>
           <div className="mt-0.5 truncate text-sm font-semibold text-white">
-            {sessionUser?.fullName || 'Administrator'}
+            {sessionUser?.fullName || 'Head-Coordinator'}
           </div>
           <div className="truncate text-[11px] text-sky-200/90">{sessionUser?.email}</div>
         </div>
@@ -528,7 +616,7 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-[#D5ECF7] bg-white px-5 dark:border-slate-800 dark:bg-slate-900 lg:px-8">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-[#D5ECF7] bg-white/95 backdrop-blur-xs px-5 dark:border-slate-800 dark:bg-slate-900/95 lg:px-8">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -540,7 +628,7 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
             </button>
             <div className="truncate">
               <div className="text-xs font-medium text-[#075B8E] dark:text-sky-400">
-                Admin Command
+                Head-Coordinator Command
               </div>
               <h1 className="font-display text-base font-bold text-[#183247] truncate dark:text-white">
                 {activeNav.label}
@@ -549,11 +637,19 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setSecurityModalOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#CBE6F5] bg-[#F4FAFD] px-3 py-2 text-xs font-semibold text-[#075B8E] hover:bg-[#E8F6FC] whitespace-nowrap shrink-0 dark:border-slate-700 dark:bg-slate-800 dark:text-sky-300 dark:hover:bg-slate-700"
+            >
+              <KeyRound className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Change Password</span>
+            </button>
             <ThemeToggle compact />
             <button
               type="button"
               onClick={() => fetchOverview()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#D5ECF7] px-3 py-2 text-xs font-medium text-[#183247] hover:bg-[#E8F6FC] dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#D5ECF7] px-3 py-2 text-xs font-medium text-[#183247] hover:bg-[#E8F6FC] whitespace-nowrap shrink-0 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Refresh</span>
@@ -561,7 +657,7 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
             <button
               type="button"
               onClick={() => void logout()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#12B8A6]/30 bg-[#DDF7EF] px-3 py-2 text-xs font-semibold text-[#0A6B61] hover:bg-[#CBEFE4] dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300 dark:hover:bg-teal-900/60"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#12B8A6]/30 bg-[#DDF7EF] px-3 py-2 text-xs font-semibold text-[#0A6B61] hover:bg-[#CBEFE4] whitespace-nowrap shrink-0 dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300 dark:hover:bg-teal-900/60"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Logout</span>
@@ -969,10 +1065,10 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
                   <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200/90 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
                     <div>
                       <h2 className="font-display text-base font-bold text-slate-900 dark:text-white">
-                        Admin Doctor Registration &amp; Account Management
+                        Head-Coordinator Doctor Registration &amp; Management
                       </h2>
                       <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                        Only doctors authorized here with a Gmail address can activate their account and sign in to the Doctor Dashboard.
+                        Only doctors authorized here with a Gmail address can activate their account, update their photo, and sign in to the Doctor Dashboard.
                       </p>
                     </div>
                     <button
@@ -1206,27 +1302,28 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
                                 setEditFee(doc.consultation_fee);
                                 setEditStatus(doc.status);
                                 setEditActive(doc.is_active === 1);
+                                setEditPhotoUrl(doc.photo_url || CURATED_DOCTOR_PORTRAITS[0].url);
                               }}
-                              className="flex-1 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300 dark:hover:bg-sky-900/60"
+                              className="flex-1 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-100 whitespace-nowrap dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300 dark:hover:bg-sky-900/60"
                             >
-                              Edit Details
+                              Edit Details &amp; Photo
                             </button>
                             {doc.email && doc.is_active === 1 && (
                               <button
                                 type="button"
                                 disabled={busy}
                                 onClick={() => handleResendInvite(doc)}
-                                className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300 dark:hover:bg-teal-900/60"
+                                className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100 whitespace-nowrap dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300 dark:hover:bg-teal-900/60"
                               >
                                 <Send className="h-3 w-3" />
                                 Invite
                               </button>
                             )}
-                            {doc.is_active === 1 && doc.doctor_id !== 'DOC-THILAK' && (
+                            {doc.is_active === 1 && (
                               <button
                                 type="button"
                                 onClick={() => setDeactivateTarget(doc)}
-                                className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/40"
+                                className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 whitespace-nowrap dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/40"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                                 Deactivate
@@ -1815,7 +1912,7 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
                 <div className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
                   <div className="flex items-center justify-between gap-3">
                     <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-                      Admin System Alerts
+                      Coordinator System Alerts
                     </h2>
                     <button
                       type="button"
@@ -2042,7 +2139,7 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
             </div>
 
             <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-3 text-[11px] text-teal-900 dark:border-teal-800 dark:bg-teal-950/50 dark:text-teal-200">
-              No plaintext password is created by Admin. After saving, an activation token and link are issued so the doctor sets their password securely.
+              No plaintext password is created by the Head-Coordinator. After saving, an activation token and link are issued so the doctor sets their password securely.
             </div>
 
             <div className="flex justify-end gap-2 pt-1">
@@ -2071,11 +2168,93 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-4 backdrop-blur-xs dark:bg-black/70">
           <form
             onSubmit={handleSaveDoctorEdit}
-            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl space-y-3.5 dark:border-slate-800 dark:bg-slate-900"
+            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl space-y-3.5 dark:border-slate-800 dark:bg-slate-900"
           >
-            <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
-              Edit Doctor · {editDoctor.full_name}
-            </h3>
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+              <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
+                Edit Doctor · {editDoctor.full_name}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditDoctor(null)}
+                className="rounded-lg p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Doctor Photo Editor */}
+            <div className="rounded-xl border border-[#CBE6F5] bg-[#F4FAFD] p-3.5 space-y-3 dark:border-slate-800 dark:bg-slate-800/60">
+              <div className="flex items-center gap-3.5">
+                <img
+                  src={editPhotoUrl || editDoctor.photo_url}
+                  alt={editName || editDoctor.full_name}
+                  referrerPolicy="no-referrer"
+                  className="h-16 w-16 shrink-0 rounded-xl border-2 border-white object-cover object-top shadow-xs dark:border-slate-700"
+                />
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                    Doctor Profile Photo
+                  </div>
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#12B8A6] bg-white px-3 py-1.5 text-xs font-semibold text-[#075B8E] hover:bg-[#E8F6FC] dark:border-teal-700 dark:bg-slate-900 dark:text-sky-300 dark:hover:bg-slate-800">
+                    <Upload className="h-3.5 w-3.5 text-[#12B8A6]" />
+                    Upload Photo (PNG/JPG, max 1.4 MB)
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
+                      onChange={handleEditPhotoFileUpload}
+                      className="sr-only"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div>
+                <div className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                  Or pick a clinical portrait
+                </div>
+                <div className="mt-1.5 grid grid-cols-4 gap-2 sm:grid-cols-8">
+                  {CURATED_DOCTOR_PORTRAITS.map((portrait) => {
+                    const selected = editPhotoUrl === portrait.url;
+                    return (
+                      <button
+                        key={portrait.url}
+                        type="button"
+                        title={portrait.label}
+                        onClick={() => setEditPhotoUrl(portrait.url)}
+                        className={`overflow-hidden rounded-lg border-2 transition-all ${
+                          selected
+                            ? 'border-[#12B8A6] ring-2 ring-[#12B8A6]/30'
+                            : 'border-slate-200 hover:border-sky-400 dark:border-slate-700'
+                        }`}
+                      >
+                        <img
+                          src={portrait.url}
+                          alt={portrait.label}
+                          referrerPolicy="no-referrer"
+                          className="h-10 w-full object-cover object-top"
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                  <Camera className="h-3 w-3 text-sky-600 dark:text-sky-400" />
+                  Direct Photo URL
+                </label>
+                <input
+                  type="text"
+                  value={editPhotoUrl}
+                  onChange={(e) => setEditPhotoUrl(e.target.value)}
+                  placeholder="https://... or /src/assets/images/..."
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                />
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -2197,6 +2376,73 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Head-Coordinator Account Security (Gmail Password Reset Link Modal) */}
+      {securityModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-4 backdrop-blur-xs dark:bg-black/70">
+          <div className="w-full max-w-md rounded-2xl border border-[#CBE6F5] bg-white p-6 shadow-xl space-y-4 dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+              <div className="flex items-center gap-2 text-[#075B8E] dark:text-sky-400">
+                <KeyRound className="h-5 w-5" />
+                <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
+                  Head-Coordinator Password Security
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSecurityModalOpen(false)}
+                className="rounded-lg p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+              To change your Head-Coordinator password securely, generate a single-use verification link sent to{' '}
+              <span className="font-semibold text-slate-900 dark:text-white">{sessionUser?.email}</span> in Gmail.
+            </p>
+            <button
+              type="button"
+              disabled={passwordLinkLoading}
+              onClick={handleRequestPasswordLink}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#075B8E] to-[#12B8A6] px-4 py-2.5 text-xs font-semibold text-white shadow-xs hover:brightness-105 disabled:opacity-60"
+            >
+              {passwordLinkLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Mail className="h-4 w-4" />
+              )}
+              {passwordLinkLoading ? 'Generating Gmail Link...' : 'Generate Password Reset Link in Gmail'}
+            </button>
+            {passwordLinkInfo && (
+              <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-4 space-y-2.5 text-xs dark:border-teal-800 dark:bg-teal-950/40">
+                <div className="font-semibold text-teal-900 dark:text-teal-200">
+                  Gmail Verification Link Ready (Expires {passwordLinkInfo.expiresAt.slice(0, 16).replace('T', ' ')})
+                </div>
+                <p className="text-teal-800 dark:text-teal-300">
+                  Open Gmail with the pre-addressed verification email containing your reset link, or open the verification link directly.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <a
+                    href={passwordLinkInfo.gmailLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#075B8E] px-3 py-2 text-xs font-semibold text-white hover:bg-[#064B76]"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    Open Verification Link in Gmail
+                  </a>
+                  <a
+                    href={passwordLinkInfo.resetUrl}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-teal-300 bg-white px-3 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-50 dark:border-teal-700 dark:bg-slate-900 dark:text-teal-300"
+                  >
+                    Open Reset Page
+                  </a>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       )}
 

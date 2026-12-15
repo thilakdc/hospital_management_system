@@ -131,7 +131,11 @@ export const roleHospitalApi = {
     }),
 
   login: (payload: { email: string; password: string; role: UserRole }) =>
-    roleFetch<{ token: string; user: RoleSessionUser }>('/api/role-auth/login', {
+    roleFetch<{
+      token: string;
+      user: RoleSessionUser;
+      overview?: PatientOverviewResponse | DoctorOverviewResponse | AdminOverviewResponse | null;
+    }>('/api/role-auth/login', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
@@ -147,7 +151,11 @@ export const roleHospitalApi = {
     bloodGroup: string;
     medicalHistory: string;
   }) =>
-    roleFetch<{ token: string; user: RoleSessionUser }>('/api/role-auth/register', {
+    roleFetch<{
+      token: string;
+      user: RoleSessionUser;
+      overview?: PatientOverviewResponse | null;
+    }>('/api/role-auth/register', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
@@ -158,22 +166,35 @@ export const roleHospitalApi = {
     roleFetch<DoctorInvitationDetails>(
       `/api/role-auth/invitation?token=${encodeURIComponent(token)}`
     ),
-  activateDoctorAccount: (payload: { token: string; email: string; password: string }) =>
-    roleFetch<{ ok: boolean; token: string; user: RoleSessionUser }>(
-      '/api/role-auth/doctor-activate',
-      {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      }
-    ),
+  activateDoctorAccount: (payload: { token: string; email: string; password: string; role?: UserRole }) =>
+    roleFetch<{
+      ok: boolean;
+      token: string;
+      user: RoleSessionUser;
+      overview?: PatientOverviewResponse | DoctorOverviewResponse | AdminOverviewResponse | null;
+    }>('/api/role-auth/doctor-activate', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
   forgotPassword: (payload: { email: string; role: UserRole }) =>
-    roleFetch<{ ok: boolean; message: string; resetToken: string; expiresAt: string }>(
+    roleFetch<{ ok: boolean; message: string; expiresAt: string }>(
       '/api/role-auth/forgot-password',
       {
         method: 'POST',
         body: JSON.stringify(payload),
       }
     ),
+  requestPasswordLink: () =>
+    roleFetch<{
+      ok: boolean;
+      email: string;
+      message: string;
+      resetUrl: string;
+      gmailLink: string;
+      expiresAt: string;
+    }>('/api/role-auth/request-password-link', {
+      method: 'POST',
+    }),
 
   // Patient endpoints
   getPatientOverview: () => roleFetch<PatientOverviewResponse>('/api/patient/overview'),
@@ -358,6 +379,7 @@ export const roleHospitalApi = {
       bio?: string;
       qualifications?: string;
       languages?: string;
+      photo_url?: string;
     }
   ) =>
     roleFetch<{ ok: boolean }>(`/api/admin/doctors/${encodeURIComponent(doctorId)}`, {

@@ -69,9 +69,15 @@ async function main() {
   const results: TestResult[] = [];
   const catalogRes = await fetch(`${BASE_URL}/api/public/catalog`);
   assert.equal(catalogRes.status, 200, 'Public catalog must return 200');
-  const catalog = (await catalogRes.json()) as { doctors: Array<{ full_name: string }> };
+  const catalog = (await catalogRes.json()) as {
+    doctors: Array<{ doctor_id: string; full_name: string; photo_url: string }>;
+  };
   const allDoctorNames = catalog.doctors.map((d) => d.full_name);
-  assert.ok(allDoctorNames.length >= 10, 'Expected active seeded doctors in catalog');
+  assert.equal(
+    allDoctorNames.length,
+    2,
+    `Expected strictly 2 active seeded doctors (Shashi Kiran & Vineeth), got ${allDoctorNames.length}: ${allDoctorNames.join(', ')}`
+  );
 
   const checkNoDoctorNamesInProse = (reply: string, label: string) => {
     for (const fullName of allDoctorNames) {
@@ -609,15 +615,15 @@ async function main() {
     });
   }
 
-  await runCase('13. Fever, Disease & Data Lookup', 'Directory: "Show available cardiologists" returns live doctor table', async () => {
-    const res = await callTriage('Show available cardiologists');
+  await runCase('13. Fever, Disease & Data Lookup', 'Directory: "Show available orthopedic doctors" returns live Dr. Vineeth table', async () => {
+    const res = await callTriage('Show available orthopedic doctors');
     assert.equal(res.show_clinical_details, true);
-    assert.ok(res.recommended_doctors.length > 0, 'Expected live cardiologists in table');
+    assert.ok(res.recommended_doctors.length > 0, 'Expected live Orthopedics doctor in table');
     assert.ok(
-      res.recommended_doctors.some((d) => /cardio/i.test(d.department_name) || /cardio/i.test(d.specialty)),
-      'Expected Cardiology specialist rows'
+      res.recommended_doctors.some((d) => /ortho/i.test(d.department_name) || /ortho/i.test(d.specialty)),
+      'Expected Orthopedics specialist rows'
     );
-    checkNoDoctorNamesInProse(res.reply, 'Show available cardiologists');
+    checkNoDoctorNamesInProse(res.reply, 'Show available orthopedic doctors');
   });
 
   await runCase('13. Fever, Disease & Data Lookup', 'Directory: "Show doctors for fever" returns General Medicine doctor table', async () => {
@@ -630,15 +636,15 @@ async function main() {
   await runCase('13. Fever, Disease & Data Lookup', 'Directory: "List hospital departments" lists live departments', async () => {
     const res = await callTriage('List hospital departments');
     assert.equal(res.show_clinical_details, false);
-    assert.ok(/Cardiology|General Medicine|Neurology/i.test(res.reply));
+    assert.ok(/Cardiology|General Medicine|Orthopedics/i.test(res.reply));
     checkNoDoctorNamesInProse(res.reply, 'List hospital departments');
   });
 
-  await runCase('13. Fever, Disease & Data Lookup', 'Directory: "Is Dr. Ananya Rao available?" finds matching doctor in table', async () => {
-    const res = await callTriage('Is Dr. Ananya Rao available?');
+  await runCase('13. Fever, Disease & Data Lookup', 'Directory: "Is Dr. Shashi Kiran available?" finds matching doctor in table', async () => {
+    const res = await callTriage('Is Dr. Shashi Kiran available?');
     assert.equal(res.show_clinical_details, true);
-    assert.ok(res.recommended_doctors.some((d) => /Ananya Rao/i.test(d.full_name)));
-    checkNoDoctorNamesInProse(res.reply, 'Is Dr. Ananya Rao available?');
+    assert.ok(res.recommended_doctors.some((d) => /Shashi Kiran/i.test(d.full_name)));
+    checkNoDoctorNamesInProse(res.reply, 'Is Dr. Shashi Kiran available?');
   });
 
   const missingDataQueries = [
@@ -741,6 +747,404 @@ async function main() {
       `Expected cold in memory symptoms: ${JSON.stringify(res.updated_memory)}`
     );
     assert.match(res.reply, /when did it start/i);
+  });
+
+  // =========================================================================
+  // 16. DR. SHASHI KIRAN & DR. VINEETH, COLLISION FIXES & ALL COMMON DISEASES
+  // =========================================================================
+  await runCase('16. New Doctors & All Common Cases', 'Catalog includes Dr. Shashi Kiran and Dr. Vineeth as active doctors', () => {
+    assert.ok(
+      allDoctorNames.some((n) => /Shashi Kiran/i.test(n)),
+      `Expected Dr. Shashi Kiran in catalog: ${allDoctorNames.join(', ')}`
+    );
+    assert.ok(
+      allDoctorNames.some((n) => /Vineeth/i.test(n)),
+      `Expected Dr. Vineeth in catalog: ${allDoctorNames.join(', ')}`
+    );
+  });
+
+  const newDoctorQueries = [
+    { q: 'Is Dr. Shashi Kiran available?', match: /Shashi Kiran/i },
+    { q: 'Shashi Kiran', match: /Shashi Kiran/i },
+    { q: 'Find Dr. Vineeth', match: /Vineeth/i },
+    { q: 'Who is Dr. Vineeth?', match: /Vineeth/i },
+  ];
+  for (const dq of newDoctorQueries) {
+    await runCase('16. New Doctors & All Common Cases', `Doctor lookup: "${dq.q}"`, async () => {
+      const res = await callTriage(dq.q);
+      assert.equal(res.show_clinical_details, true);
+      assert.ok(
+        res.recommended_doctors.some((d) => dq.match.test(d.full_name)),
+        `Expected ${dq.match} in table for "${dq.q}", got ${res.recommended_doctors.map((d) => d.full_name).join(', ')}`
+      );
+      checkNoDoctorNamesInProse(res.reply, dq.q);
+    });
+  }
+
+  const collisionAndSafetyFixes: Array<{ q: string; expectedIntent: ConversationIntent; expectRegex: RegExp }> = [
+    {
+      q: 'What are the symptoms of hay fever?',
+      expectedIntent: 'Disease information',
+      expectRegex: /Allergic Rhinitis|pollen|sneezing|watery eyes/i,
+    },
+    {
+      q: 'What are the symptoms of viral fever?',
+      expectedIntent: 'Disease information',
+      expectRegex: /Viral Fever|body aches|low-grade|hydration/i,
+    },
+    {
+      q: 'symptoms of whooping cough',
+      expectedIntent: 'Disease information',
+      expectRegex: /Pertussis|whoop|Bordetella/i,
+    },
+    {
+      q: 'symptoms of peptic ulcer',
+      expectedIntent: 'Disease information',
+      expectRegex: /Peptic|stomach lining|H\. pylori|NSAID/i,
+    },
+    {
+      q: 'symptoms of stroke',
+      expectedIntent: 'Disease information',
+      expectRegex: /FAST|face drooping|arm weakness|speech/i,
+    },
+  ];
+  for (const cf of collisionAndSafetyFixes) {
+    await runCase('16. New Doctors & All Common Cases', `Collision/Safety fix: "${cf.q}"`, async () => {
+      const res = await callTriage(cf.q);
+      assert.equal(res.detected_intent, cf.expectedIntent);
+      assert.match(res.reply, cf.expectRegex);
+      checkNoDoctorNamesInProse(res.reply, cf.q);
+    });
+  }
+
+  const allCommonDiseases: Array<{ msg: string; expectRegex: RegExp }> = [
+    { msg: 'chikungunya', expectRegex: /joint pain|Aedes|fever/i },
+    { msg: 'vertigo', expectRegex: /spinning|inner ear|BPPV/i },
+    { msg: 'sciatica', expectRegex: /sciatic nerve|lower back|leg/i },
+    { msg: 'cervical spondylosis', expectRegex: /neck|vertebrae|stiffness/i },
+    { msg: 'ibs', expectRegex: /Irritable Bowel|cramping|bloating/i },
+    { msg: 'gallstones', expectRegex: /gallbladder|upper right|fatty meals/i },
+    { msg: 'fatty liver', expectRegex: /steatosis|liver|metabolic/i },
+    { msg: 'pancreatitis', expectRegex: /pancreas|upper abdominal|back/i },
+    { msg: 'hernia', expectRegex: /bulge|groin|lifting/i },
+    { msg: 'ringworm', expectRegex: /fungal|tinea|ring/i },
+    { msg: 'urticaria', expectRegex: /hives|welts|itchy/i },
+    { msg: 'scabies', expectRegex: /mites|burrow|night/i },
+    { msg: 'hair fall', expectRegex: /Alopecia|shedding|ferritin|thyroid/i },
+    { msg: 'vitamin d deficiency', expectRegex: /Vitamin D|sunlight|bone/i },
+    { msg: 'vitamin b12 deficiency', expectRegex: /Vitamin B12|tingling|red blood/i },
+    { msg: 'hypotension', expectRegex: /Low Blood Pressure|lightheadedness|standing/i },
+    { msg: 'palpitations', expectRegex: /Arrhythmia|fluttering|ECG/i },
+    { msg: 'dvt', expectRegex: /Deep Vein Thrombosis|blood clot|calf/i },
+    { msg: 'kidney infection', expectRegex: /Pyelonephritis|flank|antibiotics/i },
+    { msg: 'bph', expectRegex: /Enlarged Prostate|urine stream|night/i },
+    { msg: 'endometriosis', expectRegex: /Dysmenorrhea|pelvic|gynecologist/i },
+    { msg: 'dehydration', expectRegex: /Heatstroke|thirst|electrolytes/i },
+    { msg: 'insomnia', expectRegex: /Sleep Disorders|falling asleep|sleep apnea/i },
+    { msg: 'lupus', expectRegex: /autoimmune|butterfly|sun sensitivity/i },
+    { msg: 'shingles', expectRegex: /Herpes Zoster|one side|varicella/i },
+    { msg: 'toothache', expectRegex: /cavity|gingivitis|dentist/i },
+    { msg: 'mouth ulcers', expectRegex: /Canker|sores|cheek/i },
+    { msg: 'dry eyes', expectRegex: /Eye Strain|tears|screen/i },
+    { msg: 'stye', expectRegex: /Chalazion|eyelid|compress/i },
+    { msg: 'plantar fasciitis', expectRegex: /heel pain|morning steps|arch/i },
+    { msg: 'carpal tunnel', expectRegex: /median nerve|wrist|tingling/i },
+    { msg: "parkinson's", expectRegex: /tremor|dopamine|stiffness/i },
+    { msg: "alzheimer's", expectRegex: /Dementia|memory|cognitive/i },
+  ];
+  for (const cd of allCommonDiseases) {
+    await runCase('16. New Doctors & All Common Cases', `Common disease info: "${cd.msg}"`, async () => {
+      const res = await callTriage(cd.msg);
+      assert.equal(res.detected_intent, 'Disease information');
+      assert.match(res.reply, cd.expectRegex);
+      assert.match(res.reply, /doctor|physician|dentist|emergency|112/i);
+      checkNoDoctorNamesInProse(res.reply, cd.msg);
+    });
+  }
+
+  const newTriageRoutingCases = [
+    {
+      msg: 'I have viral fever and body ache for 3 days',
+      expectDoctorRegex: /Shashi Kiran/i,
+    },
+    {
+      msg: 'I have lower back pain and sciatica down my leg for 4 days',
+      expectDoctorRegex: /Vineeth/i,
+    },
+    {
+      msg: 'Spinning vertigo and nausea since yesterday',
+      expectDoctorRegex: /Shashi Kiran|Vineeth/i,
+    },
+    {
+      msg: 'I have dry eyes and eye strain for 3 days',
+      expectDoctorRegex: /Shashi Kiran|Vineeth/i,
+    },
+  ];
+  for (const tc of newTriageRoutingCases) {
+    await runCase('16. New Doctors & All Common Cases', `Symptom triage routing: "${tc.msg}"`, async () => {
+      const res = await callTriage(tc.msg);
+      assert.equal(res.show_clinical_details, true);
+      assert.ok(res.recommended_doctors.length >= 1, `Expected doctors for "${tc.msg}"`);
+      assert.ok(
+        res.recommended_doctors.some((d) => tc.expectDoctorRegex.test(d.full_name)),
+        `Expected ${tc.expectDoctorRegex} in ${res.recommended_doctors.map((d) => d.full_name).join(', ')}`
+      );
+      assert.ok(
+        !res.matched_conditions.some((c) => /Ocular .*Melanoma/i.test(c.name) && /dry eyes/i.test(tc.msg)),
+        'Dry eyes must NOT trigger Ocular Melanoma screening label'
+      );
+      checkNoDoctorNamesInProse(res.reply, tc.msg);
+    });
+  }
+
+  // =========================================================================
+  // 17. HEAD-COORDINATOR, 2-DOCTOR DB, PHOTO EDIT, GMAIL PASSWORD LINK & SLOT TIMING
+  // =========================================================================
+  await runCase('17. Portal Workflows & Constraints', 'Catalog contains ONLY Dr. Shashi Kiran and Dr. Vineeth', () => {
+    assert.equal(catalog.doctors.length, 2);
+    assert.ok(catalog.doctors.some((d) => d.doctor_id === 'DOC-609' && /Shashi Kiran/i.test(d.full_name)));
+    assert.ok(catalog.doctors.some((d) => d.doctor_id === 'DOC-610' && /Vineeth/i.test(d.full_name)));
+  });
+
+  await runCase('17. Portal Workflows & Constraints', 'Past date slots return isDayAvailable: false', async () => {
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yStr = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
+    const res = await fetch(`${BASE_URL}/api/public/doctors/DOC-609/slots?date=${yStr}`);
+    assert.equal(res.status, 200);
+    const data = (await res.json()) as { isDayAvailable: boolean; slots: Array<{ available: boolean; reason?: string }> };
+    assert.equal(data.isDayAvailable, false);
+  });
+
+  await runCase('17. Portal Workflows & Constraints', 'Unauthenticated forgot-password does not leak raw resetToken', async () => {
+    const res = await fetch(`${BASE_URL}/api/role-auth/forgot-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'shashikiran.gen.lifepulse@gmail.com', role: 'doctor' }),
+    });
+    assert.equal(res.status, 200);
+    const data = (await res.json()) as Record<string, unknown>;
+    assert.equal(data.ok, true);
+    assert.equal(data.resetToken, undefined, 'resetToken must NEVER be exposed unauthenticated');
+  });
+
+  await runCase('17. Portal Workflows & Constraints', 'Doctor login, photo edit/restore, timing check & authenticated Gmail password link', async () => {
+    const loginRes = await fetch(`${BASE_URL}/api/role-auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'shashikiran.gen.lifepulse@gmail.com',
+        password: 'LifePulse@Doc2026',
+        role: 'doctor',
+      }),
+    });
+    assert.equal(loginRes.status, 200);
+    const loginData = (await loginRes.json()) as { token: string };
+    assert.ok(loginData.token);
+
+    const overviewRes = await fetch(`${BASE_URL}/api/doctor/overview`, {
+      headers: { Authorization: `Bearer ${loginData.token}` },
+    });
+    assert.equal(overviewRes.status, 200);
+    const overviewData = (await overviewRes.json()) as { doctor: { photo_url: string } };
+    const originalPhoto = overviewData.doctor.photo_url;
+
+    const tempPhoto = '/src/assets/images/doctor_male_pulm_1797150548896.jpg';
+    const patchRes = await fetch(`${BASE_URL}/api/doctor/profile`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${loginData.token}`,
+      },
+      body: JSON.stringify({ photo_url: tempPhoto }),
+    });
+    assert.equal(patchRes.status, 200);
+    const patchData = (await patchRes.json()) as { doctor: { photo_url: string } };
+    assert.equal(patchData.doctor.photo_url, tempPhoto);
+
+    // Restore original photo cleanly
+    const restoreRes = await fetch(`${BASE_URL}/api/doctor/profile`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${loginData.token}`,
+      },
+      body: JSON.stringify({ photo_url: originalPhoto }),
+    });
+    assert.equal(restoreRes.status, 200);
+
+    // Invalid working hours (work_start >= work_end) rejected with 400
+    const badTimingRes = await fetch(`${BASE_URL}/api/doctor/availability`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${loginData.token}`,
+      },
+      body: JSON.stringify({
+        available_days: ['Mon', 'Tue'],
+        work_start: '17:00',
+        work_end: '09:00',
+        break_start: '13:00',
+        break_end: '14:00',
+        custom_slots: ['10:00'],
+        blocked_slots: [],
+      }),
+    });
+    assert.equal(badTimingRes.status, 400);
+
+    // Request authenticated Gmail password change link
+    const linkRes = await fetch(`${BASE_URL}/api/role-auth/request-password-link`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${loginData.token}`,
+      },
+    });
+    assert.equal(linkRes.status, 200);
+    const linkData = (await linkRes.json()) as { ok: boolean; gmailLink: string; resetUrl: string };
+    assert.equal(linkData.ok, true);
+    assert.ok(linkData.gmailLink.startsWith('https://mail.google.com/'), 'Expected valid Gmail compose URL');
+    assert.ok(linkData.resetUrl.includes('?resetToken='), 'Expected resetToken deep link');
+
+    const urlObj = new URL(linkData.resetUrl);
+    const tokenParam = urlObj.searchParams.get('resetToken');
+    assert.ok(tokenParam && tokenParam.length >= 16);
+    const invRes = await fetch(`${BASE_URL}/api/role-auth/invitation?token=${encodeURIComponent(tokenParam)}`);
+    assert.equal(invRes.status, 200);
+    const invData = (await invRes.json()) as { email: string; purpose: string; allowedRoles?: string[] };
+    assert.equal(invData.purpose, 'reset_password');
+    assert.equal(invData.email, 'shashikiran.gen.lifepulse@gmail.com');
+  });
+
+  await runCase('17. Portal Workflows & Constraints', 'Same-doctor and same-patient same-time slot conflicts rejected (409) & cleaned up', async () => {
+    const email1 = 'qa.slot.alpha@gmail.com';
+    const email2 = 'qa.slot.beta@gmail.com';
+    const ensurePatient = async (email: string, fullName: string) => {
+      const loginRes = await fetch(`${BASE_URL}/api/role-auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password: 'QaTestPassword1!', role: 'patient' }),
+      });
+      if (loginRes.status === 200) {
+        return ((await loginRes.json()) as { token: string }).token;
+      }
+      const regRes = await fetch(`${BASE_URL}/api/role-auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          role: 'patient',
+          fullName,
+          email,
+          password: 'QaTestPassword1!',
+          age: 29,
+          gender: 'Female',
+          phone: '+91-90000-00001',
+          bloodGroup: 'O+',
+          medicalHistory: 'QA verification',
+        }),
+      });
+      assert.equal(regRes.status, 201);
+      return ((await regRes.json()) as { token: string }).token;
+    };
+
+    const token1 = await ensurePatient(email1, 'QA Patient Alpha');
+    const token2 = await ensurePatient(email2, 'QA Patient Beta');
+
+    // Pick a future working day (offset +2 to +5 days)
+    let bookDate = '';
+    let openSlot = '';
+    for (let offset = 2; offset <= 5; offset++) {
+      const dt = new Date();
+      dt.setDate(dt.getDate() + offset);
+      const dStr = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+      const [s1, s2] = await Promise.all([
+        fetch(`${BASE_URL}/api/doctors/DOC-609/slots?date=${dStr}`, {
+          headers: { Authorization: `Bearer ${token1}` },
+        }).then((r) => r.json()) as Promise<{
+          isDayAvailable: boolean;
+          slots: Array<{ time: string; available: boolean }>;
+        }>,
+        fetch(`${BASE_URL}/api/doctors/DOC-610/slots?date=${dStr}`, {
+          headers: { Authorization: `Bearer ${token1}` },
+        }).then((r) => r.json()) as Promise<{
+          isDayAvailable: boolean;
+          slots: Array<{ time: string; available: boolean }>;
+        }>,
+      ]);
+      if (s1.isDayAvailable && s2.isDayAvailable) {
+        const mutual = s1.slots.find((a) => a.available && s2.slots.some((b) => b.time === a.time && b.available));
+        if (mutual) {
+          bookDate = dStr;
+          openSlot = mutual.time;
+          break;
+        }
+      }
+    }
+    assert.ok(bookDate && openSlot, 'Expected mutual open slot on upcoming working day');
+
+    // Past date booking must be rejected
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yStr = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
+    const pastBookRes = await fetch(`${BASE_URL}/api/patient/appointments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token1}` },
+      body: JSON.stringify({
+        doctor_id: 'DOC-609',
+        appointment_date: yStr,
+        time_slot: '10:00',
+        symptoms: 'QA past check',
+      }),
+    });
+    assert.equal(pastBookRes.status, 409);
+
+    // Patient 1 books DOC-609 at bookDate + openSlot -> 201
+    const okRes = await fetch(`${BASE_URL}/api/patient/appointments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token1}` },
+      body: JSON.stringify({
+        doctor_id: 'DOC-609',
+        appointment_date: bookDate,
+        time_slot: openSlot,
+        symptoms: 'QA slot lock test',
+      }),
+    });
+    assert.equal(okRes.status, 201);
+    const booked = (await okRes.json()) as { appointment_id: string };
+
+    // Patient 2 tries same doctor (DOC-609) at same date & slot -> 409
+    const sameDocConflict = await fetch(`${BASE_URL}/api/patient/appointments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token2}` },
+      body: JSON.stringify({
+        doctor_id: 'DOC-609',
+        appointment_date: bookDate,
+        time_slot: openSlot,
+        symptoms: 'QA collision test',
+      }),
+    });
+    assert.equal(sameDocConflict.status, 409, 'Same doctor+date+slot double booking must return 409');
+
+    // Patient 1 tries booking DOC-610 at same date & slot -> 409
+    const samePatientConflict = await fetch(`${BASE_URL}/api/patient/appointments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token1}` },
+      body: JSON.stringify({
+        doctor_id: 'DOC-610',
+        appointment_date: bookDate,
+        time_slot: openSlot,
+        symptoms: 'QA patient overlap test',
+      }),
+    });
+    assert.equal(samePatientConflict.status, 409, 'Same patient overlapping slot must return 409');
+
+    // Cleanly cancel the QA booking to release the slot
+    const cancelRes = await fetch(`${BASE_URL}/api/patient/appointments/${booked.appointment_id}/cancel`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token1}` },
+      body: JSON.stringify({ reason: 'QA cleanup' }),
+    });
+    assert.equal(cancelRes.status, 200);
   });
 
   // =========================================================================

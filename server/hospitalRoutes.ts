@@ -33,24 +33,20 @@ const INITIAL_ADMIN_SCRYPT_HASH =
   '36d47d592f00718bd60d4c386024c122:be1f71ee1fa05a641ec83e24dc997f599a39a3008c6200c1f9404026a9fe3bede2f418094f4b23d127f514b54a59e7828c3c60839321083e7e61b909f5aad077';
 
 const DOCTOR_PHOTOS: Record<string, string> = {
-  'DOC-THILAK': '/src/assets/images/doctor_male_cardio_1797006944966.jpg',
-  'DOC-101': '/src/assets/images/doctor_female_neuro_1797006942612.jpg',
-  'DOC-102': '/src/assets/images/doctor_male_ortho_1797006943218.jpg',
-  'DOC-201': '/src/assets/images/doctor_female_neuro_1797006942612.jpg',
-  'DOC-202': '/src/assets/images/doctor_male_cardio_1797006944966.jpg',
-  'DOC-301': '/src/assets/images/doctor_female_peds_1797006943032.jpg',
-  'DOC-302': '/src/assets/images/doctor_male_ortho_1797006943218.jpg',
-  'DOC-401': '/src/assets/images/doctor_female_peds_1797006943032.jpg',
-  'DOC-501': '/src/assets/images/doctor_male_ortho_1797006943218.jpg',
-  'DOC-601': '/src/assets/images/doctor_female_neuro_1797006942612.jpg',
-  'DOC-602': '/src/assets/images/doctor_female_endo_1797150548435.jpg',
-  'DOC-603': '/src/assets/images/doctor_male_psych_1797150549043.jpg',
-  'DOC-604': '/src/assets/images/doctor_male_pulm_1797150548896.jpg',
-  'DOC-605': '/src/assets/images/doctor_female_ophth_1797150549620.jpg',
-  'DOC-606': '/src/assets/images/doctor_male_cardio_1797006944966.jpg',
-  'DOC-607': '/src/assets/images/doctor_female_peds_1797006943032.jpg',
-  'DOC-608': '/src/assets/images/doctor_male_ortho_1797006943218.jpg',
+  'DOC-609': '/src/assets/images/doctor_male_cardio_1797006944966.jpg',
+  'DOC-610': '/src/assets/images/doctor_male_ortho_1797006943218.jpg',
 };
+
+const PORTRAIT_GALLERY = [
+  '/src/assets/images/doctor_male_cardio_1797006944966.jpg',
+  '/src/assets/images/doctor_male_ortho_1797006943218.jpg',
+  '/src/assets/images/doctor_male_pulm_1797150548896.jpg',
+  '/src/assets/images/doctor_male_psych_1797150549043.jpg',
+  '/src/assets/images/doctor_female_neuro_1797006942612.jpg',
+  '/src/assets/images/doctor_female_peds_1797006943032.jpg',
+  '/src/assets/images/doctor_female_endo_1797150548435.jpg',
+  '/src/assets/images/doctor_female_ophth_1797150549620.jpg',
+];
 
 const DEFAULT_SLOTS = [
   '09:00',
@@ -71,7 +67,9 @@ interface Helpers {
   isoNow: (offsetMinutes?: number) => string;
   todayDate: (offsetDays?: number) => string;
   hashPassword: (password: string) => string;
+  hashPasswordAsync?: (password: string) => Promise<string>;
   verifyPassword: (password: string, storedHash: string) => boolean;
+  verifyPasswordAsync?: (password: string, storedHash: string) => Promise<boolean>;
   recalculateDepartmentWaitTimes: (departmentId: string) => void;
   buildDashboardSnapshot: () => Record<string, unknown>;
   sessionSecret: string;
@@ -130,13 +128,71 @@ function inTimeRange(slot: string, start: string, end: string): boolean {
   return slot >= start && slot < end;
 }
 
+function nowTimeHHMM(): string {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function isValidDateStr(dateStr: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+}
+
+function isValidTimeStr(t: string): boolean {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+}
+
+function isValidPhotoInput(photoUrl: string): boolean {
+  return (
+    photoUrl === '' ||
+    photoUrl.startsWith('/src/assets/images/') ||
+    photoUrl.startsWith('/assets/') ||
+    /^https?:\/\/\S+$/i.test(photoUrl) ||
+    /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(photoUrl)
+  );
+}
+
+function buildResetUrlAndGmailLink(
+  req: Request,
+  rawToken: string,
+  email: string,
+  role: UserRole
+): { resetUrl: string; gmailLink: string } {
+  const proto = (req.headers['x-forwarded-proto'] as string)?.split(',')[0]?.trim() || req.protocol || 'http';
+  const host = (req.headers['x-forwarded-host'] as string)?.split(',')[0]?.trim() || req.get('host') || 'localhost:3000';
+  const baseUrl = (process.env.APP_URL || `${proto}://${host}`).replace(/\/+$/, '');
+  const resetUrl = `${baseUrl}/?resetToken=${encodeURIComponent(rawToken)}&email=${encodeURIComponent(email)}&role=${encodeURIComponent(role)}`;
+  const roleLabel = role === 'admin' ? 'Head-Coordinator' : role === 'doctor' ? 'Doctor' : 'Patient';
+  const subject = 'LifePulse Hospital — Password Change Verification Link';
+  const bodyText = `Hello,\n\nClick the single-use verification link below (valid for 1 hour) to set a new password for your LifePulse ${roleLabel} account (${email}):\n\n${resetUrl}\n\nIf you did not request this password change, you can safely ignore this message.`;
+  const gmailLink = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(email)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyText)}`;
+  return { resetUrl, gmailLink };
+}
+
 export function initializeAndRegisterHospitalRoutes(
   app: Express,
   db: DatabaseSync,
   helpers: Helpers
 ): void {
-  const { isoNow, todayDate, hashPassword, verifyPassword, recalculateDepartmentWaitTimes, buildDashboardSnapshot, sessionSecret, tokenTtlMs } =
-    helpers;
+  const {
+    isoNow,
+    todayDate,
+    hashPassword,
+    hashPasswordAsync,
+    verifyPassword,
+    verifyPasswordAsync,
+    recalculateDepartmentWaitTimes,
+    buildDashboardSnapshot,
+    sessionSecret,
+    tokenTtlMs,
+  } = helpers;
+
+  const hashPasswordNonBlocking = async (password: string) =>
+    hashPasswordAsync ? hashPasswordAsync(password) : hashPassword(password);
+  const verifyPasswordNonBlocking = async (password: string, storedHash: string) =>
+    verifyPasswordAsync ? verifyPasswordAsync(password, storedHash) : verifyPassword(password, storedHash);
 
   // 1. Migrate & Create all 11 relational tables
   const apptTable = db
@@ -302,14 +358,14 @@ export function initializeAndRegisterHospitalRoutes(
     CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_active_appointment_slot
     ON Appointments(doctor_id, appointment_date, time_slot)
     WHERE status IN ('Pending', 'Confirmed');
+    CREATE INDEX IF NOT EXISTS idx_users_lower_email ON Users(lower(email));
+    CREATE INDEX IF NOT EXISTS idx_appts_patient_date_slot ON Appointments(patient_id, appointment_date, time_slot, status);
+    CREATE INDEX IF NOT EXISTS idx_appts_doctor_date_status ON Appointments(doctor_id, appointment_date, status);
+    CREATE INDEX IF NOT EXISTS idx_notifications_role_created ON Notifications(target_role, created_at);
+    CREATE INDEX IF NOT EXISTS idx_emg_patient_status ON EmergencyRequests(patient_id, status);
   `);
 
-  // 2. Seed initial photos, fees, experience, and availability for existing doctors
-  const allDoctors = db.prepare('SELECT doctor_id, full_name FROM Doctors').all() as Array<{
-    doctor_id: string;
-    full_name: string;
-  }>;
-
+  // 2. Seed initial photos, fees, experience, and availability for active doctors (Dr. Shashi Kiran & Dr. Vineeth)
   const updateDocMeta = db.prepare(
     `UPDATE Doctors
      SET photo_url = CASE WHEN photo_url = '' THEN ? ELSE photo_url END,
@@ -326,94 +382,25 @@ export function initializeAndRegisterHospitalRoutes(
     string,
     { exp: number; fee: number; address: string; qual: string; langs: string; bio: string }
   > = {
-    'DOC-101': {
+    'DOC-609': {
       exp: 12,
-      fee: 140,
-      address: 'Wing A, Floor 1, Trauma Bay 102 — LifePulse Main Campus',
-      qual: 'MD Emergency Medicine, FACEP',
-      langs: 'English, Malayalam, Hindi',
-      bio: 'Lead trauma and rapid acute triage specialist managing high-acuity cardiac and respiratory emergencies.',
-    },
-    'DOC-102': {
-      exp: 9,
-      fee: 125,
-      address: 'Wing A, Floor 1, Critical Care Suite 105 — LifePulse Main Campus',
-      qual: 'MD Critical Care, FCCM',
-      langs: 'English, Spanish',
-      bio: 'Critical care physician focused on acute airway stabilization and emergency resuscitation.',
-    },
-    'DOC-201': {
-      exp: 14,
-      fee: 160,
-      address: 'Wing B, Floor 2, Cardiac Suite 204 — LifePulse Heart Institute',
-      qual: 'MD, DM Cardiology, FACC',
-      langs: 'English, Russian',
-      bio: 'Interventional cardiologist specializing in coronary angiography, angina, and arrhythmia care.',
-    },
-    'DOC-202': {
-      exp: 10,
-      fee: 130,
-      address: 'Wing B, Floor 2, Cardiac Suite 207 — LifePulse Heart Institute',
-      qual: 'MD Cardiology, FESC',
-      langs: 'English, French',
-      bio: 'Clinical cardiologist dedicated to preventive lipid management, hypertension, and cardiac rehabilitation.',
-    },
-    'DOC-301': {
-      exp: 8,
-      fee: 85,
-      address: 'Wing A, Floor 1, Primary Care 110 — LifePulse Outpatient Wing',
-      qual: 'MD Internal Medicine',
-      langs: 'English, Hindi, Kannada',
-      bio: 'Internal medicine specialist caring for fever, metabolic disorders, and chronic primary wellness.',
-    },
-    'DOC-302': {
-      exp: 6,
-      fee: 75,
-      address: 'Wing A, Floor 1, Fast-Track Suite 112 — LifePulse Express Clinic',
-      qual: 'MBBS, MRCGP Family Medicine',
-      langs: 'English',
-      bio: 'Urgent family medicine physician handling rapid diagnostics, minor procedures, and acute infections.',
-    },
-    'DOC-401': {
-      exp: 11,
       fee: 110,
-      address: 'Wing C, Floor 3, Pediatric Suite 305 — LifePulse Children Pavilion',
-      qual: 'MD Pediatrics, FAAP',
-      langs: 'English, Korean',
-      bio: 'Pediatrician providing compassionate childhood immunization, respiratory, and developmental care.',
+      address: 'Wing A, Floor 1, Suite 104 — General Medicine & Fever Clinic',
+      qual: 'MD Internal Medicine',
+      langs: 'English, Kannada, Hindi, Telugu',
+      bio: 'Senior internal medicine physician focused on viral fevers, dengue/typhoid evaluation, respiratory infections, and adult preventive care.',
     },
-    'DOC-501': {
-      exp: 15,
-      fee: 150,
-      address: 'Wing B, Floor 2, Ortho & Spine 212 — LifePulse Surgical Wing',
-      qual: 'MS Orthopedics, FACS',
-      langs: 'English, German',
-      bio: 'Orthopedic surgeon specializing in sports injuries, joint reconstruction, and fracture care.',
-    },
-    'DOC-THILAK': {
-      exp: 11,
-      fee: 120,
-      address: 'Wing B, Floor 2, Suite 201 — LifePulse Medical Center, Bengaluru',
-      qual: 'MD Interventional Cardiology, FACC',
+    'DOC-610': {
+      exp: 10,
+      fee: 135,
+      address: 'Wing B, Floor 2, Suite 212 — Orthopedics & Joint Rehabilitation',
+      qual: 'MS Orthopedics, DNB',
       langs: 'English, Kannada, Hindi',
-      bio: 'Senior cardiologist and hospital medical director leading rapid cardiac triage and patient flow optimization.',
+      bio: 'Orthopedic and spine specialist treating sciatica, sports ligament injuries, joint arthritis, and fracture rehabilitation.',
     },
   };
 
-  for (const d of allDoctors) {
-    const meta = doctorMetaMap[d.doctor_id] ?? {
-      exp: 9,
-      fee: 110,
-      address: 'LifePulse Medical Center, Main Campus',
-      qual: 'MD Specialist',
-      langs: 'English',
-      bio: 'Board-certified LifePulse specialist committed to evidence-based patient care.',
-    };
-    const photo = DOCTOR_PHOTOS[d.doctor_id] || '/src/assets/images/doctor_male_cardio_1797006944966.jpg';
-    updateDocMeta.run(photo, meta.exp, meta.fee, meta.address, meta.qual, meta.langs, meta.bio, d.doctor_id);
-  }
-
-  // Seed 8 additional diverse medical departments
+  // Seed 8 additional medical departments for triage routing & analytics
   const insertExtraDept = db.prepare(
     'INSERT OR IGNORE INTO Departments (department_id, name, floor, max_capacity, avg_consult_minutes, clinical_group) VALUES (?, ?, ?, ?, ?, ?)'
   );
@@ -431,7 +418,7 @@ export function initializeAndRegisterHospitalRoutes(
     insertExtraDept.run(...row);
   }
 
-  // Ensure multi-domain primary user thilakdc.ad25@bmsce.ac.in exists across all three roles
+  // Ensure Head-Coordinator primary account exists with full_name = 'Head-Coordinator' and without a doctor profile
   const existingPrimaryUser = db
     .prepare('SELECT user_id FROM Users WHERE lower(email) = ?')
     .get(PRIMARY_ADMIN_EMAIL.toLowerCase()) as { user_id: string } | undefined;
@@ -439,27 +426,33 @@ export function initializeAndRegisterHospitalRoutes(
   if (!existingPrimaryUser) {
     db.prepare(
       `INSERT OR IGNORE INTO Patients (patient_id, user_id, full_name, age, gender, email, phone, blood_group, medical_history, triage_level, department_id, status, check_in_time)
-       VALUES ('PAT-2026-THILAK', 'USR-THILAK', 'Thilak D C', 24, 'Male', ?, '+91-98765-43210', 'O+', 'Annual preventive wellness & cardiovascular screening', 'Normal', 'DEPT-CRD', 'Waiting', ?)`
+       VALUES ('PAT-2026-THILAK', 'USR-THILAK', 'Head-Coordinator', 24, 'Male', ?, '+91-98765-43210', 'O+', 'Annual preventive wellness & cardiovascular screening', 'Normal', 'DEPT-GEN', 'Waiting', ?)`
     ).run(PRIMARY_ADMIN_EMAIL, isoNow(-20));
 
     db.prepare(
-      `INSERT OR IGNORE INTO Doctors (doctor_id, user_id, full_name, email, photo_url, specialty, department_id, experience_years, consultation_fee, status, avg_consult_minutes, phone, address, bio, qualifications, languages, is_active)
-       VALUES ('DOC-THILAK', 'USR-THILAK', 'Dr. Thilak D C', ?, ?, 'Interventional Cardiology & Triage', 'DEPT-CRD', 11, 120, 'Available', 15, '+91-98765-43210', 'Wing B, Floor 2, Suite 201 — LifePulse Medical Center, Bengaluru', 'Senior cardiologist and hospital medical director leading rapid cardiac triage and patient flow optimization.', 'MD Interventional Cardiology, FACC', 'English, Kannada, Hindi', 1)`
-    ).run(PRIMARY_ADMIN_EMAIL, DOCTOR_PHOTOS['DOC-THILAK']);
-
-    db.prepare(
       `INSERT INTO Users (user_id, email, password_hash, full_name, allowed_roles, patient_id, doctor_id, is_active, created_at)
-       VALUES ('USR-THILAK', ?, ?, 'Thilak D C', ?, 'PAT-2026-THILAK', 'DOC-THILAK', 1, ?)`
+       VALUES ('USR-THILAK', ?, ?, 'Head-Coordinator', ?, 'PAT-2026-THILAK', NULL, 1, ?)`
     ).run(
       PRIMARY_ADMIN_EMAIL,
       INITIAL_ADMIN_SCRYPT_HASH,
-      JSON.stringify(['patient', 'doctor', 'admin']),
+      JSON.stringify(['patient', 'admin']),
       isoNow(-60)
     );
+  } else {
+    db.prepare(
+      `UPDATE Users
+       SET full_name = 'Head-Coordinator',
+           allowed_roles = ?,
+           doctor_id = NULL
+       WHERE lower(email) = ?`
+    ).run(JSON.stringify(['patient', 'admin']), PRIMARY_ADMIN_EMAIL.toLowerCase());
+    db.prepare(
+      "UPDATE Patients SET full_name = 'Head-Coordinator' WHERE patient_id = 'PAT-2026-THILAK'"
+    ).run();
   }
 
-  // Seed 8 additional diverse medical specialists (DOC-601 .. DOC-608) with Gmail accounts
-  const newDoctorsSeed: Array<{
+  // Ensure ONLY Dr. Shashi Kiran (DOC-609) & Dr. Vineeth (DOC-610) are seeded
+  const activeDoctorsSeed: Array<{
     doctorId: string;
     userId: string;
     fullName: string;
@@ -477,149 +470,45 @@ export function initializeAndRegisterHospitalRoutes(
     bio: string;
   }> = [
     {
-      doctorId: 'DOC-601',
-      userId: 'USR-DOC-601',
-      fullName: 'Dr. Kavya Deshmukh',
-      email: 'kavya.neuro.lifepulse@gmail.com',
-      specialty: 'Stroke & Clinical Neurology',
-      deptId: 'DEPT-NEU',
-      exp: 13,
-      fee: 165,
-      avgMin: 18,
-      phone: '+91-98450-10601',
+      doctorId: 'DOC-609',
+      userId: 'USR-DOC-609',
+      fullName: 'Dr. Shashi Kiran',
+      email: 'shashikiran.gen.lifepulse@gmail.com',
+      specialty: 'General Medicine & Infectious Diseases',
+      deptId: 'DEPT-GEN',
+      exp: 12,
+      fee: 110,
+      avgMin: 14,
+      phone: '+91-98450-10609',
       status: 'Available',
-      address: 'Wing C, Floor 3, Suite 302 — LifePulse Neuro Center',
-      qual: 'MD, DM Neurology',
-      langs: 'English, Hindi, Marathi',
-      bio: 'Neurologist specializing in acute stroke thrombolysis, epilepsy, and cerebrovascular risk care.',
+      address: 'Wing A, Floor 1, Suite 104 — General Medicine & Fever Clinic',
+      qual: 'MD Internal Medicine',
+      langs: 'English, Kannada, Hindi, Telugu',
+      bio: 'Senior internal medicine physician focused on viral fevers, dengue/typhoid evaluation, respiratory infections, and adult preventive care.',
     },
     {
-      doctorId: 'DOC-602',
-      userId: 'USR-DOC-602',
-      fullName: 'Dr. Ananya Rao',
-      email: 'ananya.endo.lifepulse@gmail.com',
-      specialty: 'Endocrinology & Diabetes Care',
-      deptId: 'DEPT-END',
-      exp: 11,
+      doctorId: 'DOC-610',
+      userId: 'USR-DOC-610',
+      fullName: 'Dr. Vineeth',
+      email: 'vineeth.ortho.lifepulse@gmail.com',
+      specialty: 'Orthopedics, Spine & Sports Medicine',
+      deptId: 'DEPT-ORT',
+      exp: 10,
       fee: 135,
       avgMin: 15,
-      phone: '+91-98450-10602',
+      phone: '+91-98450-10610',
       status: 'Available',
-      address: 'Wing B, Floor 2, Suite 214 — Metabolic & Diabetes Clinic',
-      qual: 'MD, DM Endocrinology',
+      address: 'Wing B, Floor 2, Suite 212 — Orthopedics & Joint Rehabilitation',
+      qual: 'MS Orthopedics, DNB',
       langs: 'English, Kannada, Hindi',
-      bio: 'Endocrinologist treating diabetes mellitus, thyroid disorders, and complex metabolic syndromes.',
-    },
-    {
-      doctorId: 'DOC-603',
-      userId: 'USR-DOC-603',
-      fullName: 'Dr. Rohan Verma',
-      email: 'rohan.psych.lifepulse@gmail.com',
-      specialty: 'Psychiatry & Behavioral Medicine',
-      deptId: 'DEPT-PSY',
-      exp: 10,
-      fee: 130,
-      avgMin: 20,
-      phone: '+91-98450-10603',
-      status: 'Available',
-      address: 'Wing D, Floor 3, Suite 318 — Behavioral Wellness Pavilion',
-      qual: 'MD Psychiatry, DPM',
-      langs: 'English, Hindi',
-      bio: 'Psychiatrist offering evidence-based care for acute anxiety, panic attacks, depression, and sleep health.',
-    },
-    {
-      doctorId: 'DOC-604',
-      userId: 'USR-DOC-604',
-      fullName: 'Dr. Vikram Sethi',
-      email: 'vikram.pulm.lifepulse@gmail.com',
-      specialty: 'Pulmonology & Respiratory Critical Care',
-      deptId: 'DEPT-PUL',
-      exp: 14,
-      fee: 145,
-      avgMin: 15,
-      phone: '+91-98450-10604',
-      status: 'Available',
-      address: 'Wing B, Floor 2, Suite 208 — Respiratory Care Unit',
-      qual: 'MD Pulmonary Medicine, FCCP',
-      langs: 'English, Hindi, Punjabi',
-      bio: 'Pulmonologist managing severe asthma, COPD, pneumonia, and acute shortness-of-breath triage.',
-    },
-    {
-      doctorId: 'DOC-605',
-      userId: 'USR-DOC-605',
-      fullName: 'Dr. Meera Subramanian',
-      email: 'meera.ophth.lifepulse@gmail.com',
-      specialty: 'Ophthalmology & Ocular Oncology',
-      deptId: 'DEPT-OPH',
-      exp: 12,
-      fee: 155,
-      avgMin: 14,
-      phone: '+91-98450-10605',
-      status: 'Available',
-      address: 'Wing A, Floor 2, Suite 220 — Vision & Ocular Specialty',
-      qual: 'MS Ophthalmology, FICO',
-      langs: 'English, Tamil, Hindi',
-      bio: 'Ophthalmic surgeon specializing in retinal diagnostics, glaucoma, and ocular oncology screening.',
-    },
-    {
-      doctorId: 'DOC-606',
-      userId: 'USR-DOC-606',
-      fullName: 'Dr. Arjun Malhotra',
-      email: 'arjun.onco.lifepulse@gmail.com',
-      specialty: 'Medical & Surgical Oncology',
-      deptId: 'DEPT-ONC',
-      exp: 16,
-      fee: 190,
-      avgMin: 22,
-      phone: '+91-98450-10606',
-      status: 'In Consultation',
-      address: 'Wing E, Floor 4, Suite 405 — Comprehensive Cancer Center',
-      qual: 'MD, DM Medical Oncology',
-      langs: 'English, Hindi',
-      bio: 'Senior oncologist directing rapid tumor biopsy staging, breast oncology, and precision therapy.',
-    },
-    {
-      doctorId: 'DOC-607',
-      userId: 'USR-DOC-607',
-      fullName: 'Dr. Sneha Kapoor',
-      email: 'sneha.derm.lifepulse@gmail.com',
-      specialty: 'Clinical Dermatology & Allergology',
-      deptId: 'DEPT-DER',
-      exp: 9,
-      fee: 110,
-      avgMin: 12,
-      phone: '+91-98450-10607',
-      status: 'Available',
-      address: 'Wing A, Floor 1, Suite 116 — Skin & Allergy Clinic',
-      qual: 'MD Dermatology, DDVL',
-      langs: 'English, Hindi',
-      bio: 'Dermatologist diagnosing acute allergic rashes, autoimmune skin conditions, and dermatologic oncology.',
-    },
-    {
-      doctorId: 'DOC-608',
-      userId: 'USR-DOC-608',
-      fullName: 'Dr. Kabir Qureshi',
-      email: 'kabir.gastro.lifepulse@gmail.com',
-      specialty: 'Gastroenterology & Hepatology',
-      deptId: 'DEPT-GAS',
-      exp: 12,
-      fee: 150,
-      avgMin: 16,
-      phone: '+91-98450-10608',
-      status: 'Available',
-      address: 'Wing C, Floor 3, Suite 310 — Digestive Health Center',
-      qual: 'MD, DM Gastroenterology',
-      langs: 'English, Urdu, Hindi',
-      bio: 'Gastroenterologist specializing in acute abdominal pain, liver care, endoscopy, and GERD management.',
+      bio: 'Orthopedic and spine specialist treating sciatica, sports ligament injuries, joint arthritis, and fracture rehabilitation.',
     },
   ];
 
-  const missingExtraDocs = newDoctorsSeed.filter(
-    (d) => !db.prepare('SELECT doctor_id FROM Doctors WHERE doctor_id = ?').get(d.doctorId)
-  );
-  if (missingExtraDocs.length > 0) {
-    const docDefaultPassHash = hashPassword('LifePulse@Doc2026');
-    for (const d of missingExtraDocs) {
+  let docDefaultPassHash: string | null = null;
+  for (const d of activeDoctorsSeed) {
+    const existingDoc = db.prepare('SELECT doctor_id FROM Doctors WHERE doctor_id = ?').get(d.doctorId);
+    if (!existingDoc) {
       db.prepare(
         `INSERT OR IGNORE INTO Doctors
          (doctor_id, user_id, full_name, email, photo_url, specialty, department_id, experience_years, consultation_fee, status, avg_consult_minutes, phone, address, bio, qualifications, languages, is_active, activation_status)
@@ -629,7 +518,7 @@ export function initializeAndRegisterHospitalRoutes(
         d.userId,
         d.fullName,
         d.email,
-        DOCTOR_PHOTOS[d.doctorId] || '/src/assets/images/doctor_male_cardio_1797006944966.jpg',
+        DOCTOR_PHOTOS[d.doctorId],
         d.specialty,
         d.deptId,
         d.exp,
@@ -642,6 +531,18 @@ export function initializeAndRegisterHospitalRoutes(
         d.qual,
         d.langs
       );
+    } else {
+      db.prepare("UPDATE Doctors SET user_id = COALESCE(user_id, ?), email = CASE WHEN email = '' THEN ? ELSE email END WHERE doctor_id = ?").run(
+        d.userId,
+        d.email,
+        d.doctorId
+      );
+    }
+    const existingDocUser = db.prepare('SELECT user_id FROM Users WHERE user_id = ? OR lower(email) = ?').get(d.userId, d.email.toLowerCase());
+    if (!existingDocUser) {
+      if (!docDefaultPassHash) {
+        docDefaultPassHash = hashPassword('LifePulse@Doc2026');
+      }
       db.prepare(
         `INSERT OR IGNORE INTO Users (user_id, email, password_hash, full_name, allowed_roles, patient_id, doctor_id, is_active, created_at)
          VALUES (?, ?, ?, ?, ?, NULL, ?, 1, ?)`
@@ -649,16 +550,54 @@ export function initializeAndRegisterHospitalRoutes(
     }
   }
 
-  // Seed 8 additional diverse patients (PAT-2026-1017 .. PAT-2026-1024) + sample appointments & queue tokens
+  for (const d of activeDoctorsSeed) {
+    const meta = doctorMetaMap[d.doctorId];
+    if (meta) {
+      updateDocMeta.run(DOCTOR_PHOTOS[d.doctorId], meta.exp, meta.fee, meta.address, meta.qual, meta.langs, meta.bio, d.doctorId);
+    }
+  }
+
+  // Purge all other doctors and their dependent rows so only Dr. Shashi Kiran (DOC-609) & Dr. Vineeth (DOC-610) remain
+  const staleDocsCount = (
+    db.prepare("SELECT COUNT(*) AS c FROM Doctors WHERE doctor_id NOT IN ('DOC-609', 'DOC-610')").get() as { c: number }
+  ).c;
+  const staleDocUsersCount = (
+    db
+      .prepare("SELECT COUNT(*) AS c FROM Users WHERE doctor_id IS NOT NULL AND doctor_id NOT IN ('DOC-609', 'DOC-610')")
+      .get() as { c: number }
+  ).c;
+
+  if (staleDocsCount > 0 || staleDocUsersCount > 0) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.prepare("DELETE FROM DoctorInvitations WHERE doctor_id IS NOT NULL AND doctor_id NOT IN ('DOC-609', 'DOC-610')").run();
+      db.prepare("DELETE FROM DoctorAvailability WHERE doctor_id NOT IN ('DOC-609', 'DOC-610')").run();
+      db.prepare("DELETE FROM Notifications WHERE target_doctor_id IS NOT NULL AND target_doctor_id NOT IN ('DOC-609', 'DOC-610')").run();
+      db.prepare("DELETE FROM MedicalRecords WHERE doctor_id NOT IN ('DOC-609', 'DOC-610')").run();
+      db.prepare("DELETE FROM PatientVisits WHERE doctor_id IS NOT NULL AND doctor_id NOT IN ('DOC-609', 'DOC-610')").run();
+      db.prepare("DELETE FROM StaffSchedules WHERE staff_role = 'Doctor' AND staff_id NOT IN ('DOC-609', 'DOC-610')").run();
+      db.prepare("DELETE FROM EmergencyRequests WHERE doctor_id IS NOT NULL AND doctor_id NOT IN ('DOC-609', 'DOC-610')").run();
+      db.prepare("UPDATE EmergencyRecords SET assigned_doctor_id = 'DOC-609' WHERE assigned_doctor_id IS NOT NULL AND assigned_doctor_id NOT IN ('DOC-609', 'DOC-610')").run();
+      db.prepare("UPDATE QueueTokens SET doctor_id = NULL WHERE doctor_id IS NOT NULL AND doctor_id NOT IN ('DOC-609', 'DOC-610')").run();
+      db.prepare("DELETE FROM Appointments WHERE doctor_id NOT IN ('DOC-609', 'DOC-610')").run();
+      db.prepare(
+        "DELETE FROM DoctorInvitations WHERE user_id IN (SELECT user_id FROM Users WHERE doctor_id IS NOT NULL AND doctor_id NOT IN ('DOC-609', 'DOC-610') AND user_id != 'USR-THILAK')"
+      ).run();
+      db.prepare(
+        "DELETE FROM Users WHERE doctor_id IS NOT NULL AND doctor_id NOT IN ('DOC-609', 'DOC-610') AND user_id != 'USR-THILAK'"
+      ).run();
+      db.prepare("DELETE FROM Doctors WHERE doctor_id NOT IN ('DOC-609', 'DOC-610')").run();
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+  }
+
+  // Ensure initial sample patients for Shashi Kiran & Vineeth exist cleanly
   const extraPatientsSeed: Array<[string, string, number, string, string, string, string, string, string, string, string, string]> = [
-    ['PAT-2026-1017', 'Aarav Mehta', 54, 'Male', 'aarav.mehta@example.com', '+91-98100-21017', 'B+', 'Migraine & transient dizziness', 'Urgent', 'DEPT-NEU', 'Waiting', isoNow(-26)],
-    ['PAT-2026-1018', 'Diya Nair', 42, 'Female', 'diya.nair@example.com', '+91-98100-21018', 'O+', 'Type 2 Diabetes HbA1c 8.4%', 'Normal', 'DEPT-END', 'Waiting', isoNow(-21)],
-    ['PAT-2026-1019', 'Zoya Khan', 29, 'Female', 'zoya.khan@example.com', '+91-98100-21019', 'A+', 'Acute panic & insomnia episode', 'Urgent', 'DEPT-PSY', 'Waiting', isoNow(-17)],
-    ['PAT-2026-1020', 'Siddharth Iyer', 63, 'Male', 'siddharth.iyer@example.com', '+91-98100-21020', 'AB+', 'Chronic bronchitis & wheezing', 'Urgent', 'DEPT-PUL', 'In Consultation', isoNow(-34)],
-    ['PAT-2026-1021', 'Lakshmi Menon', 49, 'Female', 'lakshmi.menon@example.com', '+91-98100-21021', 'O-', 'Blurry peripheral vision screening', 'Normal', 'DEPT-OPH', 'Waiting', isoNow(-15)],
-    ['PAT-2026-1022', 'Ritu Chatterjee', 46, 'Female', 'ritu.chatterjee@example.com', '+91-98100-21022', 'A-', 'Breast tissue mass biopsy follow-up', 'Urgent', 'DEPT-ONC', 'Waiting', isoNow(-23)],
-    ['PAT-2026-1023', 'Kabir Bansal', 25, 'Male', 'kabir.bansal@example.com', '+91-98100-21023', 'B-', 'Acute allergic urticaria rash', 'Normal', 'DEPT-DER', 'Waiting', isoNow(-10)],
-    ['PAT-2026-1024', 'Neha Kulkarni', 37, 'Female', 'neha.kulkarni@example.com', '+91-98100-21024', 'O+', 'Persistent acid reflux & epigastric pain', 'Normal', 'DEPT-GAS', 'Waiting', isoNow(-13)],
+    ['PAT-2026-1025', 'Pranav Joshi', 33, 'Male', 'pranav.joshi@example.com', '+91-98100-21025', 'B+', 'Viral fever & body ache (3 days)', 'Normal', 'DEPT-GEN', 'Waiting', isoNow(-14)],
+    ['PAT-2026-1026', 'Swathi Deshpande', 44, 'Female', 'swathi.deshpande@example.com', '+91-98100-21026', 'A+', 'Lower back stiffness & mild sciatica', 'Normal', 'DEPT-ORT', 'Waiting', isoNow(-11)],
   ];
   for (const p of extraPatientsSeed) {
     db.prepare(
@@ -667,40 +606,22 @@ export function initializeAndRegisterHospitalRoutes(
     ).run(...p);
   }
 
-  const extraApptExists = db.prepare("SELECT appointment_id FROM Appointments WHERE appointment_id = 'APT-601'").get();
-  if (!extraApptExists) {
-    const today = todayDate(0);
+  const shashiApptExists = db.prepare("SELECT appointment_id FROM Appointments WHERE appointment_id = 'APT-609'").get();
+  if (!shashiApptExists) {
     const tomorrow = todayDate(1);
-    const extraAppts: Array<[string, string, string, string, string, string, string, string, string, string, string, string, number]> = [
-      ['APT-601', 'PAT-2026-1017', 'DOC-601', 'DEPT-NEU', today, '10:00', 'Normal', 'Urgent', 'Transient dizziness and headache', 'Neurology evaluation', 'Confirmed', 'NEU-201', 15],
-      ['APT-602', 'PAT-2026-1018', 'DOC-602', 'DEPT-END', today, '11:00', 'Normal', 'Normal', 'Elevated fasting glucose', 'Endocrinology & insulin adjustment', 'Pending', 'END-202', 12],
-      ['APT-603', 'PAT-2026-1019', 'DOC-603', 'DEPT-PSY', today, '14:00', 'Normal', 'Urgent', 'Panic attacks & poor sleep', 'Behavioral health consultation', 'Pending', 'PSY-203', 18],
-      ['APT-604', 'PAT-2026-1020', 'DOC-604', 'DEPT-PUL', today, '09:30', 'Normal', 'Urgent', 'Wheezing and persistent cough', 'Pulmonary function check', 'Confirmed', 'PUL-204', 10],
-      ['APT-605', 'PAT-2026-1021', 'DOC-605', 'DEPT-OPH', tomorrow, '10:30', 'Normal', 'Normal', 'Blurry peripheral vision', 'Ophthalmic diagnostic exam', 'Pending', 'OPH-205', 14],
-      ['APT-606', 'PAT-2026-1022', 'DOC-606', 'DEPT-ONC', today, '15:00', 'Normal', 'Urgent', 'Tissue lump staging review', 'Oncology consultation', 'Confirmed', 'ONC-206', 20],
-      ['APT-607', 'PAT-2026-1023', 'DOC-607', 'DEPT-DER', tomorrow, '11:30', 'Normal', 'Normal', 'Allergic skin rash', 'Dermatology check', 'Pending', 'DER-207', 12],
-      ['APT-608', 'PAT-2026-1024', 'DOC-608', 'DEPT-GAS', today, '16:00', 'Normal', 'Normal', 'Epigastric reflux pain', 'Gastroenterology review', 'Pending', 'GAS-208', 16],
+    const newDocAppts: Array<[string, string, string, string, string, string, string, string, string, string, string, string, number]> = [
+      ['APT-609', 'PAT-2026-1025', 'DOC-609', 'DEPT-GEN', tomorrow, '10:30', 'Normal', 'Normal', 'Persistent viral fever and fatigue', 'General medicine consultation', 'Pending', 'GEN-209', 14],
+      ['APT-610', 'PAT-2026-1026', 'DOC-610', 'DEPT-ORT', tomorrow, '11:00', 'Normal', 'Normal', 'Lower back pain radiating to leg', 'Orthopedics & spine evaluation', 'Pending', 'ORT-210', 15],
     ];
-    for (const a of extraAppts) {
+    for (const a of newDocAppts) {
       db.prepare(
         `INSERT OR IGNORE INTO Appointments (appointment_id, patient_id, doctor_id, department_id, appointment_date, time_slot, appointment_type, priority_level, symptoms, reason, status, queue_number, estimated_wait_minutes, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).run(...a, isoNow(-25));
+      ).run(...a, isoNow(-18));
       db.prepare(
         `INSERT OR IGNORE INTO QueueTokens (token_id, token_number, patient_id, department_id, doctor_id, priority_rank, priority_label, status, estimated_wait_minutes, issued_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).run(
-        `TOK-${a[11]}`,
-        a[11],
-        a[1],
-        a[3],
-        a[2],
-        a[7] === 'Urgent' ? 2 : 3,
-        a[7] === 'Urgent' ? 'Urgent' : 'Normal',
-        a[10] === 'Confirmed' ? 'Serving' : 'Waiting',
-        a[12],
-        isoNow(-20)
-      );
+      ).run(`TOK-${a[11]}`, a[11], a[1], a[3], a[2], 3, 'Normal', 'Waiting', a[12], isoNow(-16));
     }
   }
 
@@ -718,21 +639,6 @@ export function initializeAndRegisterHospitalRoutes(
       JSON.stringify(DEFAULT_SLOTS),
       isoNow()
     );
-  }
-
-  // Backfill initial appointment for PAT-2026-THILAK & DOC-THILAK if empty
-  const thilakApptCount = db
-    .prepare("SELECT COUNT(*) AS c FROM Appointments WHERE doctor_id = 'DOC-THILAK'")
-    .get() as { c: number };
-  if (thilakApptCount.c === 0) {
-    db.prepare(
-      `INSERT OR IGNORE INTO Appointments (appointment_id, patient_id, doctor_id, department_id, appointment_date, time_slot, appointment_type, priority_level, symptoms, reason, status, queue_number, estimated_wait_minutes, created_at)
-       VALUES ('APT-THK-01', 'PAT-2026-1004', 'DOC-THILAK', 'DEPT-CRD', ?, '10:30', 'Normal', 'Urgent', 'Mild chest tightness after exercise', 'Cardiology triage evaluation', 'Confirmed', 'CRD-104', 10, ?)`
-    ).run(todayDate(0), isoNow(-30));
-    db.prepare(
-      `INSERT OR IGNORE INTO Appointments (appointment_id, patient_id, doctor_id, department_id, appointment_date, time_slot, appointment_type, priority_level, symptoms, reason, status, queue_number, estimated_wait_minutes, created_at)
-       VALUES ('APT-THK-02', 'PAT-2026-THILAK', 'DOC-202', 'DEPT-CRD', ?, '11:30', 'Normal', 'Normal', 'Routine ECG & blood pressure follow-up', 'Annual cardiac checkup', 'Confirmed', 'CRD-105', 18, ?)`
-    ).run(todayDate(0), isoNow(-15));
   }
 
   // Backfill EmergencyRequests from EmergencyRecords if empty
@@ -754,10 +660,12 @@ export function initializeAndRegisterHospitalRoutes(
        VALUES (?, ?, NULL, ?, 'DEPT-EMG', ?, ?, ?, ?, 'Triage nurse vital signs verified', 1, ?, ?, ?, ?)`
     );
     for (const e of existingEmg) {
+      const assignedDoc =
+        e.assigned_doctor_id === 'DOC-609' || e.assigned_doctor_id === 'DOC-610' ? e.assigned_doctor_id : 'DOC-609';
       insertEmgReq.run(
         e.emergency_id,
         e.patient_id,
-        e.assigned_doctor_id || 'DOC-101',
+        assignedDoc,
         e.severity_score,
         e.severity_score >= 4 ? 'Critical' : 'Urgent',
         e.emergency_code,
@@ -775,12 +683,8 @@ export function initializeAndRegisterHospitalRoutes(
   if (medRecCount.c === 0) {
     db.prepare(
       `INSERT INTO MedicalRecords (record_id, patient_id, doctor_id, appointment_id, diagnosis, symptoms, prescription, notes, recorded_at)
-       VALUES ('REC-1001', 'PAT-2026-1004', 'DOC-THILAK', 'APT-THK-01', 'Effort-induced angina screening', 'Mild chest tightness', 'Aspirin 75mg OD, Resting ECG', 'Monitor BP & schedule stress echo.', ?)`
+       VALUES ('REC-1001', 'PAT-2026-1025', 'DOC-609', 'APT-609', 'Acute viral pyrexia', 'Viral fever & body ache (3 days)', 'Paracetamol 500mg SOS, Oral hydration', 'Monitor temperature twice daily.', ?)`
     ).run(isoNow(-15));
-    db.prepare(
-      `INSERT INTO MedicalRecords (record_id, patient_id, doctor_id, appointment_id, diagnosis, symptoms, prescription, notes, recorded_at)
-       VALUES ('REC-1002', 'PAT-2026-THILAK', 'DOC-202', 'APT-THK-02', 'Healthy baseline cardiovascular profile', 'Routine preventive screening', 'Vitamin D3 supplement', 'Vitals stable at 118/76 mmHg.', ?)`
-    ).run(isoNow(-10));
   }
 
   const notifCount = db.prepare('SELECT COUNT(*) AS c FROM Notifications').get() as { c: number };
@@ -791,7 +695,7 @@ export function initializeAndRegisterHospitalRoutes(
     ).run(isoNow(-12));
     db.prepare(
       `INSERT INTO Notifications (notification_id, target_role, target_doctor_id, title, message, severity, is_read, created_at)
-       VALUES ('NTF-02', 'doctor', 'DOC-THILAK', 'Urgent Cardiology Intake', 'Patient Sora Takahashi (CRD-104) confirmed at 10:30.', 'Warning', 0, ?)`
+       VALUES ('NTF-02', 'doctor', 'DOC-609', 'General Medicine Consultation Scheduled', 'Patient Pranav Joshi (GEN-209) booked at 10:30.', 'Info', 0, ?)`
     ).run(isoNow(-8));
   }
 
@@ -857,6 +761,10 @@ export function initializeAndRegisterHospitalRoutes(
   }
 
   function getDoctorSlotSchedule(doctorId: string, dateStr: string) {
+    if (!isValidDateStr(dateStr) || dateStr < todayDate(0)) {
+      return { isDayAvailable: false, slots: [] as Array<{ time: string; available: boolean; reason?: string }> };
+    }
+
     const avail = db
       .prepare('SELECT * FROM DoctorAvailability WHERE doctor_id = ?')
       .get(doctorId) as
@@ -894,7 +802,10 @@ export function initializeAndRegisterHospitalRoutes(
       .all(doctorId, dateStr) as Array<{ time_slot: string }>;
     const bookedSet = new Set(bookedRows.map((r) => r.time_slot));
 
-    const slots = rawSlots.sort().map((t) => {
+    const isToday = dateStr === todayDate(0);
+    const currentHHMM = nowTimeHHMM();
+
+    const slots = [...new Set(rawSlots)].sort().map((t) => {
       if (!inTimeRange(t, avail.work_start, avail.work_end)) {
         return { time: t, available: false, reason: 'Outside hours' };
       }
@@ -906,6 +817,9 @@ export function initializeAndRegisterHospitalRoutes(
       }
       if (bookedSet.has(t)) {
         return { time: t, available: false, reason: 'Booked' };
+      }
+      if (isToday && t <= currentHHMM) {
+        return { time: t, available: false, reason: 'Time passed' };
       }
       return { time: t, available: true };
     });
@@ -943,9 +857,384 @@ export function initializeAndRegisterHospitalRoutes(
   }
 
   // -------------------------------------------------------------------------
-  // Role Authentication Endpoints
+  // Reusable Overview Snapshot Builders (shared across GET & single-trip Auth)
   // -------------------------------------------------------------------------
-  app.post('/api/role-auth/login', (req, res) => {
+  function buildPatientOverviewData(patientId: string): Record<string, unknown> | null {
+    const patient = db
+      .prepare('SELECT * FROM Patients WHERE patient_id = ?')
+      .get(patientId) as Record<string, unknown> | undefined;
+    if (!patient) return null;
+
+    const appointments = db
+      .prepare(
+        `SELECT a.*, doc.full_name AS doctor_name, doc.specialty AS doctor_specialty, d.name AS department_name
+         FROM Appointments a
+         JOIN Doctors doc ON doc.doctor_id = a.doctor_id
+         JOIN Departments d ON d.department_id = a.department_id
+         WHERE a.patient_id = ?
+         ORDER BY a.appointment_date DESC, a.time_slot DESC`
+      )
+      .all(patientId) as Array<{ status: string; appointment_type: string; priority_level: string }>;
+
+    const emergencies = db
+      .prepare(
+        `SELECT e.*, doc.full_name AS doctor_name, d.name AS department_name
+         FROM EmergencyRequests e
+         LEFT JOIN Doctors doc ON doc.doctor_id = e.doctor_id
+         LEFT JOIN Departments d ON d.department_id = e.department_id
+         WHERE e.patient_id = ?
+         ORDER BY e.created_at DESC`
+      )
+      .all(patientId) as Array<{ status: string; priority_level: string }>;
+
+    const rawDoctors = db
+      .prepare(
+        `SELECT doc.*, d.name AS department_name
+         FROM Doctors doc
+         JOIN Departments d ON d.department_id = doc.department_id
+         WHERE doc.is_active = 1
+         ORDER BY doc.department_id, doc.full_name`
+      )
+      .all() as Array<Record<string, unknown>>;
+
+    const today = todayDate(0);
+    const doctors = rawDoctors.map((doc) => {
+      const sched = getDoctorSlotSchedule(String(doc.doctor_id), today);
+      const availRow = db
+        .prepare('SELECT available_days, work_start, work_end FROM DoctorAvailability WHERE doctor_id = ?')
+        .get(String(doc.doctor_id)) as { available_days: string; work_start: string; work_end: string } | undefined;
+      return {
+        ...doc,
+        available_date: today,
+        available_days: availRow ? (JSON.parse(availRow.available_days) as string[]) : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
+        available_slots: sched.slots.filter((s) => s.available).map((s) => s.time),
+        all_slots: sched.slots,
+      };
+    });
+
+    const medicalRecords = db
+      .prepare(
+        `SELECT m.*, doc.full_name AS doctor_name
+         FROM MedicalRecords m
+         JOIN Doctors doc ON doc.doctor_id = m.doctor_id
+         WHERE m.patient_id = ?
+         ORDER BY m.recorded_at DESC`
+      )
+      .all(patientId);
+
+    const notifications = db
+      .prepare(
+        `SELECT * FROM Notifications
+         WHERE target_role = 'patient' AND (target_patient_id IS NULL OR target_patient_id = ?)
+         ORDER BY created_at DESC LIMIT 20`
+      )
+      .all(patientId);
+
+    const activeEmergency = emergencies.find((e) => e.status !== 'Resolved') || null;
+    const summary = {
+      total_appointments: appointments.length,
+      upcoming_appointments: appointments.filter((a) => a.status === 'Pending' || a.status === 'Confirmed').length,
+      completed_appointments: appointments.filter((a) => a.status === 'Completed').length,
+      emergency_status: activeEmergency
+        ? `${activeEmergency.priority_level.toUpperCase()} PRIORITY (${activeEmergency.status})`
+        : 'No Active Emergency',
+    };
+
+    return {
+      patient,
+      summary,
+      doctors,
+      appointments,
+      emergencies,
+      medicalRecords,
+      notifications,
+    };
+  }
+
+  function buildDoctorOverviewData(doctorId: string): Record<string, unknown> | null {
+    const doctor = db
+      .prepare(
+        `SELECT doc.*, d.name AS department_name
+         FROM Doctors doc
+         JOIN Departments d ON d.department_id = doc.department_id
+         WHERE doc.doctor_id = ?`
+      )
+      .get(doctorId) as Record<string, unknown> | undefined;
+    if (!doctor) return null;
+
+    const availability = db
+      .prepare('SELECT * FROM DoctorAvailability WHERE doctor_id = ?')
+      .get(doctorId) as
+      | {
+          available_days: string;
+          work_start: string;
+          work_end: string;
+          break_start: string;
+          break_end: string;
+          custom_slots: string;
+          blocked_slots: string;
+        }
+      | undefined;
+
+    const appointments = db
+      .prepare(
+        `SELECT a.*, p.full_name AS patient_name, p.age, p.gender, p.phone AS patient_phone, p.blood_group, p.medical_history
+         FROM Appointments a
+         JOIN Patients p ON p.patient_id = a.patient_id
+         WHERE a.doctor_id = ?
+         ORDER BY
+           CASE WHEN a.appointment_type = 'Emergency' OR a.priority_level = 'Critical' THEN 0 WHEN a.priority_level = 'Urgent' THEN 1 ELSE 2 END,
+           a.appointment_date ASC,
+           a.time_slot ASC`
+      )
+      .all(doctorId) as Array<{
+        patient_id: string;
+        appointment_date: string;
+        status: string;
+        appointment_type: string;
+      }>;
+
+    const emergencies = db
+      .prepare(
+        `SELECT e.*, p.full_name AS patient_name, p.age, p.phone AS patient_phone, p.medical_history, d.name AS department_name
+         FROM EmergencyRequests e
+         JOIN Patients p ON p.patient_id = e.patient_id
+         JOIN Departments d ON d.department_id = e.department_id
+         WHERE e.doctor_id = ? OR e.department_id = ?
+         ORDER BY CASE WHEN e.status = 'Resolved' THEN 1 ELSE 0 END, e.severity_score DESC, e.created_at DESC`
+      )
+      .all(doctorId, String(doctor.department_id));
+
+    const medicalRecords = db
+      .prepare(
+        `SELECT m.*, p.full_name AS patient_name
+         FROM MedicalRecords m
+         JOIN Patients p ON p.patient_id = m.patient_id
+         WHERE m.doctor_id = ?
+         ORDER BY m.recorded_at DESC`
+      )
+      .all(doctorId);
+
+    const notifications = db
+      .prepare(
+        `SELECT * FROM Notifications
+         WHERE target_role = 'doctor' AND (target_doctor_id IS NULL OR target_doctor_id = ?)
+         ORDER BY created_at DESC LIMIT 25`
+      )
+      .all(doctorId);
+
+    const today = todayDate(0);
+    const uniquePatients = new Set(appointments.map((a) => a.patient_id));
+    const summary = {
+      total_registered_patients: uniquePatients.size,
+      today_appointments: appointments.filter((a) => a.appointment_date === today).length,
+      upcoming_appointments: appointments.filter((a) => a.status === 'Pending' || a.status === 'Confirmed').length,
+      completed_appointments: appointments.filter((a) => a.status === 'Completed').length,
+      pending_appointments: appointments.filter((a) => a.status === 'Pending').length,
+      emergency_cases: (emergencies as Array<{ status: string }>).filter((e) => e.status !== 'Resolved').length,
+    };
+
+    return {
+      doctor,
+      availability: availability
+        ? {
+            available_days: JSON.parse(availability.available_days) as string[],
+            work_start: availability.work_start,
+            work_end: availability.work_end,
+            break_start: availability.break_start,
+            break_end: availability.break_end,
+            custom_slots: JSON.parse(availability.custom_slots) as string[],
+            blocked_slots: JSON.parse(availability.blocked_slots) as string[],
+          }
+        : null,
+      summary,
+      appointments,
+      emergencies,
+      medicalRecords,
+      notifications,
+    };
+  }
+
+  function buildAdminOverviewData(): Record<string, unknown> {
+    const baseSnapshot = buildDashboardSnapshot() as Record<string, unknown> & {
+      departments: Array<{ crowd_level: string; utilization_pct: number; active_count: number; max_capacity: number; name: string }>;
+      summary: Record<string, number>;
+    };
+    const today = todayDate(0);
+
+    const apptStats = db
+      .prepare(
+        `SELECT
+          COUNT(*) AS total_appointments,
+          SUM(CASE WHEN appointment_date = ? THEN 1 ELSE 0 END) AS today_appointments,
+          SUM(CASE WHEN status = 'Pending' THEN 1 ELSE 0 END) AS pending_appointments,
+          SUM(CASE WHEN status = 'Confirmed' THEN 1 ELSE 0 END) AS confirmed_appointments,
+          SUM(CASE WHEN status = 'Completed' THEN 1 ELSE 0 END) AS completed_appointments,
+          SUM(CASE WHEN status = 'Cancelled' THEN 1 ELSE 0 END) AS cancelled_appointments
+         FROM Appointments`
+      )
+      .get(today) as Record<string, number | null>;
+
+    const patients = db
+      .prepare(
+        `SELECT p.*, d.name AS department_name,
+          COALESCE(u.is_active, 1) AS login_active,
+          (SELECT COUNT(*) FROM Appointments a WHERE a.patient_id = p.patient_id) AS appointment_count
+         FROM Patients p
+         LEFT JOIN Departments d ON d.department_id = p.department_id
+         LEFT JOIN Users u ON u.patient_id = p.patient_id
+         ORDER BY p.check_in_time DESC`
+      )
+      .all();
+
+    const doctors = db
+      .prepare(
+        `SELECT doc.*, d.name AS department_name,
+          (SELECT COUNT(*) FROM Appointments a WHERE a.doctor_id = doc.doctor_id) AS total_appointments,
+          (SELECT COUNT(*) FROM Appointments a WHERE a.doctor_id = doc.doctor_id AND a.status IN ('Pending', 'Confirmed')) AS active_appointments,
+          (SELECT COUNT(*) FROM Appointments a WHERE a.doctor_id = doc.doctor_id AND a.status = 'Completed') AS completed_appointments
+         FROM Doctors doc
+         LEFT JOIN Departments d ON d.department_id = doc.department_id
+         ORDER BY doc.is_active DESC, doc.department_id, doc.full_name`
+      )
+      .all();
+
+    const appointments = db
+      .prepare(
+        `SELECT a.*, p.full_name AS patient_name, p.phone AS patient_phone, doc.full_name AS doctor_name, d.name AS department_name
+         FROM Appointments a
+         JOIN Patients p ON p.patient_id = a.patient_id
+         JOIN Doctors doc ON doc.doctor_id = a.doctor_id
+         JOIN Departments d ON d.department_id = a.department_id
+         ORDER BY CASE WHEN a.appointment_type = 'Emergency' THEN 0 ELSE 1 END, a.appointment_date DESC, a.time_slot ASC`
+      )
+      .all();
+
+    const emergencies = db
+      .prepare(
+        `SELECT e.*, p.full_name AS patient_name, p.phone AS patient_phone, doc.full_name AS doctor_name, d.name AS department_name
+         FROM EmergencyRequests e
+         JOIN Patients p ON p.patient_id = e.patient_id
+         LEFT JOIN Doctors doc ON doc.doctor_id = e.doctor_id
+         JOIN Departments d ON d.department_id = e.department_id
+         ORDER BY CASE WHEN e.status = 'Resolved' THEN 1 ELSE 0 END, e.severity_score DESC, e.created_at DESC`
+      )
+      .all();
+
+    const notifications = db
+      .prepare("SELECT * FROM Notifications WHERE target_role = 'admin' ORDER BY created_at DESC LIMIT 30")
+      .all();
+
+    const dailyAppointments = db
+      .prepare(
+        `SELECT appointment_date AS period, COUNT(*) AS total,
+          SUM(CASE WHEN status = 'Completed' THEN 1 ELSE 0 END) AS completed,
+          SUM(CASE WHEN status = 'Cancelled' THEN 1 ELSE 0 END) AS cancelled,
+          SUM(CASE WHEN appointment_type = 'Emergency' THEN 1 ELSE 0 END) AS emergencies
+         FROM Appointments GROUP BY appointment_date ORDER BY appointment_date DESC LIMIT 14`
+      )
+      .all();
+
+    const weeklyAppointments = db
+      .prepare(
+        `SELECT strftime('%Y-W%W', appointment_date) AS period, COUNT(*) AS total,
+          SUM(CASE WHEN status = 'Completed' THEN 1 ELSE 0 END) AS completed,
+          SUM(CASE WHEN status = 'Cancelled' THEN 1 ELSE 0 END) AS cancelled
+         FROM Appointments GROUP BY period ORDER BY period DESC LIMIT 8`
+      )
+      .all();
+
+    const monthlyAppointments = db
+      .prepare(
+        `SELECT strftime('%Y-%m', appointment_date) AS period, COUNT(*) AS total,
+          SUM(CASE WHEN status = 'Completed' THEN 1 ELSE 0 END) AS completed,
+          SUM(CASE WHEN status = 'Cancelled' THEN 1 ELSE 0 END) AS cancelled
+         FROM Appointments GROUP BY period ORDER BY period DESC LIMIT 12`
+      )
+      .all();
+
+    const doctorWorkload = db
+      .prepare(
+        `SELECT doc.doctor_id, doc.full_name, d.name AS department_name,
+          COUNT(a.appointment_id) AS total_appointments,
+          SUM(CASE WHEN a.status IN ('Pending', 'Confirmed') THEN 1 ELSE 0 END) AS active_load,
+          SUM(CASE WHEN a.status = 'Completed' THEN 1 ELSE 0 END) AS completed
+         FROM Doctors doc
+         JOIN Departments d ON d.department_id = doc.department_id
+         LEFT JOIN Appointments a ON a.doctor_id = doc.doctor_id
+         GROUP BY doc.doctor_id
+         ORDER BY total_appointments DESC`
+      )
+      .all();
+
+    const patientRegistrations = db
+      .prepare(
+        `SELECT substr(check_in_time, 1, 10) AS date, COUNT(*) AS registrations
+         FROM Patients GROUP BY date ORDER BY date DESC LIMIT 14`
+      )
+      .all();
+
+    const savedReports = db
+      .prepare('SELECT * FROM Reports ORDER BY created_at DESC LIMIT 12')
+      .all();
+
+    const totalOcc = baseSnapshot.departments.reduce((s, d) => s + d.active_count, 0);
+    const totalCap = Math.max(1, baseSnapshot.departments.reduce((s, d) => s + d.max_capacity, 0));
+    const hospitalOccupancyPct = Math.round((totalOcc / totalCap) * 100);
+    const hospitalCrowdLevel =
+      hospitalOccupancyPct >= 80 ? 'High' : hospitalOccupancyPct >= 50 ? 'Moderate' : 'Low';
+
+    return {
+      ...baseSnapshot,
+      adminSummary: {
+        total_patients: patients.length,
+        total_doctors: (doctors as Array<{ is_active: number }>).filter((d) => d.is_active === 1).length,
+        total_appointments: apptStats.total_appointments || 0,
+        today_appointments: apptStats.today_appointments || 0,
+        pending_appointments: apptStats.pending_appointments || 0,
+        completed_appointments: apptStats.completed_appointments || 0,
+        cancelled_appointments: apptStats.cancelled_appointments || 0,
+        total_emergencies: emergencies.length,
+        active_emergencies: (emergencies as Array<{ status: string }>).filter((e) => e.status !== 'Resolved').length,
+        available_doctors: baseSnapshot.summary.available_doctors || 0,
+        current_queue_count: (baseSnapshot.summary.waiting_patients || 0) + (baseSnapshot.summary.treating_patients || 0),
+        hospital_occupancy_pct: hospitalOccupancyPct,
+        hospital_crowd_level: hospitalCrowdLevel,
+        avg_wait_minutes: baseSnapshot.summary.avg_wait_minutes || 0,
+      },
+      patients,
+      doctors,
+      appointments,
+      emergencies,
+      notifications,
+      reports: {
+        dailyAppointments,
+        weeklyAppointments,
+        monthlyAppointments,
+        doctorWorkload,
+        patientRegistrations,
+        savedReports,
+      },
+    };
+  }
+
+  function buildRoleInitialOverview(sessionUser: RoleSessionUser): Record<string, unknown> | null {
+    if (sessionUser.role === 'patient' && sessionUser.patientId) {
+      return buildPatientOverviewData(sessionUser.patientId);
+    }
+    if (sessionUser.role === 'doctor' && sessionUser.doctorId) {
+      return buildDoctorOverviewData(sessionUser.doctorId);
+    }
+    if (sessionUser.role === 'admin') {
+      return buildAdminOverviewData();
+    }
+    return null;
+  }
+
+  // -------------------------------------------------------------------------
+  // Role Authentication Endpoints (Non-blocking async scrypt + single-trip payload)
+  // -------------------------------------------------------------------------
+  app.post('/api/role-auth/login', async (req, res) => {
     const email = String(req.body?.email || '').trim().toLowerCase();
     const password = String(req.body?.password || '');
     const role = String(req.body?.role || '') as UserRole;
@@ -955,10 +1244,10 @@ export function initializeAndRegisterHospitalRoutes(
       return;
     }
 
-    // Strict Single-Admin Rule: ONLY thilakdc.ad25@bmsce.ac.in is permitted as Admin
+    // Strict Single-Coordinator Rule: ONLY thilakdc.ad25@bmsce.ac.in is permitted as Head-Coordinator
     if (role === 'admin' && email !== PRIMARY_ADMIN_EMAIL.toLowerCase()) {
       res.status(403).json({
-        error: `Admin access is strictly restricted to ${PRIMARY_ADMIN_EMAIL}. Other users cannot log in as Admin.`,
+        error: `Head-Coordinator access is strictly restricted to ${PRIMARY_ADMIN_EMAIL}. Other users cannot log in as Head-Coordinator.`,
       });
       return;
     }
@@ -981,7 +1270,7 @@ export function initializeAndRegisterHospitalRoutes(
     if (!userRow) {
       if (role === 'doctor') {
         res.status(403).json({
-          error: 'Your account has not been authorized by the Admin. Please contact the administrator.',
+          error: 'Your account has not been authorized by the Head-Coordinator. Please contact the Head-Coordinator.',
         });
         return;
       }
@@ -990,7 +1279,7 @@ export function initializeAndRegisterHospitalRoutes(
     }
 
     if (userRow.is_active !== 1) {
-      res.status(403).json({ error: 'This account has been deactivated by the Hospital Administrator.' });
+      res.status(403).json({ error: 'This account has been deactivated by the Head-Coordinator.' });
       return;
     }
 
@@ -999,8 +1288,8 @@ export function initializeAndRegisterHospitalRoutes(
       res.status(403).json({
         error:
           role === 'doctor'
-            ? 'Your account has not been authorized by the Admin. Please contact the administrator.'
-            : `Your account is not authorized for the ${role} portal.`,
+            ? 'Your account has not been authorized by the Head-Coordinator. Please contact the Head-Coordinator.'
+            : `Your account is not authorized for the ${role === 'admin' ? 'Head-Coordinator' : role} portal.`,
       });
       return;
     }
@@ -1016,20 +1305,20 @@ export function initializeAndRegisterHospitalRoutes(
 
       if (!doc || doc.email.toLowerCase() !== email) {
         res.status(403).json({
-          error: 'Your account has not been authorized by the Admin. Please contact the administrator.',
+          error: 'Your account has not been authorized by the Head-Coordinator. Please contact the Head-Coordinator.',
         });
         return;
       }
       if (doc.is_active !== 1) {
         res.status(403).json({
-          error: 'Your doctor account has been deactivated by the Admin. Please contact the administrator.',
+          error: 'Your doctor account has been deactivated by the Head-Coordinator. Please contact the Head-Coordinator.',
         });
         return;
       }
       if (doc.activation_status === 'Pending Activation' || !userRow.password_hash) {
         res.status(403).json({
           error:
-            'Your account is awaiting activation. Please use the activation link or code provided by the Admin to set your password.',
+            'Your account is awaiting activation. Please use the activation link or code provided by the Head-Coordinator to set your password.',
         });
         return;
       }
@@ -1038,8 +1327,8 @@ export function initializeAndRegisterHospitalRoutes(
     const envAdminOverride = (process.env.ADMIN_PASSCODE || '').trim();
     const passwordMatches =
       role === 'admin' && envAdminOverride && email === PRIMARY_ADMIN_EMAIL.toLowerCase()
-        ? password === envAdminOverride || verifyPassword(password, userRow.password_hash)
-        : verifyPassword(password, userRow.password_hash);
+        ? password === envAdminOverride || (await verifyPasswordNonBlocking(password, userRow.password_hash))
+        : await verifyPasswordNonBlocking(password, userRow.password_hash);
 
     if (!passwordMatches) {
       res.status(401).json({ error: 'Invalid email or password.' });
@@ -1055,17 +1344,18 @@ export function initializeAndRegisterHospitalRoutes(
       doctorId: userRow.doctor_id,
     };
     const token = signRoleToken(sessionUser, sessionSecret, tokenTtlMs);
-    res.json({ token, user: sessionUser });
+    const overview = buildRoleInitialOverview(sessionUser);
+    res.json({ token, user: sessionUser, overview });
   });
 
-  app.post('/api/role-auth/register', (req, res) => {
+  app.post('/api/role-auth/register', async (req, res) => {
     const role = String(req.body?.role || 'patient') as UserRole;
     if (role !== 'patient') {
       res.status(403).json({
         error:
           role === 'admin'
-            ? `Admin accounts cannot be self-registered. Only ${PRIMARY_ADMIN_EMAIL} is Admin.`
-            : 'Doctor accounts can only be created by the Hospital Administrator.',
+            ? `Head-Coordinator accounts cannot be self-registered. Only ${PRIMARY_ADMIN_EMAIL} is authorized.`
+            : 'Doctor accounts can only be created by the Head-Coordinator.',
       });
       return;
     }
@@ -1073,8 +1363,9 @@ export function initializeAndRegisterHospitalRoutes(
     const fullName = String(req.body?.fullName || '').trim();
     const email = String(req.body?.email || '').trim().toLowerCase();
     const password = String(req.body?.password || '');
-    const age = Number(req.body?.age);
-    const gender = String(req.body?.gender || 'Other');
+    const rawAge = req.body?.age;
+    const age = rawAge === undefined || rawAge === '' ? 28 : Number(rawAge);
+    const gender = String(req.body?.gender || 'Female');
     const phone = String(req.body?.phone || '').trim();
     const bloodGroup = String(req.body?.bloodGroup || 'O+').trim();
     const medicalHistory = String(req.body?.medicalHistory || '').trim();
@@ -1108,7 +1399,7 @@ export function initializeAndRegisterHospitalRoutes(
 
     const userId = `USR-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
     const patientId = `PAT-2026-${Math.floor(1000 + Math.random() * 9000)}`;
-    const passHash = hashPassword(password);
+    const passHash = await hashPasswordNonBlocking(password);
     const now = isoNow();
 
     db.exec('BEGIN IMMEDIATE');
@@ -1145,7 +1436,8 @@ export function initializeAndRegisterHospitalRoutes(
       doctorId: null,
     };
     const token = signRoleToken(sessionUser, sessionSecret, tokenTtlMs);
-    res.status(201).json({ token, user: sessionUser });
+    const overview = buildRoleInitialOverview(sessionUser);
+    res.status(201).json({ token, user: sessionUser, overview });
   });
 
   app.get('/api/role-auth/me', requireAuth, (req: AuthedRequest, res) => {
@@ -1166,7 +1458,7 @@ export function initializeAndRegisterHospitalRoutes(
     const inv = db
       .prepare(
         `SELECT i.invitation_id, i.doctor_id, i.email, i.purpose, i.expires_at, i.used_at,
-                u.full_name, doc.specialty, d.name AS department_name
+                u.full_name, u.allowed_roles, doc.specialty, d.name AS department_name
          FROM DoctorInvitations i
          JOIN Users u ON u.user_id = i.user_id
          LEFT JOIN Doctors doc ON doc.doctor_id = i.doctor_id
@@ -1182,6 +1474,7 @@ export function initializeAndRegisterHospitalRoutes(
           expires_at: string;
           used_at: string | null;
           full_name: string;
+          allowed_roles: string;
           specialty: string | null;
           department_name: string | null;
         }
@@ -1196,7 +1489,7 @@ export function initializeAndRegisterHospitalRoutes(
       return;
     }
     if (new Date(inv.expires_at).getTime() < Date.now()) {
-      res.status(410).json({ error: 'This activation or reset token has expired. Request a new one from Admin.' });
+      res.status(410).json({ error: 'This activation or reset token has expired. Request a new link from your portal or Head-Coordinator.' });
       return;
     }
 
@@ -1204,19 +1497,20 @@ export function initializeAndRegisterHospitalRoutes(
       email: inv.email,
       fullName: inv.full_name,
       purpose: inv.purpose,
+      allowedRoles: JSON.parse(inv.allowed_roles || '[]') as UserRole[],
       specialty: inv.specialty,
       departmentName: inv.department_name,
       expiresAt: inv.expires_at,
     });
   });
 
-  app.post('/api/role-auth/doctor-activate', (req, res) => {
+  app.post('/api/role-auth/doctor-activate', async (req, res) => {
     const rawToken = String(req.body?.token || '').trim();
     const email = String(req.body?.email || '').trim().toLowerCase();
     const password = String(req.body?.password || '');
 
     if (!rawToken || !email || !password) {
-      res.status(400).json({ error: 'Activation token, Gmail address, and new password are required.' });
+      res.status(400).json({ error: 'Verification token, Gmail address, and new password are required.' });
       return;
     }
     if (password.length < 8 || !/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
@@ -1241,12 +1535,12 @@ export function initializeAndRegisterHospitalRoutes(
 
     if (!inv || inv.email.toLowerCase() !== email) {
       res.status(403).json({
-        error: 'Your account has not been authorized by the Admin. Please contact the administrator.',
+        error: 'Verification token does not match this account email. Please contact the Head-Coordinator.',
       });
       return;
     }
     if (inv.used_at || new Date(inv.expires_at).getTime() < Date.now()) {
-      res.status(410).json({ error: 'This token is expired or already used. Contact Admin for a new invitation.' });
+      res.status(410).json({ error: 'This verification link is expired or already used. Request a new link.' });
       return;
     }
 
@@ -1265,11 +1559,11 @@ export function initializeAndRegisterHospitalRoutes(
       | undefined;
 
     if (!userRow || userRow.is_active !== 1) {
-      res.status(403).json({ error: 'Doctor account is disabled or missing. Contact Admin.' });
+      res.status(403).json({ error: 'Account is disabled or missing. Contact the Head-Coordinator.' });
       return;
     }
 
-    const passHash = hashPassword(password);
+    const passHash = await hashPasswordNonBlocking(password);
     const now = isoNow();
 
     db.exec('BEGIN IMMEDIATE');
@@ -1284,8 +1578,8 @@ export function initializeAndRegisterHospitalRoutes(
 
       createNotification({
         targetRole: 'admin',
-        title: inv.purpose === 'activate' ? 'Doctor Account Activated' : 'Doctor Password Reset',
-        message: `${userRow.full_name} (${userRow.email}) completed secure password setup.`,
+        title: inv.purpose === 'activate' ? 'Account Activated' : 'Account Password Reset',
+        message: `${userRow.full_name} (${userRow.email}) completed password setup via verification link.`,
         severity: 'Info',
       });
       db.exec('COMMIT');
@@ -1295,7 +1589,17 @@ export function initializeAndRegisterHospitalRoutes(
       return;
     }
 
-    const role: UserRole = userRow.doctor_id ? 'doctor' : 'patient';
+    const allowedRoles = JSON.parse(userRow.allowed_roles || '[]') as UserRole[];
+    const requestedRole = String(req.body?.role || '') as UserRole;
+    const role: UserRole =
+      requestedRole && allowedRoles.includes(requestedRole)
+        ? requestedRole
+        : userRow.doctor_id && allowedRoles.includes('doctor')
+          ? 'doctor'
+          : allowedRoles.includes('admin')
+            ? 'admin'
+            : 'patient';
+
     const sessionUser: RoleSessionUser = {
       userId: userRow.user_id,
       email: userRow.email,
@@ -1305,7 +1609,8 @@ export function initializeAndRegisterHospitalRoutes(
       doctorId: userRow.doctor_id,
     };
     const token = signRoleToken(sessionUser, sessionSecret, tokenTtlMs);
-    res.json({ ok: true, token, user: sessionUser });
+    const overview = buildRoleInitialOverview(sessionUser);
+    res.json({ ok: true, token, user: sessionUser, overview });
   });
 
   app.post('/api/role-auth/forgot-password', (req, res) => {
@@ -1314,10 +1619,6 @@ export function initializeAndRegisterHospitalRoutes(
 
     if (!email || !['patient', 'doctor', 'admin'].includes(role)) {
       res.status(400).json({ error: 'Valid email and role are required.' });
-      return;
-    }
-    if (role === 'admin') {
-      res.status(403).json({ error: 'Administrator password recovery is managed through server environment configuration.' });
       return;
     }
 
@@ -1344,12 +1645,12 @@ export function initializeAndRegisterHospitalRoutes(
 
       if (!userRow || !allowedRoles.includes('doctor') || !doc) {
         res.status(403).json({
-          error: 'Your account has not been authorized by the Admin. Please contact the administrator.',
+          error: 'Your account has not been authorized by the Head-Coordinator. Please contact the Head-Coordinator.',
         });
         return;
       }
       if (userRow.is_active !== 1 || doc.is_active !== 1) {
-        res.status(403).json({ error: 'This doctor account has been deactivated by the Admin.' });
+        res.status(403).json({ error: 'This doctor account has been deactivated by the Head-Coordinator.' });
         return;
       }
 
@@ -1363,8 +1664,29 @@ export function initializeAndRegisterHospitalRoutes(
 
       res.json({
         ok: true,
-        message: 'A secure password reset invitation has been generated for your authorized Gmail account.',
-        resetToken: invite.rawToken,
+        message: 'A password reset link has been sent to your authorized Gmail address. Open Gmail to continue.',
+        expiresAt: invite.expiresAt,
+      });
+      return;
+    }
+
+    if (role === 'admin') {
+      if (email !== PRIMARY_ADMIN_EMAIL.toLowerCase() || !userRow || userRow.is_active !== 1) {
+        res.status(403).json({
+          error: `Only the authorized Head-Coordinator email (${PRIMARY_ADMIN_EMAIL}) can recover Head-Coordinator access.`,
+        });
+        return;
+      }
+      const invite = issueDoctorInvitation({
+        doctorId: null,
+        userId: userRow.user_id,
+        email: userRow.email,
+        purpose: 'reset_password',
+        ttlHours: 1,
+      });
+      res.json({
+        ok: true,
+        message: 'A password reset link has been sent to your registered Head-Coordinator Gmail inbox. Open Gmail to continue.',
         expiresAt: invite.expiresAt,
       });
       return;
@@ -1384,8 +1706,56 @@ export function initializeAndRegisterHospitalRoutes(
     });
     res.json({
       ok: true,
-      message: 'A password reset code has been generated for your patient account.',
-      resetToken: invite.rawToken,
+      message: 'A password reset verification link has been sent to your Gmail inbox. Open Gmail to continue.',
+      expiresAt: invite.expiresAt,
+    });
+  });
+
+  app.post('/api/role-auth/request-password-link', requireAuth, (req: AuthedRequest, res) => {
+    const authUser = req.roleUser!;
+    const userRow = db
+      .prepare('SELECT user_id, email, full_name, doctor_id, patient_id, is_active FROM Users WHERE user_id = ?')
+      .get(authUser.userId) as
+      | {
+          user_id: string;
+          email: string;
+          full_name: string;
+          doctor_id: string | null;
+          patient_id: string | null;
+          is_active: number;
+        }
+      | undefined;
+
+    if (!userRow || userRow.is_active !== 1) {
+      res.status(404).json({ error: 'Active account record not found.' });
+      return;
+    }
+
+    const invite = issueDoctorInvitation({
+      doctorId: authUser.role === 'doctor' ? userRow.doctor_id : null,
+      userId: userRow.user_id,
+      email: userRow.email,
+      purpose: 'reset_password',
+      ttlHours: 1,
+    });
+
+    const { resetUrl, gmailLink } = buildResetUrlAndGmailLink(req, invite.rawToken, userRow.email, authUser.role);
+
+    createNotification({
+      targetRole: authUser.role,
+      targetDoctorId: authUser.role === 'doctor' ? userRow.doctor_id : null,
+      targetPatientId: authUser.role === 'patient' ? userRow.patient_id : null,
+      title: 'Gmail Password Change Link Generated',
+      message: `A 1-hour password reset verification link was generated for ${userRow.email}.`,
+      severity: 'Info',
+    });
+
+    res.json({
+      ok: true,
+      email: userRow.email,
+      message: `Verification link generated for ${userRow.email}. Open Gmail to access your password change link.`,
+      resetUrl,
+      gmailLink,
       expiresAt: invite.expiresAt,
     });
   });
@@ -1625,99 +1995,12 @@ export function initializeAndRegisterHospitalRoutes(
       return;
     }
 
-    const patient = db
-      .prepare('SELECT * FROM Patients WHERE patient_id = ?')
-      .get(patientId) as Record<string, unknown> | undefined;
-
-    if (!patient) {
+    const overview = buildPatientOverviewData(patientId);
+    if (!overview) {
       res.status(404).json({ error: 'Patient record not found.' });
       return;
     }
-
-    const appointments = db
-      .prepare(
-        `SELECT a.*, doc.full_name AS doctor_name, doc.specialty AS doctor_specialty, d.name AS department_name
-         FROM Appointments a
-         JOIN Doctors doc ON doc.doctor_id = a.doctor_id
-         JOIN Departments d ON d.department_id = a.department_id
-         WHERE a.patient_id = ?
-         ORDER BY a.appointment_date DESC, a.time_slot DESC`
-      )
-      .all(patientId) as Array<{ status: string; appointment_type: string; priority_level: string }>;
-
-    const emergencies = db
-      .prepare(
-        `SELECT e.*, doc.full_name AS doctor_name, d.name AS department_name
-         FROM EmergencyRequests e
-         LEFT JOIN Doctors doc ON doc.doctor_id = e.doctor_id
-         LEFT JOIN Departments d ON d.department_id = e.department_id
-         WHERE e.patient_id = ?
-         ORDER BY e.created_at DESC`
-      )
-      .all(patientId) as Array<{ status: string; priority_level: string }>;
-
-    const rawDoctors = db
-      .prepare(
-        `SELECT doc.*, d.name AS department_name
-         FROM Doctors doc
-         JOIN Departments d ON d.department_id = doc.department_id
-         WHERE doc.is_active = 1
-         ORDER BY doc.department_id, doc.full_name`
-      )
-      .all() as Array<Record<string, unknown>>;
-
-    const today = todayDate(0);
-    const doctors = rawDoctors.map((doc) => {
-      const sched = getDoctorSlotSchedule(String(doc.doctor_id), today);
-      const availRow = db
-        .prepare('SELECT available_days, work_start, work_end FROM DoctorAvailability WHERE doctor_id = ?')
-        .get(String(doc.doctor_id)) as { available_days: string; work_start: string; work_end: string } | undefined;
-      return {
-        ...doc,
-        available_date: today,
-        available_days: availRow ? (JSON.parse(availRow.available_days) as string[]) : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
-        available_slots: sched.slots.filter((s) => s.available).map((s) => s.time),
-        all_slots: sched.slots,
-      };
-    });
-
-    const medicalRecords = db
-      .prepare(
-        `SELECT m.*, doc.full_name AS doctor_name
-         FROM MedicalRecords m
-         JOIN Doctors doc ON doc.doctor_id = m.doctor_id
-         WHERE m.patient_id = ?
-         ORDER BY m.recorded_at DESC`
-      )
-      .all(patientId);
-
-    const notifications = db
-      .prepare(
-        `SELECT * FROM Notifications
-         WHERE target_role = 'patient' AND (target_patient_id IS NULL OR target_patient_id = ?)
-         ORDER BY created_at DESC LIMIT 20`
-      )
-      .all(patientId);
-
-    const activeEmergency = emergencies.find((e) => e.status !== 'Resolved') || null;
-    const summary = {
-      total_appointments: appointments.length,
-      upcoming_appointments: appointments.filter((a) => a.status === 'Pending' || a.status === 'Confirmed').length,
-      completed_appointments: appointments.filter((a) => a.status === 'Completed').length,
-      emergency_status: activeEmergency
-        ? `${activeEmergency.priority_level.toUpperCase()} PRIORITY (${activeEmergency.status})`
-        : 'No Active Emergency',
-    };
-
-    res.json({
-      patient,
-      summary,
-      doctors,
-      appointments,
-      emergencies,
-      medicalRecords,
-      notifications,
-    });
+    res.json(overview);
   });
 
   app.post('/api/patient/appointments', requireRole('patient', 'admin'), (req: AuthedRequest, res) => {
@@ -1736,6 +2019,16 @@ export function initializeAndRegisterHospitalRoutes(
       res.status(400).json({ error: 'Doctor, date, time slot, and symptoms/reason are required.' });
       return;
     }
+    if (!isValidDateStr(appointmentDate) || !isValidTimeStr(timeSlot)) {
+      res.status(400).json({ error: 'Valid appointment date (YYYY-MM-DD) and time slot (HH:MM) are required.' });
+      return;
+    }
+    if (appointmentDate < todayDate(0) || (appointmentDate === todayDate(0) && timeSlot <= nowTimeHHMM())) {
+      res.status(409).json({
+        error: `Slot ${appointmentDate} at ${timeSlot} has already passed. Please select an upcoming time slot.`,
+      });
+      return;
+    }
 
     const doc = db
       .prepare('SELECT doctor_id, full_name, department_id, avg_consult_minutes, status, is_active FROM Doctors WHERE doctor_id = ?')
@@ -1752,7 +2045,7 @@ export function initializeAndRegisterHospitalRoutes(
     const slotObj = sched.slots.find((s) => s.time === timeSlot);
     if (!sched.isDayAvailable || !slotObj || !slotObj.available) {
       res.status(409).json({
-        error: `Slot ${appointmentDate} at ${timeSlot} is no longer available${slotObj?.reason ? ` (${slotObj.reason})` : ''}.`,
+        error: `Slot ${appointmentDate} at ${timeSlot} is not available${slotObj?.reason ? ` (${slotObj.reason})` : ''}.`,
       });
       return;
     }
@@ -1771,6 +2064,28 @@ export function initializeAndRegisterHospitalRoutes(
 
     db.exec('BEGIN IMMEDIATE');
     try {
+      const doctorSlotTaken = db
+        .prepare(
+          "SELECT appointment_id FROM Appointments WHERE doctor_id = ? AND appointment_date = ? AND time_slot = ? AND status IN ('Pending', 'Confirmed')"
+        )
+        .get(doctorId, appointmentDate, timeSlot);
+      if (doctorSlotTaken) {
+        db.exec('ROLLBACK');
+        res.status(409).json({ error: `Double booking prevented: ${doc.full_name} already has an active booking at ${appointmentDate} ${timeSlot}.` });
+        return;
+      }
+
+      const patientSlotTaken = db
+        .prepare(
+          "SELECT appointment_id FROM Appointments WHERE patient_id = ? AND appointment_date = ? AND time_slot = ? AND status IN ('Pending', 'Confirmed')"
+        )
+        .get(patientId, appointmentDate, timeSlot);
+      if (patientSlotTaken) {
+        db.exec('ROLLBACK');
+        res.status(409).json({ error: `Double booking prevented: you already have an appointment booked on ${appointmentDate} at ${timeSlot}.` });
+        return;
+      }
+
       db.prepare(
         `INSERT INTO Appointments
          (appointment_id, patient_id, doctor_id, department_id, appointment_date, time_slot, appointment_type, priority_level, symptoms, reason, status, queue_number, estimated_wait_minutes, created_at)
@@ -2088,111 +2403,12 @@ export function initializeAndRegisterHospitalRoutes(
       return;
     }
 
-    const doctor = db
-      .prepare(
-        `SELECT doc.*, d.name AS department_name
-         FROM Doctors doc
-         JOIN Departments d ON d.department_id = doc.department_id
-         WHERE doc.doctor_id = ?`
-      )
-      .get(doctorId) as Record<string, unknown> | undefined;
-
-    if (!doctor) {
+    const overview = buildDoctorOverviewData(doctorId);
+    if (!overview) {
       res.status(404).json({ error: 'Doctor record not found.' });
       return;
     }
-
-    const availability = db
-      .prepare('SELECT * FROM DoctorAvailability WHERE doctor_id = ?')
-      .get(doctorId) as
-      | {
-          available_days: string;
-          work_start: string;
-          work_end: string;
-          break_start: string;
-          break_end: string;
-          custom_slots: string;
-          blocked_slots: string;
-        }
-      | undefined;
-
-    const appointments = db
-      .prepare(
-        `SELECT a.*, p.full_name AS patient_name, p.age, p.gender, p.phone AS patient_phone, p.blood_group, p.medical_history
-         FROM Appointments a
-         JOIN Patients p ON p.patient_id = a.patient_id
-         WHERE a.doctor_id = ?
-         ORDER BY
-           CASE WHEN a.appointment_type = 'Emergency' OR a.priority_level = 'Critical' THEN 0 WHEN a.priority_level = 'Urgent' THEN 1 ELSE 2 END,
-           a.appointment_date ASC,
-           a.time_slot ASC`
-      )
-      .all(doctorId) as Array<{
-        patient_id: string;
-        appointment_date: string;
-        status: string;
-        appointment_type: string;
-      }>;
-
-    const emergencies = db
-      .prepare(
-        `SELECT e.*, p.full_name AS patient_name, p.age, p.phone AS patient_phone, p.medical_history, d.name AS department_name
-         FROM EmergencyRequests e
-         JOIN Patients p ON p.patient_id = e.patient_id
-         JOIN Departments d ON d.department_id = e.department_id
-         WHERE e.doctor_id = ? OR e.department_id = ?
-         ORDER BY CASE WHEN e.status = 'Resolved' THEN 1 ELSE 0 END, e.severity_score DESC, e.created_at DESC`
-      )
-      .all(doctorId, String(doctor.department_id));
-
-    const medicalRecords = db
-      .prepare(
-        `SELECT m.*, p.full_name AS patient_name
-         FROM MedicalRecords m
-         JOIN Patients p ON p.patient_id = m.patient_id
-         WHERE m.doctor_id = ?
-         ORDER BY m.recorded_at DESC`
-      )
-      .all(doctorId);
-
-    const notifications = db
-      .prepare(
-        `SELECT * FROM Notifications
-         WHERE target_role = 'doctor' AND (target_doctor_id IS NULL OR target_doctor_id = ?)
-         ORDER BY created_at DESC LIMIT 25`
-      )
-      .all(doctorId);
-
-    const today = todayDate(0);
-    const uniquePatients = new Set(appointments.map((a) => a.patient_id));
-    const summary = {
-      total_registered_patients: uniquePatients.size,
-      today_appointments: appointments.filter((a) => a.appointment_date === today).length,
-      upcoming_appointments: appointments.filter((a) => a.status === 'Pending' || a.status === 'Confirmed').length,
-      completed_appointments: appointments.filter((a) => a.status === 'Completed').length,
-      pending_appointments: appointments.filter((a) => a.status === 'Pending').length,
-      emergency_cases: (emergencies as Array<{ status: string }>).filter((e) => e.status !== 'Resolved').length,
-    };
-
-    res.json({
-      doctor,
-      availability: availability
-        ? {
-            available_days: JSON.parse(availability.available_days) as string[],
-            work_start: availability.work_start,
-            work_end: availability.work_end,
-            break_start: availability.break_start,
-            break_end: availability.break_end,
-            custom_slots: JSON.parse(availability.custom_slots) as string[],
-            blocked_slots: JSON.parse(availability.blocked_slots) as string[],
-          }
-        : null,
-      summary,
-      appointments,
-      emergencies,
-      medicalRecords,
-      notifications,
-    });
+    res.json(overview);
   });
 
   app.patch('/api/doctor/appointments/:appointmentId', requireRole('doctor', 'admin'), (req: AuthedRequest, res) => {
@@ -2226,19 +2442,53 @@ export function initializeAndRegisterHospitalRoutes(
     db.exec('BEGIN IMMEDIATE');
     try {
       if (appointment_date && time_slot) {
+        const targetDate = String(appointment_date).trim();
+        const targetSlot = String(time_slot).trim();
+        if (!isValidDateStr(targetDate) || !isValidTimeStr(targetSlot)) {
+          db.exec('ROLLBACK');
+          res.status(400).json({ error: 'Valid date (YYYY-MM-DD) and time slot (HH:MM) are required.' });
+          return;
+        }
+        if (targetDate < todayDate(0) || (targetDate === todayDate(0) && targetSlot <= nowTimeHHMM())) {
+          db.exec('ROLLBACK');
+          res.status(409).json({ error: `Cannot reschedule to past date or elapsed time slot (${targetDate} ${targetSlot}).` });
+          return;
+        }
+
+        const isChangingSlot = targetDate !== appt.appointment_date || targetSlot !== appt.time_slot;
+        const sched = getDoctorSlotSchedule(appt.doctor_id, targetDate);
+        const slotObj = sched.slots.find((s) => s.time === targetSlot);
+        if (!sched.isDayAvailable || !slotObj || (isChangingSlot && !slotObj.available)) {
+          db.exec('ROLLBACK');
+          res.status(409).json({
+            error: `Slot ${targetDate} at ${targetSlot} is not available${slotObj?.reason ? ` (${slotObj.reason})` : ''}.`,
+          });
+          return;
+        }
+
         const conflict = db
           .prepare(
             "SELECT appointment_id FROM Appointments WHERE doctor_id = ? AND appointment_date = ? AND time_slot = ? AND status IN ('Pending', 'Confirmed') AND appointment_id != ?"
           )
-          .get(appt.doctor_id, String(appointment_date), String(time_slot), appt.appointment_id);
+          .get(appt.doctor_id, targetDate, targetSlot, appt.appointment_id);
         if (conflict) {
           db.exec('ROLLBACK');
-          res.status(409).json({ error: `Slot ${appointment_date} ${time_slot} is already booked.` });
+          res.status(409).json({ error: `Slot ${targetDate} ${targetSlot} is already booked.` });
+          return;
+        }
+        const patientConflict = db
+          .prepare(
+            "SELECT appointment_id FROM Appointments WHERE patient_id = ? AND appointment_date = ? AND time_slot = ? AND status IN ('Pending', 'Confirmed') AND appointment_id != ?"
+          )
+          .get(appt.patient_id, targetDate, targetSlot, appt.appointment_id);
+        if (patientConflict) {
+          db.exec('ROLLBACK');
+          res.status(409).json({ error: `Patient already has another appointment at ${targetDate} ${targetSlot}.` });
           return;
         }
         db.prepare('UPDATE Appointments SET appointment_date = ?, time_slot = ? WHERE appointment_id = ?').run(
-          String(appointment_date),
-          String(time_slot),
+          targetDate,
+          targetSlot,
           appt.appointment_id
         );
       }
@@ -2390,6 +2640,37 @@ export function initializeAndRegisterHospitalRoutes(
     const { available_days, work_start, work_end, break_start, break_end, custom_slots, blocked_slots, status } =
       req.body || {};
 
+    const workStart = String(work_start || '09:00').trim();
+    const workEnd = String(work_end || '17:00').trim();
+    const breakStart = String(break_start || '').trim();
+    const breakEnd = String(break_end || '').trim();
+
+    if (!isValidTimeStr(workStart) || !isValidTimeStr(workEnd) || workStart >= workEnd) {
+      res.status(400).json({ error: 'Working hours must be valid HH:MM times with start before end.' });
+      return;
+    }
+    if ((breakStart || breakEnd) && (!isValidTimeStr(breakStart) || !isValidTimeStr(breakEnd) || breakStart >= breakEnd || breakStart < workStart || breakEnd > workEnd)) {
+      res.status(400).json({ error: 'Break window must be valid HH:MM times inside your working hours.' });
+      return;
+    }
+
+    const validDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const cleanDays = Array.isArray(available_days)
+      ? available_days.map((d) => String(d).trim()).filter((d) => validDays.includes(d))
+      : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+    if (cleanDays.length === 0) {
+      res.status(400).json({ error: 'Select at least one available consultation day.' });
+      return;
+    }
+
+    const cleanSlots = Array.isArray(custom_slots)
+      ? [...new Set(custom_slots.map((s) => String(s).trim()).filter(isValidTimeStr))].sort()
+      : DEFAULT_SLOTS;
+    if (cleanSlots.length === 0) {
+      res.status(400).json({ error: 'At least one valid HH:MM consultation slot is required.' });
+      return;
+    }
+
     db.exec('BEGIN IMMEDIATE');
     try {
       if (status && ['Available', 'In Consultation', 'Emergency Duty', 'Off Shift'].includes(status)) {
@@ -2400,12 +2681,12 @@ export function initializeAndRegisterHospitalRoutes(
          SET available_days = ?, work_start = ?, work_end = ?, break_start = ?, break_end = ?, custom_slots = ?, blocked_slots = ?, updated_at = ?
          WHERE doctor_id = ?`
       ).run(
-        JSON.stringify(Array.isArray(available_days) ? available_days : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']),
-        String(work_start || '09:00'),
-        String(work_end || '17:00'),
-        String(break_start || '13:00'),
-        String(break_end || '14:00'),
-        JSON.stringify(Array.isArray(custom_slots) && custom_slots.length > 0 ? custom_slots : DEFAULT_SLOTS),
+        JSON.stringify(cleanDays),
+        workStart,
+        workEnd,
+        breakStart,
+        breakEnd,
+        JSON.stringify(cleanSlots),
         JSON.stringify(Array.isArray(blocked_slots) ? blocked_slots : []),
         isoNow(),
         doctorId
@@ -2469,13 +2750,7 @@ export function initializeAndRegisterHospitalRoutes(
 
     if (body.photo_url !== undefined) {
       const photoUrl = String(body.photo_url).trim();
-      const validPhoto =
-        photoUrl === '' ||
-        photoUrl.startsWith('/src/assets/images/') ||
-        photoUrl.startsWith('/assets/') ||
-        /^https?:\/\/\S+$/i.test(photoUrl) ||
-        /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(photoUrl);
-      if (!validPhoto || photoUrl.length > 2_000_000) {
+      if (!isValidPhotoInput(photoUrl) || photoUrl.length > 2_000_000) {
         res.status(400).json({ error: 'Please provide a valid image URL or uploaded photo under 1.5 MB.' });
         return;
       }
@@ -2588,167 +2863,7 @@ export function initializeAndRegisterHospitalRoutes(
   // Admin Dashboard & Complete Hospital Management Endpoints
   // -------------------------------------------------------------------------
   app.get('/api/admin/overview', requireRole('admin'), (_req, res) => {
-    const baseSnapshot = buildDashboardSnapshot() as Record<string, unknown> & {
-      departments: Array<{ crowd_level: string; utilization_pct: number; active_count: number; max_capacity: number; name: string }>;
-      summary: Record<string, number>;
-    };
-    const today = todayDate(0);
-
-    const apptStats = db
-      .prepare(
-        `SELECT
-          COUNT(*) AS total_appointments,
-          SUM(CASE WHEN appointment_date = ? THEN 1 ELSE 0 END) AS today_appointments,
-          SUM(CASE WHEN status = 'Pending' THEN 1 ELSE 0 END) AS pending_appointments,
-          SUM(CASE WHEN status = 'Confirmed' THEN 1 ELSE 0 END) AS confirmed_appointments,
-          SUM(CASE WHEN status = 'Completed' THEN 1 ELSE 0 END) AS completed_appointments,
-          SUM(CASE WHEN status = 'Cancelled' THEN 1 ELSE 0 END) AS cancelled_appointments
-         FROM Appointments`
-      )
-      .get(today) as Record<string, number | null>;
-
-    const patients = db
-      .prepare(
-        `SELECT p.*, d.name AS department_name,
-          COALESCE(u.is_active, 1) AS login_active,
-          (SELECT COUNT(*) FROM Appointments a WHERE a.patient_id = p.patient_id) AS appointment_count
-         FROM Patients p
-         LEFT JOIN Departments d ON d.department_id = p.department_id
-         LEFT JOIN Users u ON u.patient_id = p.patient_id
-         ORDER BY p.check_in_time DESC`
-      )
-      .all();
-
-    const doctors = db
-      .prepare(
-        `SELECT doc.*, d.name AS department_name,
-          (SELECT COUNT(*) FROM Appointments a WHERE a.doctor_id = doc.doctor_id) AS total_appointments,
-          (SELECT COUNT(*) FROM Appointments a WHERE a.doctor_id = doc.doctor_id AND a.status IN ('Pending', 'Confirmed')) AS active_appointments,
-          (SELECT COUNT(*) FROM Appointments a WHERE a.doctor_id = doc.doctor_id AND a.status = 'Completed') AS completed_appointments
-         FROM Doctors doc
-         LEFT JOIN Departments d ON d.department_id = doc.department_id
-         ORDER BY doc.is_active DESC, doc.department_id, doc.full_name`
-      )
-      .all();
-
-    const appointments = db
-      .prepare(
-        `SELECT a.*, p.full_name AS patient_name, p.phone AS patient_phone, doc.full_name AS doctor_name, d.name AS department_name
-         FROM Appointments a
-         JOIN Patients p ON p.patient_id = a.patient_id
-         JOIN Doctors doc ON doc.doctor_id = a.doctor_id
-         JOIN Departments d ON d.department_id = a.department_id
-         ORDER BY CASE WHEN a.appointment_type = 'Emergency' THEN 0 ELSE 1 END, a.appointment_date DESC, a.time_slot ASC`
-      )
-      .all();
-
-    const emergencies = db
-      .prepare(
-        `SELECT e.*, p.full_name AS patient_name, p.phone AS patient_phone, doc.full_name AS doctor_name, d.name AS department_name
-         FROM EmergencyRequests e
-         JOIN Patients p ON p.patient_id = e.patient_id
-         LEFT JOIN Doctors doc ON doc.doctor_id = e.doctor_id
-         JOIN Departments d ON d.department_id = e.department_id
-         ORDER BY CASE WHEN e.status = 'Resolved' THEN 1 ELSE 0 END, e.severity_score DESC, e.created_at DESC`
-      )
-      .all();
-
-    const notifications = db
-      .prepare("SELECT * FROM Notifications WHERE target_role = 'admin' ORDER BY created_at DESC LIMIT 30")
-      .all();
-
-    // Reports & Analytics aggregations
-    const dailyAppointments = db
-      .prepare(
-        `SELECT appointment_date AS period, COUNT(*) AS total,
-          SUM(CASE WHEN status = 'Completed' THEN 1 ELSE 0 END) AS completed,
-          SUM(CASE WHEN status = 'Cancelled' THEN 1 ELSE 0 END) AS cancelled,
-          SUM(CASE WHEN appointment_type = 'Emergency' THEN 1 ELSE 0 END) AS emergencies
-         FROM Appointments GROUP BY appointment_date ORDER BY appointment_date DESC LIMIT 14`
-      )
-      .all();
-
-    const weeklyAppointments = db
-      .prepare(
-        `SELECT strftime('%Y-W%W', appointment_date) AS period, COUNT(*) AS total,
-          SUM(CASE WHEN status = 'Completed' THEN 1 ELSE 0 END) AS completed,
-          SUM(CASE WHEN status = 'Cancelled' THEN 1 ELSE 0 END) AS cancelled
-         FROM Appointments GROUP BY period ORDER BY period DESC LIMIT 8`
-      )
-      .all();
-
-    const monthlyAppointments = db
-      .prepare(
-        `SELECT strftime('%Y-%m', appointment_date) AS period, COUNT(*) AS total,
-          SUM(CASE WHEN status = 'Completed' THEN 1 ELSE 0 END) AS completed,
-          SUM(CASE WHEN status = 'Cancelled' THEN 1 ELSE 0 END) AS cancelled
-         FROM Appointments GROUP BY period ORDER BY period DESC LIMIT 12`
-      )
-      .all();
-
-    const doctorWorkload = db
-      .prepare(
-        `SELECT doc.doctor_id, doc.full_name, d.name AS department_name,
-          COUNT(a.appointment_id) AS total_appointments,
-          SUM(CASE WHEN a.status IN ('Pending', 'Confirmed') THEN 1 ELSE 0 END) AS active_load,
-          SUM(CASE WHEN a.status = 'Completed' THEN 1 ELSE 0 END) AS completed
-         FROM Doctors doc
-         JOIN Departments d ON d.department_id = doc.department_id
-         LEFT JOIN Appointments a ON a.doctor_id = doc.doctor_id
-         GROUP BY doc.doctor_id
-         ORDER BY total_appointments DESC`
-      )
-      .all();
-
-    const patientRegistrations = db
-      .prepare(
-        `SELECT substr(check_in_time, 1, 10) AS date, COUNT(*) AS registrations
-         FROM Patients GROUP BY date ORDER BY date DESC LIMIT 14`
-      )
-      .all();
-
-    const savedReports = db
-      .prepare('SELECT * FROM Reports ORDER BY created_at DESC LIMIT 12')
-      .all();
-
-    const totalOcc = baseSnapshot.departments.reduce((s, d) => s + d.active_count, 0);
-    const totalCap = Math.max(1, baseSnapshot.departments.reduce((s, d) => s + d.max_capacity, 0));
-    const hospitalOccupancyPct = Math.round((totalOcc / totalCap) * 100);
-    const hospitalCrowdLevel =
-      hospitalOccupancyPct >= 80 ? 'High' : hospitalOccupancyPct >= 50 ? 'Moderate' : 'Low';
-
-    res.json({
-      ...baseSnapshot,
-      adminSummary: {
-        total_patients: patients.length,
-        total_doctors: (doctors as Array<{ is_active: number }>).filter((d) => d.is_active === 1).length,
-        total_appointments: apptStats.total_appointments || 0,
-        today_appointments: apptStats.today_appointments || 0,
-        pending_appointments: apptStats.pending_appointments || 0,
-        completed_appointments: apptStats.completed_appointments || 0,
-        cancelled_appointments: apptStats.cancelled_appointments || 0,
-        total_emergencies: emergencies.length,
-        active_emergencies: (emergencies as Array<{ status: string }>).filter((e) => e.status !== 'Resolved').length,
-        available_doctors: baseSnapshot.summary.available_doctors || 0,
-        current_queue_count: (baseSnapshot.summary.waiting_patients || 0) + (baseSnapshot.summary.treating_patients || 0),
-        hospital_occupancy_pct: hospitalOccupancyPct,
-        hospital_crowd_level: hospitalCrowdLevel,
-        avg_wait_minutes: baseSnapshot.summary.avg_wait_minutes || 0,
-      },
-      patients,
-      doctors,
-      appointments,
-      emergencies,
-      notifications,
-      reports: {
-        dailyAppointments,
-        weeklyAppointments,
-        monthlyAppointments,
-        doctorWorkload,
-        patientRegistrations,
-        savedReports,
-      },
-    });
+    res.json(buildAdminOverviewData());
   });
 
   app.post('/api/admin/doctors', requireRole('admin'), (req, res) => {
@@ -2778,8 +2893,7 @@ export function initializeAndRegisterHospitalRoutes(
     const doctorId = `DOC-${crypto.randomUUID().slice(0, 5).toUpperCase()}`;
     const userId = `USR-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
     const now = isoNow();
-    const portraits = Object.values(DOCTOR_PHOTOS);
-    const photoUrl = portraits[Math.floor(Math.random() * portraits.length)] || '/src/assets/images/doctor_male_cardio_1797006944966.jpg';
+    const photoUrl = PORTRAIT_GALLERY[Math.floor(Math.random() * PORTRAIT_GALLERY.length)] || '/src/assets/images/doctor_male_cardio_1797006944966.jpg';
 
     let inviteResult: { rawToken: string; expiresAt: string };
 
@@ -2888,7 +3002,18 @@ export function initializeAndRegisterHospitalRoutes(
       bio,
       qualifications,
       languages,
+      photo_url,
     } = req.body || {};
+
+    let validatedPhoto: string | null = null;
+    if (photo_url !== undefined) {
+      const trimmedPhoto = String(photo_url).trim();
+      if (!isValidPhotoInput(trimmedPhoto) || trimmedPhoto.length > 2_000_000) {
+        res.status(400).json({ error: 'Please provide a valid image URL or uploaded photo under 1.5 MB.' });
+        return;
+      }
+      if (trimmedPhoto) validatedPhoto = trimmedPhoto;
+    }
 
     db.prepare(
       `UPDATE Doctors
@@ -2903,7 +3028,8 @@ export function initializeAndRegisterHospitalRoutes(
            address = COALESCE(?, address),
            bio = COALESCE(?, bio),
            qualifications = COALESCE(?, qualifications),
-           languages = COALESCE(?, languages)
+           languages = COALESCE(?, languages),
+           photo_url = COALESCE(?, photo_url)
        WHERE doctor_id = ?`
     ).run(
       full_name ?? null,
@@ -2918,9 +3044,13 @@ export function initializeAndRegisterHospitalRoutes(
       bio ?? null,
       qualifications ?? null,
       languages ?? null,
+      validatedPhoto,
       doc.doctor_id
     );
 
+    if (doc.user_id && full_name) {
+      db.prepare('UPDATE Users SET full_name = ? WHERE user_id = ?').run(String(full_name).trim(), doc.user_id);
+    }
     if (doc.user_id && is_active !== undefined) {
       db.prepare('UPDATE Users SET is_active = ? WHERE user_id = ?').run(is_active ? 1 : 0, doc.user_id);
     }
@@ -2935,10 +3065,6 @@ export function initializeAndRegisterHospitalRoutes(
       | undefined;
     if (!doc) {
       res.status(404).json({ error: 'Doctor not found.' });
-      return;
-    }
-    if (doc.doctor_id === 'DOC-THILAK') {
-      res.status(400).json({ error: 'Primary administrator physician account cannot be deleted.' });
       return;
     }
 

@@ -41,6 +41,8 @@ export interface AiConversationMessage {
 interface CriticalSymptomAiPanelProps {
   mode: 'patient' | 'public';
   defaultAge?: number;
+  initialPrompt?: string | null;
+  onInitialPromptConsumed?: () => void;
   onSelectDoctorSlot: (doctorId: string, date: string, slot: string, symptomsText: string) => void;
   onTriggerEmergency: (symptomsText: string, departmentId?: string) => void;
   onNotify?: (kind: 'info' | 'error' | 'success', text: string) => void;
@@ -48,12 +50,12 @@ interface CriticalSymptomAiPanelProps {
 
 const QUICK_CRITICAL_PROMPTS = [
   'How can you help me?',
-  'What are the symptoms of cold?',
-  'What are the symptoms of fever?',
-  'What are the symptoms of dengue?',
-  'Show available cardiologists',
+  'What are the symptoms of hay fever?',
+  'What are the symptoms of viral fever?',
+  'What are the symptoms of vertigo?',
+  'Is Dr. Shashi Kiran available?',
+  'Find Dr. Vineeth',
   'Can I take paracetamol for fever?',
-  'I have a cold and runny nose',
   'Chest pain and shortness of breath',
   'List hospital departments',
 ];
@@ -202,6 +204,15 @@ function buildOfflineAssistantFallback(
     );
   }
 
+  if (/\b(hay fever|allergic rhinitis)\b/i.test(lower)) {
+    return baseResponse(
+      'Allergic Rhinitis (Hay Fever): An allergic reaction to airborne pollen, dust mites, or pet dander.\n\nCommon symptoms: Frequent sneezing, clear runny or stuffy nose, itchy/watery eyes, and itchy throat.\n\nPlease consult a doctor if congestion persists or worsens breathing.',
+      'Disease information',
+      'normal',
+      { show_clinical_details: true }
+    );
+  }
+
   if (/\b(common cold|cold|runny nose|stuffy nose|sneezing)\b/i.test(lower) && !/\bi have\b|\bi'm\b|\bmy\b/i.test(lower)) {
     return baseResponse(
       'Common Cold: A mild, contagious viral infection of the nose and upper throat.\n\nCommon symptoms: Runny or stuffy nose, frequent sneezing, sore or scratchy throat, mild cough, watery eyes, mild body aches, and occasionally a low-grade fever.\n\nMost colds clear in 7–10 days with rest, warm fluids, and saline nasal rinses. Consult a doctor if symptoms worsen after 10 days, fever climbs high, or breathing feels tight.',
@@ -211,18 +222,22 @@ function buildOfflineAssistantFallback(
     );
   }
 
-  if (/\b(dengue)\b/i.test(lower)) {
+  if (/\b(dengue|chikungunya|viral fever)\b/i.test(lower)) {
     return baseResponse(
-      'Common symptoms of dengue include sudden high fever, severe headache (especially behind the eyes), joint and muscle pain, nausea, fatigue, and a skin rash. Warning signs such as persistent vomiting, severe abdominal pain, or bleeding require urgent hospital evaluation. Please consult a doctor for proper blood testing and medical advice.',
+      'Common symptoms include sudden high fever, severe headache (especially behind the eyes), joint and muscle pain, nausea, fatigue, and sometimes a skin rash. Warning signs such as persistent vomiting, severe abdominal pain, or bleeding require urgent hospital evaluation. Please consult a doctor for proper blood testing and medical advice.',
       'Disease information',
       'normal',
       { show_clinical_details: true, urgency_hint: 'Prompt' }
     );
   }
 
-  if (/\b(allergy|allergies|allergic rhinitis|sinusitis|sinus|bronchitis|tonsillitis|sore throat|asthma|migraine|typhoid|malaria|uti|urinary tract|gastritis|acid reflux|diarrhea|food poisoning|chickenpox|jaundice|conjunctivitis|pink eye|ear infection)\b/i.test(lower)) {
+  if (
+    /\b(allergy|allergies|sinusitis|sinus|bronchitis|tonsillitis|sore throat|asthma|migraine|typhoid|malaria|uti|urinary tract|gastritis|acid reflux|peptic ulcer|ibs|gallstones|fatty liver|pancreatitis|hernia|diarrhea|food poisoning|chickenpox|shingles|jaundice|conjunctivitis|pink eye|dry eyes|stye|ear infection|vertigo|sciatica|cervical spondylosis|osteoporosis|plantar fasciitis|carpal tunnel|ringworm|urticaria|hives|scabies|alopecia|hair fall|vitamin d|vitamin b12|palpitations|hypotension|kidney infection|bph|endometriosis|insomnia|toothache|mouth ulcer)\b/i.test(
+      lower
+    )
+  ) {
     return baseResponse(
-      'That condition commonly presents with localized discomfort, inflammation, or infection symptoms that vary by severity and duration. Stay hydrated, rest, and avoid unprescribed antibiotics or double-dosing over-the-counter medicines. Consult a qualified LifePulse physician for an accurate diagnosis and treatment plan—or seek urgent care (112 / 108) if you notice high persistent fever, trouble breathing, or severe worsening pain.',
+      'That condition commonly presents with localized discomfort, inflammation, or metabolic/infectious symptoms that vary by severity and duration. Stay hydrated, rest, and avoid unprescribed antibiotics or double-dosing over-the-counter medicines. Consult a qualified LifePulse physician for an accurate diagnosis and treatment plan—or seek urgent care (112 / 108) if you notice high persistent fever, trouble breathing, chest pain, or severe worsening pain.',
       'Disease information',
       'normal',
       { show_clinical_details: true, urgency_hint: 'Prompt' }
@@ -258,6 +273,8 @@ function buildOfflineAssistantFallback(
 export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
   mode,
   defaultAge,
+  initialPrompt,
+  onInitialPromptConsumed,
   onSelectDoctorSlot,
   onTriggerEmergency,
   onNotify,
@@ -280,6 +297,7 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
   const [micMode, setMicMode] = useState<'speech' | 'recorder' | null>(null);
   const [micSeconds, setMicSeconds] = useState(0);
   const [isTranscribingMic, setIsTranscribingMic] = useState(false);
+  const [micStatusNotice, setMicStatusNotice] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
 
   // Structured symptom & vital profile controls
   const [fever, setFever] = useState(false);
@@ -303,6 +321,7 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
   const micTimerRef = useRef<number | null>(null);
   const micCancelledRef = useRef<boolean>(false);
   const liveSpeechTextRef = useRef<string>('');
+  const speechBlockedRef = useRef<boolean>(false);
 
   const [history, setHistory] = useState<AiConversationMessage[]>([INITIAL_WELCOME_MESSAGE]);
 
@@ -333,9 +352,21 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
     };
   }, []);
 
+  const lastConsumedPromptRef = useRef<string | null>(null);
+
   useEffect(() => {
     threadEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [history, busy]);
+
+  useEffect(() => {
+    const trimmed = initialPrompt?.trim();
+    if (trimmed && trimmed !== lastConsumedPromptRef.current && !busy) {
+      lastConsumedPromptRef.current = trimmed;
+      onInitialPromptConsumed?.();
+      void handleSubmitQuery(trimmed);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialPrompt]);
 
   const stopVoicePlayback = useCallback(() => {
     if (audioRef.current) {
@@ -611,27 +642,60 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
     }
   }
 
+  function reportMicStatus(kind: 'error' | 'info', text: string) {
+    setMicStatusNotice({ kind, text });
+    onNotify?.(kind, text);
+  }
+
   async function startMediaRecorderCapture() {
     if (
       typeof window === 'undefined' ||
       !navigator.mediaDevices?.getUserMedia ||
       typeof MediaRecorder === 'undefined'
     ) {
-      onNotify?.('info', 'Microphone recording is not supported in this browser. Please type your question below.');
+      reportMicStatus(
+        'info',
+        'Microphone recording is not supported in this browser or context. Please open over HTTPS or type your question below.'
+      );
       return;
     }
 
     try {
       stopVoicePlayback();
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      setMicStatusNotice(null);
+
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+        });
+      } catch (constraintErr) {
+        const cname = constraintErr instanceof Error ? constraintErr.name : '';
+        if (cname === 'NotAllowedError' || cname === 'PermissionDeniedError' || cname === 'SecurityError') {
+          throw constraintErr;
+        }
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      }
+
       mediaStreamRef.current = stream;
-      const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
-        ? 'audio/webm;codecs=opus'
-        : MediaRecorder.isTypeSupported('audio/webm')
-          ? 'audio/webm'
-          : MediaRecorder.isTypeSupported('audio/mp4')
-            ? 'audio/mp4'
-            : '';
+      const candidateMimes = [
+        'audio/webm;codecs=opus',
+        'audio/webm',
+        'audio/ogg;codecs=opus',
+        'audio/mp4',
+        'audio/mp4;codecs=mp4a.40.2',
+      ];
+      const mimeType = candidateMimes.find((m) => {
+        try {
+          return typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(m);
+        } catch {
+          return false;
+        }
+      }) || '';
 
       const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
       const chunks: BlobPart[] = [];
@@ -645,11 +709,15 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
         const finalMime = recorder.mimeType || mimeType || 'audio/webm';
         const cancelled = micCancelledRef.current;
         cleanupMicResources();
-        if (cancelled || chunks.length === 0) return;
+        if (cancelled) return;
+        if (chunks.length === 0) {
+          reportMicStatus('info', 'No audio was captured. Tap Speak and talk clearly into your microphone.');
+          return;
+        }
 
         const audioBlob = new Blob(chunks, { type: finalMime });
-        if (audioBlob.size < 400) {
-          onNotify?.('info', 'No speech detected. Tap the mic and speak clearly.');
+        if (audioBlob.size < 120) {
+          reportMicStatus('info', 'No speech detected. Tap Speak and speak clearly for at least a second.');
           return;
         }
 
@@ -668,13 +736,14 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
           const { text } = await roleHospitalApi.transcribeAiAudio(base64Data, finalMime);
           const cleaned = text.trim();
           if (cleaned) {
+            setMicStatusNotice(null);
             setQuery(cleaned);
             void handleSubmitQuery(cleaned);
           } else {
-            onNotify?.('info', 'Could not hear clear words. Please speak a little closer to the mic.');
+            reportMicStatus('info', 'Could not hear clear words. Please speak a little closer to the microphone.');
           }
         } catch (err) {
-          onNotify?.(
+          reportMicStatus(
             'error',
             err instanceof Error ? err.message : 'Unable to transcribe audio right now. Please type your message.'
           );
@@ -690,22 +759,33 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
       micTimerRef.current = window.setInterval(() => {
         setMicSeconds((prev) => {
           if (prev >= 19 && mediaRecorderRef.current?.state === 'recording') {
+            try {
+              mediaRecorderRef.current.requestData?.();
+            } catch {
+              // ignore
+            }
             mediaRecorderRef.current.stop();
           }
           return prev + 1;
         });
       }, 1000);
-      recorder.start();
+      recorder.start(250);
     } catch (err) {
       cleanupMicResources();
       const name = err instanceof Error ? err.name : '';
       if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
-        onNotify?.(
+        reportMicStatus(
           'error',
-          'Microphone permission was denied. Please allow microphone access in your browser site settings.'
+          'Microphone permission was denied. Allow microphone access in your browser site settings (lock/camera icon in address bar) and refresh.'
         );
+      } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+        reportMicStatus('error', 'No microphone was detected on this device. Connect a microphone or type your message.');
+      } else if (name === 'NotReadableError' || name === 'TrackStartError') {
+        reportMicStatus('error', 'Your microphone is busy or used by another app. Close other mic apps and try again.');
+      } else if (name === 'SecurityError') {
+        reportMicStatus('error', 'Microphone access requires a secure browser connection and iframe permission.');
       } else {
-        onNotify?.('error', 'Unable to access microphone. Please check your device mic or type your message.');
+        reportMicStatus('error', 'Unable to access microphone. Please check your device mic or type your message.');
       }
     }
   }
@@ -727,6 +807,11 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
     if (isListeningMic) {
       if (micMode === 'recorder' && mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
         micCancelledRef.current = false;
+        try {
+          mediaRecorderRef.current.requestData?.();
+        } catch {
+          // ignore
+        }
         mediaRecorderRef.current.stop();
         return;
       }
@@ -740,41 +825,31 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
     }
 
     if (typeof window === 'undefined') return;
+    setMicStatusNotice(null);
+
+    type SpeechRecInstance = {
+      lang: string;
+      interimResults: boolean;
+      continuous: boolean;
+      maxAlternatives: number;
+      onresult: ((ev: {
+        resultIndex?: number;
+        results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal?: boolean }>;
+      }) => void) | null;
+      onerror: ((ev: { error?: string }) => void) | null;
+      onend: (() => void) | null;
+      start: () => void;
+      stop: () => void;
+      abort?: () => void;
+    };
+
     const win = window as unknown as {
-      SpeechRecognition?: new () => {
-        lang: string;
-        interimResults: boolean;
-        continuous: boolean;
-        maxAlternatives: number;
-        onresult: ((ev: {
-          resultIndex?: number;
-          results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal?: boolean }>;
-        }) => void) | null;
-        onerror: ((ev: { error?: string }) => void) | null;
-        onend: (() => void) | null;
-        start: () => void;
-        stop: () => void;
-        abort?: () => void;
-      };
-      webkitSpeechRecognition?: new () => {
-        lang: string;
-        interimResults: boolean;
-        continuous: boolean;
-        maxAlternatives: number;
-        onresult: ((ev: {
-          resultIndex?: number;
-          results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal?: boolean }>;
-        }) => void) | null;
-        onerror: ((ev: { error?: string }) => void) | null;
-        onend: (() => void) | null;
-        start: () => void;
-        stop: () => void;
-        abort?: () => void;
-      };
+      SpeechRecognition?: new () => SpeechRecInstance;
+      webkitSpeechRecognition?: new () => SpeechRecInstance;
     };
 
     const SpeechCtor = win.SpeechRecognition || win.webkitSpeechRecognition;
-    if (!SpeechCtor) {
+    if (!SpeechCtor || speechBlockedRef.current) {
       void startMediaRecorderCapture();
       return;
     }
@@ -783,6 +858,7 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
       stopVoicePlayback();
       micCancelledRef.current = false;
       liveSpeechTextRef.current = '';
+      const startedAt = Date.now();
       let fallbackTriggered = false;
 
       const rec = new SpeechCtor();
@@ -792,11 +868,12 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
       rec.maxAlternatives = 1;
 
       rec.onresult = (event) => {
-        let combined = '';
+        const segments: string[] = [];
         for (let i = 0; i < event.results.length; i += 1) {
-          combined += event.results[i]?.[0]?.transcript || '';
+          const t = event.results[i]?.[0]?.transcript?.trim();
+          if (t) segments.push(t);
         }
-        const trimmed = combined.trim();
+        const trimmed = segments.join(' ').replace(/\s+/g, ' ').trim();
         liveSpeechTextRef.current = trimmed;
         if (trimmed) {
           setQuery(trimmed);
@@ -805,26 +882,21 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
 
       rec.onerror = (ev) => {
         const code = ev?.error || '';
-        if (code === 'not-allowed' || code === 'permission-denied') {
-          cleanupMicResources();
-          onNotify?.(
-            'error',
-            'Microphone permission was denied. Please allow microphone access in your browser site settings.'
-          );
-          return;
-        }
-        if (code === 'network' || code === 'service-not-allowed' || code === 'language-not-supported') {
-          fallbackTriggered = true;
-          cleanupMicResources();
-          void startMediaRecorderCapture();
-          return;
-        }
         if (code === 'no-speech') {
           cleanupMicResources();
-          onNotify?.('info', 'No speech detected. Tap the mic and speak clearly.');
+          reportMicStatus('info', 'No speech detected. Tap Speak and speak clearly into your microphone.');
           return;
         }
-        if (!micCancelledRef.current && !liveSpeechTextRef.current) {
+        if (
+          code === 'not-allowed' ||
+          code === 'permission-denied' ||
+          code === 'service-not-allowed' ||
+          code === 'network' ||
+          code === 'language-not-supported' ||
+          code === 'audio-capture' ||
+          (!micCancelledRef.current && !liveSpeechTextRef.current)
+        ) {
+          speechBlockedRef.current = true;
           fallbackTriggered = true;
           cleanupMicResources();
           void startMediaRecorderCapture();
@@ -837,11 +909,20 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
         if (fallbackTriggered) return;
         const spoken = liveSpeechTextRef.current.trim();
         const cancelled = micCancelledRef.current;
+        const elapsedMs = Date.now() - startedAt;
         liveSpeechTextRef.current = '';
         cleanupMicResources();
         if (!cancelled && spoken) {
+          setMicStatusNotice(null);
           setQuery(spoken);
           void handleSubmitQuery(spoken);
+        } else if (!cancelled && !spoken) {
+          if (elapsedMs < 1000) {
+            speechBlockedRef.current = true;
+            void startMediaRecorderCapture();
+          } else {
+            reportMicStatus('info', 'No speech detected. Tap Speak and speak clearly into your microphone.');
+          }
         }
       };
 
@@ -854,6 +935,7 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
       }, 1000);
       rec.start();
     } catch {
+      speechBlockedRef.current = true;
       cleanupMicResources();
       void startMediaRecorderCapture();
     }
@@ -1094,25 +1176,32 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
                       <div className="flex flex-wrap items-center gap-2">
                         {showClinical && payload ? (
                           <span
-                            className={`rounded-md px-2 py-0.5 text-[10px] font-bold uppercase ${
+                            className={`inline-flex items-center gap-1 text-[11px] font-bold tracking-wide uppercase ${
                               payload.urgency_hint === 'Urgent Emergency'
-                                ? 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300'
+                                ? 'text-red-700 dark:text-red-400'
                                 : payload.urgency_hint === 'Prompt'
-                                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300'
-                                  : 'bg-[#DDF7EF] text-[#075B8E] dark:bg-teal-900/50 dark:text-teal-300'
+                                  ? 'text-amber-700 dark:text-amber-400'
+                                  : 'text-[#0D9488] dark:text-teal-400'
                             }`}
                           >
+                            {payload.urgency_hint === 'Urgent Emergency' ? (
+                              <Siren className="h-3.5 w-3.5" />
+                            ) : payload.urgency_hint === 'Prompt' ? (
+                              <AlertTriangle className="h-3.5 w-3.5" />
+                            ) : (
+                              <Stethoscope className="h-3.5 w-3.5" />
+                            )}
                             {payload.urgency_hint}
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#075B8E] dark:text-sky-400">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#075B8E] dark:text-sky-400">
                             <Sparkles className="h-3 w-3" />
                             LifePulse Assistant
                           </span>
                         )}
                         {payload && (
-                          <span className="text-[10px] font-medium text-[#4E6980] dark:text-slate-400">
-                            Tone: {voiceToneLabel}
+                          <span className="text-[11px] font-medium text-[#4E6980] dark:text-slate-400">
+                            · {voiceToneLabel}
                           </span>
                         )}
                       </div>
@@ -1246,12 +1335,12 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
                                 </td>
                                 <td className="px-3 py-2.5 align-top">
                                   <span
-                                    className={`inline-block whitespace-nowrap rounded-md px-2 py-0.5 text-[10px] font-semibold ${
+                                    className={`whitespace-nowrap text-[11px] font-semibold ${
                                       doc.status === 'Available'
-                                        ? 'bg-[#DDF7EF] text-[#0F766E] dark:bg-teal-900/40 dark:text-teal-300'
+                                        ? 'text-[#0F766E] dark:text-teal-300'
                                         : doc.status === 'Emergency Duty'
-                                          ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300'
-                                          : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
+                                          ? 'text-red-700 dark:text-red-300'
+                                          : 'text-amber-800 dark:text-amber-300'
                                     }`}
                                   >
                                     {doc.status}
@@ -1366,6 +1455,25 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
           }}
           className="border-t border-[#E8F6FC] bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
         >
+          {micStatusNotice && !isListeningMic && !isTranscribingMic && (
+            <div
+              className={`mb-2.5 flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs ${
+                micStatusNotice.kind === 'error'
+                  ? 'border-red-200 bg-red-50/90 text-red-900 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200'
+                  : 'border-[#CBE6F5] bg-[#F4FAFD] text-[#075B8E] dark:border-slate-700 dark:bg-slate-800 dark:text-sky-300'
+              }`}
+            >
+              <span>{micStatusNotice.text}</span>
+              <button
+                type="button"
+                onClick={() => setMicStatusNotice(null)}
+                className="shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold opacity-75 hover:opacity-100"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
           {(isListeningMic || isTranscribingMic) && (
             <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50/90 px-3.5 py-2 text-xs text-red-900 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200">
               <div className="flex items-center gap-2 font-semibold">

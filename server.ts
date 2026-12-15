@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { createServer as createViteServer } from 'vite';
 import { initializeAndRegisterHospitalRoutes } from './server/hospitalRoutes.ts';
@@ -189,12 +190,23 @@ CREATE TABLE IF NOT EXISTS CrowdStatistics (
 
 db.exec(SCHEMA_SQL);
 
+function formatLocalDate(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 function isoNow(offsetMinutes = 0): string {
-  return new Date(Date.now() + offsetMinutes * 60_000).toISOString().slice(0, 19);
+  const d = new Date(Date.now() + offsetMinutes * 60_000);
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  const ss = String(d.getSeconds()).padStart(2, '0');
+  return `${formatLocalDate(d)}T${hh}:${mm}:${ss}`;
 }
 
 function todayDate(offsetDays = 0): string {
-  return new Date(Date.now() + offsetDays * 86_400_000).toISOString().slice(0, 10);
+  return formatLocalDate(new Date(Date.now() + offsetDays * 86_400_000));
 }
 
 function seedHospitalDatabase(): void {
@@ -218,14 +230,8 @@ function seedHospitalDatabase(): void {
     'INSERT INTO Doctors (doctor_id, full_name, specialty, department_id, status, avg_consult_minutes, phone) VALUES (?, ?, ?, ?, ?, ?, ?)'
   );
   const doctors: Array<[string, string, string, string, string, number, string]> = [
-    ['DOC-101', 'Dr. Maya Nair', 'Trauma & Emergency', 'DEPT-EMG', 'Emergency Duty', 12, '+1-555-0101'],
-    ['DOC-102', 'Dr. Julian Vance', 'Critical Care', 'DEPT-EMG', 'Available', 14, '+1-555-0102'],
-    ['DOC-201', 'Dr. Elena Rostova', 'Interventional Cardiology', 'DEPT-CRD', 'In Consultation', 18, '+1-555-0201'],
-    ['DOC-202', 'Dr. Samuel Okafor', 'Clinical Cardiology', 'DEPT-CRD', 'Available', 16, '+1-555-0202'],
-    ['DOC-301', 'Dr. Priya Kulkarni', 'Internal Medicine', 'DEPT-GEN', 'In Consultation', 14, '+1-555-0301'],
-    ['DOC-302', 'Dr. Liam Gallagher', 'Family & Urgent Care', 'DEPT-FTK', 'Available', 9, '+1-555-0302'],
-    ['DOC-401', 'Dr. Hannah Park', 'Pediatrics', 'DEPT-PED', 'Available', 14, '+1-555-0401'],
-    ['DOC-501', 'Dr. Marcus Thorne', 'Orthopedic Surgery', 'DEPT-ORT', 'Available', 16, '+1-555-0501'],
+    ['DOC-609', 'Dr. Shashi Kiran', 'General Medicine & Infectious Diseases', 'DEPT-GEN', 'Available', 14, '+91-98450-10609'],
+    ['DOC-610', 'Dr. Vineeth', 'Orthopedics, Spine & Sports Medicine', 'DEPT-ORT', 'Available', 15, '+91-98450-10610'],
   ];
   for (const row of doctors) insertDoc.run(...row);
 
@@ -269,12 +275,12 @@ function seedHospitalDatabase(): void {
     'INSERT INTO QueueTokens (token_id, token_number, patient_id, department_id, doctor_id, priority_rank, priority_label, status, estimated_wait_minutes, issued_at, called_at, completed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
   );
   const seedTokens: Array<[string, string, string, string, string | null, number, string, string, number, string, string | null, string | null]> = [
-    ['TOK-101', 'EMG-101', 'PAT-2026-1001', 'DEPT-EMG', 'DOC-101', 1, 'Emergency', 'Serving', 0, isoNow(-42), isoNow(-40), null],
-    ['TOK-102', 'EMG-102', 'PAT-2026-1002', 'DEPT-EMG', 'DOC-102', 1, 'Emergency', 'Waiting', 0, isoNow(-8), null, null],
-    ['TOK-103', 'CRD-103', 'PAT-2026-1003', 'DEPT-CRD', 'DOC-201', 2, 'Urgent', 'Serving', 0, isoNow(-35), isoNow(-15), null],
+    ['TOK-101', 'EMG-101', 'PAT-2026-1001', 'DEPT-EMG', 'DOC-609', 1, 'Emergency', 'Serving', 0, isoNow(-42), isoNow(-40), null],
+    ['TOK-102', 'EMG-102', 'PAT-2026-1002', 'DEPT-EMG', null, 1, 'Emergency', 'Waiting', 0, isoNow(-8), null, null],
+    ['TOK-103', 'CRD-103', 'PAT-2026-1003', 'DEPT-CRD', 'DOC-609', 2, 'Urgent', 'Serving', 0, isoNow(-35), isoNow(-15), null],
     ['TOK-104', 'CRD-104', 'PAT-2026-1004', 'DEPT-CRD', null, 2, 'Urgent', 'Waiting', 9, isoNow(-22), null, null],
     ['TOK-105', 'CRD-105', 'PAT-2026-1015', 'DEPT-CRD', null, 3, 'Normal', 'Waiting', 18, isoNow(-9), null, null],
-    ['TOK-106', 'GEN-106', 'PAT-2026-1005', 'DEPT-GEN', 'DOC-301', 2, 'Urgent', 'Serving', 0, isoNow(-30), isoNow(-12), null],
+    ['TOK-106', 'GEN-106', 'PAT-2026-1005', 'DEPT-GEN', 'DOC-609', 2, 'Urgent', 'Serving', 0, isoNow(-30), isoNow(-12), null],
     ['TOK-107', 'GEN-107', 'PAT-2026-1010', 'DEPT-GEN', null, 2, 'Urgent', 'Waiting', 14, isoNow(-11), null, null],
     ['TOK-108', 'GEN-108', 'PAT-2026-1006', 'DEPT-GEN', null, 3, 'Normal', 'Waiting', 28, isoNow(-28), null, null],
     ['TOK-109', 'GEN-109', 'PAT-2026-1007', 'DEPT-GEN', null, 3, 'Normal', 'Waiting', 42, isoNow(-24), null, null],
@@ -282,17 +288,17 @@ function seedHospitalDatabase(): void {
     ['TOK-111', 'GEN-111', 'PAT-2026-1009', 'DEPT-GEN', null, 3, 'Normal', 'Waiting', 70, isoNow(-15), null, null],
     ['TOK-112', 'GEN-112', 'PAT-2026-1011', 'DEPT-GEN', null, 3, 'Normal', 'Waiting', 84, isoNow(-5), null, null],
     ['TOK-113', 'PED-113', 'PAT-2026-1012', 'DEPT-PED', null, 3, 'Normal', 'Waiting', 14, isoNow(-14), null, null],
-    ['TOK-114', 'ORT-114', 'PAT-2026-1013', 'DEPT-ORT', null, 3, 'Normal', 'Waiting', 16, isoNow(-12), null, null],
+    ['TOK-114', 'ORT-114', 'PAT-2026-1013', 'DEPT-ORT', 'DOC-610', 3, 'Normal', 'Waiting', 15, isoNow(-12), null, null],
     ['TOK-115', 'FTK-115', 'PAT-2026-1014', 'DEPT-FTK', null, 3, 'Normal', 'Waiting', 9, isoNow(-7), null, null],
-    ['TOK-116', 'FTK-116', 'PAT-2026-1016', 'DEPT-FTK', 'DOC-302', 3, 'Normal', 'Completed', 8, isoNow(-150), isoNow(-140), isoNow(-95)],
+    ['TOK-116', 'FTK-116', 'PAT-2026-1016', 'DEPT-FTK', 'DOC-609', 3, 'Normal', 'Completed', 8, isoNow(-150), isoNow(-140), isoNow(-95)],
   ];
   for (const row of seedTokens) insertToken.run(...row);
 
   const insertEmg = db.prepare(
     'INSERT INTO EmergencyRecords (emergency_id, patient_id, severity_score, emergency_code, chief_complaint, arrival_mode, assigned_doctor_id, assigned_bed_id, treatment_stage, notified_staff, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
   );
-  insertEmg.run('EMG-REC-01', 'PAT-2026-1001', 5, 'CODE-CARDIAC', 'Acute substernal chest pain, SpO2 91%', 'EMS Ambulance', 'DOC-101', 'ICU-01', 'In Procedure', 'Dr. Maya Nair · Clara Bennett, RN', isoNow(-42), isoNow(-10));
-  insertEmg.run('EMG-REC-02', 'PAT-2026-1002', 4, 'CODE-RESPIRATORY', 'Severe acute bronchospasm', 'Walk-In Emergency', 'DOC-102', 'BAY-01', 'Stabilizing', 'Dr. Julian Vance · David Chen, RN', isoNow(-8), isoNow(-4));
+  insertEmg.run('EMG-REC-01', 'PAT-2026-1001', 5, 'CODE-CARDIAC', 'Acute substernal chest pain, SpO2 91%', 'EMS Ambulance', 'DOC-609', 'ICU-01', 'In Procedure', 'Dr. Shashi Kiran · Clara Bennett, RN', isoNow(-42), isoNow(-10));
+  insertEmg.run('EMG-REC-02', 'PAT-2026-1002', 4, 'CODE-RESPIRATORY', 'Severe acute bronchospasm', 'Walk-In Emergency', 'DOC-610', 'BAY-01', 'Stabilizing', 'Dr. Vineeth · David Chen, RN', isoNow(-8), isoNow(-4));
 
   const insertBed = db.prepare(
     'INSERT INTO Beds (bed_id, ward_type, department_id, status, patient_id, equipment, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
@@ -318,29 +324,24 @@ function seedHospitalDatabase(): void {
   );
   const today = todayDate(0);
   const tomorrow = todayDate(1);
-  insertAppt.run('APT-501', 'PAT-2026-1015', 'DOC-202', 'DEPT-CRD', today, '10:00', 'Annual cardiac lipid review', 'Confirmed', isoNow(-60));
-  insertAppt.run('APT-502', 'PAT-2026-1012', 'DOC-401', 'DEPT-PED', today, '10:30', 'Pediatric otitis assessment', 'Pending', isoNow(-50));
-  insertAppt.run('APT-503', 'PAT-2026-1013', 'DOC-501', 'DEPT-ORT', today, '11:00', 'Ankle X-ray & stability check', 'Pending', isoNow(-40));
-  insertAppt.run('APT-504', 'PAT-2026-1009', 'DOC-301', 'DEPT-GEN', tomorrow, '09:30', 'HbA1c medication review', 'Pending', isoNow(-30));
+  insertAppt.run('APT-501', 'PAT-2026-1015', 'DOC-609', 'DEPT-GEN', today, '10:00', 'Annual general preventive panel review', 'Confirmed', isoNow(-60));
+  insertAppt.run('APT-502', 'PAT-2026-1013', 'DOC-610', 'DEPT-ORT', today, '11:00', 'Ankle X-ray & stability check', 'Pending', isoNow(-40));
+  insertAppt.run('APT-503', 'PAT-2026-1009', 'DOC-609', 'DEPT-GEN', tomorrow, '09:30', 'HbA1c medication review', 'Pending', isoNow(-30));
 
   const insertSched = db.prepare(
     'INSERT INTO StaffSchedules (schedule_id, staff_id, staff_role, department_id, shift_date, start_time, end_time, is_available) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
   );
-  insertSched.run('SCH-01', 'DOC-101', 'Doctor', 'DEPT-EMG', today, '07:00', '15:00', 1);
-  insertSched.run('SCH-02', 'DOC-102', 'Doctor', 'DEPT-EMG', today, '08:00', '16:00', 1);
-  insertSched.run('SCH-03', 'DOC-201', 'Doctor', 'DEPT-CRD', today, '08:00', '16:00', 1);
-  insertSched.run('SCH-04', 'DOC-202', 'Doctor', 'DEPT-CRD', today, '09:00', '17:00', 1);
-  insertSched.run('SCH-05', 'DOC-301', 'Doctor', 'DEPT-GEN', today, '08:00', '16:00', 1);
-  insertSched.run('SCH-06', 'DOC-302', 'Doctor', 'DEPT-FTK', today, '08:00', '16:00', 1);
+  insertSched.run('SCH-01', 'DOC-609', 'Doctor', 'DEPT-GEN', today, '09:00', '17:00', 1);
+  insertSched.run('SCH-02', 'DOC-610', 'Doctor', 'DEPT-ORT', today, '09:00', '17:00', 1);
   insertSched.run('SCH-07', 'NRS-01', 'Nurse', 'DEPT-EMG', today, '07:00', '15:00', 1);
   insertSched.run('SCH-08', 'NRS-04', 'Nurse', 'DEPT-GEN', today, '14:00', '22:00', 1);
 
   const insertVisit = db.prepare(
     'INSERT INTO PatientVisits (visit_id, patient_id, department_id, doctor_id, triage_level, wait_minutes, consult_minutes, visit_date, outcome) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
   );
-  insertVisit.run('VIS-01', 'PAT-2026-1016', 'DEPT-FTK', 'DOC-302', 'Normal', 8, 11, today, 'Discharged');
-  insertVisit.run('VIS-02', 'PAT-2026-1001', 'DEPT-EMG', 'DOC-101', 'Emergency', 2, 34, today, 'Admitted to ICU');
-  insertVisit.run('VIS-03', 'PAT-2026-1003', 'DEPT-CRD', 'DOC-201', 'Urgent', 14, 22, todayDate(-1), 'Observation');
+  insertVisit.run('VIS-01', 'PAT-2026-1016', 'DEPT-GEN', 'DOC-609', 'Normal', 8, 11, today, 'Discharged');
+  insertVisit.run('VIS-02', 'PAT-2026-1001', 'DEPT-EMG', 'DOC-609', 'Emergency', 2, 34, today, 'Admitted to ICU');
+  insertVisit.run('VIS-03', 'PAT-2026-1013', 'DEPT-ORT', 'DOC-610', 'Urgent', 14, 22, todayDate(-1), 'Observation');
 
   const insertStat = db.prepare(
     'INSERT INTO CrowdStatistics (department_id, recorded_hour, recorded_date, patient_count, avg_wait_minutes, crowd_level) VALUES (?, ?, ?, ?, ?, ?)'
@@ -523,16 +524,33 @@ function predictFromTrainedModel(
   };
 }
 
+const scryptAsync = promisify(crypto.scrypt);
+
 function hashPasscode(passcode: string): string {
   const salt = crypto.randomBytes(16).toString('hex');
   const derived = crypto.scryptSync(passcode, salt, 64).toString('hex');
   return `${salt}:${derived}`;
 }
 
+async function hashPasscodeAsync(passcode: string): Promise<string> {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = (await scryptAsync(passcode, salt, 64)) as Buffer;
+  return `${salt}:${derived.toString('hex')}`;
+}
+
 function verifyPasscodeHash(passcode: string, stored: string): boolean {
   const [salt, hex] = stored.split(':');
   if (!salt || !hex) return false;
   const derived = crypto.scryptSync(passcode, salt, 64);
+  const storedBuf = Buffer.from(hex, 'hex');
+  if (derived.length !== storedBuf.length) return false;
+  return crypto.timingSafeEqual(derived, storedBuf);
+}
+
+async function verifyPasscodeHashAsync(passcode: string, stored: string): Promise<boolean> {
+  const [salt, hex] = stored.split(':');
+  if (!salt || !hex) return false;
+  const derived = (await scryptAsync(passcode, salt, 64)) as Buffer;
   const storedBuf = Buffer.from(hex, 'hex');
   if (derived.length !== storedBuf.length) return false;
   return crypto.timingSafeEqual(derived, storedBuf);
@@ -568,7 +586,7 @@ function verifySessionToken(token: string): { sub: string; exp: number; role?: s
     };
     if (!parsed.exp || Date.now() > parsed.exp) return null;
     if (parsed.role && parsed.role !== 'admin') return null;
-    return { sub: parsed.sub || parsed.fullName || 'Hospital Admin', exp: parsed.exp, role: parsed.role };
+    return { sub: parsed.sub || parsed.fullName || 'Head-Coordinator', exp: parsed.exp, role: parsed.role };
   } catch {
     return null;
   }
@@ -925,12 +943,18 @@ function buildDashboardSnapshot() {
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '5mb' }));
+  app.use('/src/assets/images', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    next();
+  });
 
   initializeAndRegisterHospitalRoutes(app, db, {
     isoNow,
     todayDate,
     hashPassword: hashPasscode,
+    hashPasswordAsync: hashPasscodeAsync,
     verifyPassword: verifyPasscodeHash,
+    verifyPasswordAsync: verifyPasscodeHashAsync,
     recalculateDepartmentWaitTimes,
     buildDashboardSnapshot,
     sessionSecret: SESSION_SECRET,
@@ -960,12 +984,12 @@ async function startServer() {
     }
     const hash = hashPasscode(passcode);
     db.prepare('INSERT INTO AdminConfig (id, admin_name, passcode_hash, claimed_at) VALUES (1, ?, ?, ?)').run(
-      adminName || 'Hospital Admin',
+      adminName || 'Head-Coordinator',
       hash,
       isoNow()
     );
-    const token = signSessionToken(adminName || 'Hospital Admin');
-    res.json({ token, adminName: adminName || 'Hospital Admin' });
+    const token = signSessionToken(adminName || 'Head-Coordinator');
+    res.json({ token, adminName: adminName || 'Head-Coordinator' });
   });
 
   app.post('/api/auth/login', (req, res) => {
@@ -973,11 +997,11 @@ async function startServer() {
     const envPasscode = (process.env.ADMIN_PASSCODE || '').trim();
     if (envPasscode) {
       if (!constantTimeStringEqual(passcode, envPasscode)) {
-        res.status(401).json({ error: 'Invalid administrator passcode.' });
+        res.status(401).json({ error: 'Invalid Head-Coordinator passcode.' });
         return;
       }
-      const token = signSessionToken('Hospital Admin');
-      res.json({ token, adminName: 'Hospital Admin' });
+      const token = signSessionToken('Head-Coordinator');
+      res.json({ token, adminName: 'Head-Coordinator' });
       return;
     }
 
@@ -1291,20 +1315,41 @@ async function startServer() {
       res.status(400).json({ error: 'Patient, doctor, department, date, and time slot are required.' });
       return;
     }
+    const dateStr = String(appointment_date).trim();
+    const slotStr = String(time_slot).trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(slotStr)) {
+      res.status(400).json({ error: 'Valid date (YYYY-MM-DD) and time slot (HH:MM) are required.' });
+      return;
+    }
+    const todayStr = todayDate(0);
+    const nowHHMM = isoNow().slice(11, 16);
+    if (dateStr < todayStr || (dateStr === todayStr && slotStr <= nowHHMM)) {
+      res.status(409).json({ error: `Cannot book past date or elapsed time slot (${dateStr} ${slotStr}).` });
+      return;
+    }
     const conflict = db
       .prepare(
         "SELECT appointment_id FROM Appointments WHERE doctor_id = ? AND appointment_date = ? AND time_slot = ? AND status IN ('Pending', 'Confirmed')"
       )
-      .get(doctor_id, appointment_date, time_slot);
+      .get(doctor_id, dateStr, slotStr);
     if (conflict) {
-      res.status(409).json({ error: `Double-booking prevented: selected doctor already booked at ${appointment_date} ${time_slot}.` });
+      res.status(409).json({ error: `Double-booking prevented: selected doctor already booked at ${dateStr} ${slotStr}.` });
+      return;
+    }
+    const patientConflict = db
+      .prepare(
+        "SELECT appointment_id FROM Appointments WHERE patient_id = ? AND appointment_date = ? AND time_slot = ? AND status IN ('Pending', 'Confirmed')"
+      )
+      .get(patient_id, dateStr, slotStr);
+    if (patientConflict) {
+      res.status(409).json({ error: `Double-booking prevented: patient already has an appointment at ${dateStr} ${slotStr}.` });
       return;
     }
     const appointment_id = `APT-${Math.floor(100 + Math.random() * 900)}-${crypto.randomUUID().slice(0, 3).toUpperCase()}`;
     db.prepare(
       `INSERT INTO Appointments (appointment_id, patient_id, doctor_id, department_id, appointment_date, time_slot, reason, status, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, 'Pending', ?)`
-    ).run(appointment_id, patient_id, doctor_id, department_id, appointment_date, time_slot, String(reason || 'Clinical Consultation'), isoNow());
+    ).run(appointment_id, patient_id, doctor_id, department_id, dateStr, slotStr, String(reason || 'Clinical Consultation'), isoNow());
     res.status(201).json({ appointment_id });
   });
 
@@ -1318,18 +1363,39 @@ async function startServer() {
     }
     const { status, appointment_date, time_slot } = req.body || {};
     if (appointment_date && time_slot) {
+      const dateStr = String(appointment_date).trim();
+      const slotStr = String(time_slot).trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(slotStr)) {
+        res.status(400).json({ error: 'Valid date (YYYY-MM-DD) and time slot (HH:MM) are required.' });
+        return;
+      }
+      const todayStr = todayDate(0);
+      const nowHHMM = isoNow().slice(11, 16);
+      if (dateStr < todayStr || (dateStr === todayStr && slotStr <= nowHHMM)) {
+        res.status(409).json({ error: `Cannot reschedule to a past date or elapsed slot (${dateStr} ${slotStr}).` });
+        return;
+      }
       const conflict = db
         .prepare(
           "SELECT appointment_id FROM Appointments WHERE doctor_id = ? AND appointment_date = ? AND time_slot = ? AND status IN ('Pending', 'Confirmed') AND appointment_id != ?"
         )
-        .get(appt.doctor_id, appointment_date, time_slot, appt.appointment_id);
+        .get(appt.doctor_id, dateStr, slotStr, appt.appointment_id);
       if (conflict) {
-        res.status(409).json({ error: `Cannot reschedule: ${appointment_date} ${time_slot} is already occupied.` });
+        res.status(409).json({ error: `Cannot reschedule: ${dateStr} ${slotStr} is already occupied.` });
+        return;
+      }
+      const patientConflict = db
+        .prepare(
+          "SELECT appointment_id FROM Appointments WHERE patient_id = ? AND appointment_date = ? AND time_slot = ? AND status IN ('Pending', 'Confirmed') AND appointment_id != ?"
+        )
+        .get(appt.patient_id, dateStr, slotStr, appt.appointment_id);
+      if (patientConflict) {
+        res.status(409).json({ error: `Cannot reschedule: patient already has an appointment at ${dateStr} ${slotStr}.` });
         return;
       }
       db.prepare('UPDATE Appointments SET appointment_date = ?, time_slot = ? WHERE appointment_id = ?').run(
-        appointment_date,
-        time_slot,
+        dateStr,
+        slotStr,
         appt.appointment_id
       );
     }

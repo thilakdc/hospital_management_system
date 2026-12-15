@@ -147,7 +147,7 @@ export function FirebaseAuthProvider({ children }: { children: React.ReactNode }
           setNeedsPatientOnboarding(false);
         } else {
           setRole(null);
-          setAuthError('Doctor directory profile missing. Contact Hospital Administrator.');
+          setAuthError('Doctor directory profile missing. Contact Head-Coordinator.');
         }
       } else if (roleDoc?.role === 'patient') {
         setRole('patient');
@@ -203,7 +203,7 @@ export function FirebaseAuthProvider({ children }: { children: React.ReactNode }
       }
       if (roleDoc?.role === 'admin' || cred.user.email === ADMIN_EMAIL) {
         await signOut(auth);
-        throw new Error('Administrator accounts must sign in through the Hospital Admin portal.');
+        throw new Error('Coordinator accounts must sign in through the Head-Coordinator portal.');
       }
       await resolveUserSession(cred.user);
     } catch (err) {
@@ -340,7 +340,7 @@ export function FirebaseAuthProvider({ children }: { children: React.ReactNode }
       if (roleDoc?.role !== 'doctor' || !docProf) {
         await signOut(auth);
         throw new Error(
-          'Access denied: This account is not registered as an authorized hospital doctor. Only Hospital Administrators can issue doctor accounts.'
+          'Access denied: This account is not registered as an authorized hospital doctor. Only Head-Coordinators can issue doctor accounts.'
         );
       }
       setRole('doctor');

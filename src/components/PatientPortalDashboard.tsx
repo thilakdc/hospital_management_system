@@ -7,10 +7,13 @@ import {
   CalendarPlus,
   CheckCircle2,
   Clock,
+  ExternalLink,
   FileText,
+  KeyRound,
   LayoutDashboard,
   Loader2,
   LogOut,
+  Mail,
   MapPin,
   Menu,
   Phone,
@@ -55,13 +58,29 @@ function getTodayDateString(): string {
   return `${y}-${m}-${d}`;
 }
 
+function getTomorrowDateString(): string {
+  const now = new Date();
+  now.setDate(now.getDate() + 1);
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ onNotify }) => {
-  const { sessionUser, logout } = useRoleAuth();
+  const { sessionUser, consumeInitialOverview, logout } = useRoleAuth();
+
+  const initialOverviewRef = useRef<PatientOverviewResponse | null>(undefined as never);
+  if (initialOverviewRef.current === undefined) {
+    initialOverviewRef.current = consumeInitialOverview<PatientOverviewResponse>('patient');
+  }
 
   const [activeTab, setActiveTab] = useState<PatientTab>('overview');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [overview, setOverview] = useState<PatientOverviewResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [overview, setOverview] = useState<PatientOverviewResponse | null>(
+    () => initialOverviewRef.current
+  );
+  const [loading, setLoading] = useState(() => !initialOverviewRef.current);
   const [busyAction, setBusyAction] = useState(false);
 
   // Doctor filter
@@ -107,14 +126,20 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
   const [profileMedicalHistory, setProfileMedicalHistory] = useState('');
   const [profileHydrated, setProfileHydrated] = useState(false);
 
+  // Account security (Gmail password reset link)
+  const [passwordLinkLoading, setPasswordLinkLoading] = useState(false);
+  const [passwordLinkInfo, setPasswordLinkInfo] = useState<{
+    email: string;
+    resetUrl: string;
+    gmailLink: string;
+    expiresAt: string;
+  } | null>(null);
+
   const pendingSlotRef = useRef<string | null>(null);
   const pendingConsumedRef = useRef(false);
 
-  const fetchOverview = useCallback(async () => {
-    try {
-      const data = await roleHospitalApi.getPatientOverview();
-      setOverview(data);
-
+  const hydrateFromOverview = useCallback(
+    (data: PatientOverviewResponse) => {
       if (!profileHydrated && data.patient) {
         setProfileFullName(data.patient.full_name || '');
         setProfileAge(Number(data.patient.age) || 30);
@@ -158,23 +183,38 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
       if (!selectedDoctorId && data.doctors.length > 0) {
         setSelectedDoctorId(data.doctors[0].doctor_id);
       }
+    },
+    [profileHydrated, selectedDoctorId]
+  );
+
+  const fetchOverview = useCallback(async () => {
+    try {
+      const data = await roleHospitalApi.getPatientOverview();
+      setOverview(data);
+      hydrateFromOverview(data);
     } catch (err) {
       onNotify('error', err instanceof Error ? err.message : 'Unable to load patient dashboard.');
     } finally {
       setLoading(false);
     }
-  }, [onNotify, profileHydrated, selectedDoctorId]);
+  }, [hydrateFromOverview, onNotify]);
 
   useEffect(() => {
-    fetchOverview();
+    if (initialOverviewRef.current) {
+      hydrateFromOverview(initialOverviewRef.current);
+      initialOverviewRef.current = null;
+    } else {
+      fetchOverview();
+    }
     const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
       roleHospitalApi
         .getPatientOverview()
         .then(setOverview)
         .catch(() => {});
     }, 10000);
     return () => clearInterval(timer);
-  }, [fetchOverview]);
+  }, [fetchOverview, hydrateFromOverview]);
 
   const loadDoctorSlots = useCallback(async (doctorId: string, date: string) => {
     if (!doctorId || !date) return;
@@ -365,6 +405,24 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
     }
   }
 
+  async function handleRequestPasswordLink() {
+    setPasswordLinkLoading(true);
+    try {
+      const res = await roleHospitalApi.requestPasswordLink();
+      setPasswordLinkInfo({
+        email: res.email,
+        resetUrl: res.resetUrl,
+        gmailLink: res.gmailLink,
+        expiresAt: res.expiresAt,
+      });
+      onNotify('success', `Password reset link generated for ${res.email}.`);
+    } catch (err) {
+      onNotify('error', err instanceof Error ? err.message : 'Unable to generate Gmail password link.');
+    } finally {
+      setPasswordLinkLoading(false);
+    }
+  }
+
   const upcomingAppointments = useMemo(
     () =>
       (overview?.appointments ?? []).filter(
@@ -423,7 +481,18 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
   const activeNav = navItems.find((n) => n.id === activeTab) ?? navItems[0];
 
   return (
-    <div className="flex min-h-screen bg-[#F4FAFD] text-[#183247] transition-colors dark:bg-slate-950 dark:text-slate-100">
+    <div className="relative isolate flex min-h-screen bg-[#F4FAFD] text-[#183247] transition-colors dark:bg-slate-950 dark:text-slate-100">
+      <img
+        src="/src/assets/images/clinical_portal_backdrop_1797337970683.jpg"
+        alt=""
+        aria-hidden="true"
+        referrerPolicy="no-referrer"
+        className="pointer-events-none fixed inset-0 -z-20 h-full w-full object-cover opacity-20 dark:opacity-15"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 -z-10 bg-[#F4FAFD]/84 backdrop-blur-[1px] dark:bg-slate-950/90"
+      />
       {mobileNavOpen && (
         <div
           className="fixed inset-0 z-30 bg-[#183247]/45 backdrop-blur-[1px] lg:hidden"
@@ -534,7 +603,7 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-[#D5ECF7] bg-white px-5 lg:px-8 dark:border-slate-800 dark:bg-slate-900">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-[#D5ECF7] bg-white/95 backdrop-blur-xs px-5 lg:px-8 dark:border-slate-800 dark:bg-slate-900/95">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -1074,36 +1143,57 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
                       </div>
 
                       {!isDayAvailable ? (
-                        <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300">
-                          This physician is not scheduled for clinical duty on {selectedDate}. Please choose another date.
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300">
+                          <span>This physician is not scheduled for clinical duty on {selectedDate}. Please choose another date.</span>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedDate(getTomorrowDateString())}
+                            className="rounded-md bg-amber-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-amber-800 whitespace-nowrap"
+                          >
+                            Check Tomorrow →
+                          </button>
                         </div>
                       ) : (
-                        <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6">
-                          {slotList.map((slot) => {
-                            const isSelected = selectedSlot === slot.time;
-                            return (
+                        <>
+                          {slotList.length > 0 && slotList.every((s) => !s.available) && (
+                            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300">
+                              <span>No open consultation slots remain on {selectedDate}.</span>
                               <button
-                                key={slot.time}
                                 type="button"
-                                disabled={!slot.available}
-                                title={slot.available ? 'Available slot' : slot.reason || 'Unavailable'}
-                                onClick={() => setSelectedSlot(slot.time)}
-                                className={`rounded-lg border px-2.5 py-2 text-center font-mono text-xs font-semibold tabular-nums transition-colors ${
-                                  !slot.available
-                                    ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 line-through dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-600'
-                                    : isSelected
-                                      ? 'border-sky-600 bg-gradient-to-r from-sky-600 to-teal-600 text-white shadow-xs'
-                                      : 'border-teal-200 bg-teal-50/70 text-teal-800 hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/40 dark:text-teal-300 dark:hover:bg-teal-900/50'
-                                }`}
+                                onClick={() => setSelectedDate(getTomorrowDateString())}
+                                className="rounded-md bg-amber-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-amber-800 whitespace-nowrap"
                               >
-                                <div>{slot.time}</div>
-                                <div className="mt-0.5 font-sans text-[10px] font-normal">
-                                  {slot.available ? 'Open' : slot.reason || 'Booked'}
-                                </div>
+                                View Tomorrow →
                               </button>
-                            );
-                          })}
-                        </div>
+                            </div>
+                          )}
+                          <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6">
+                            {slotList.map((slot) => {
+                              const isSelected = selectedSlot === slot.time;
+                              return (
+                                <button
+                                  key={slot.time}
+                                  type="button"
+                                  disabled={!slot.available}
+                                  title={slot.available ? 'Available slot' : slot.reason || 'Unavailable'}
+                                  onClick={() => setSelectedSlot(slot.time)}
+                                  className={`rounded-lg border px-2.5 py-2 text-center font-mono text-xs font-semibold tabular-nums transition-colors ${
+                                    !slot.available
+                                      ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 line-through dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-600'
+                                      : isSelected
+                                        ? 'border-sky-600 bg-gradient-to-r from-sky-600 to-teal-600 text-white shadow-xs'
+                                        : 'border-teal-200 bg-teal-50/70 text-teal-800 hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/40 dark:text-teal-300 dark:hover:bg-teal-900/50'
+                                  }`}
+                                >
+                                  <div>{slot.time}</div>
+                                  <div className="mt-0.5 font-sans text-[10px] font-normal">
+                                    {slot.available ? 'Open' : slot.reason || 'Booked'}
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </>
                       )}
                     </div>
 
@@ -1385,7 +1475,7 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
                     </div>
                     <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
                       Requests enter immediate triage verification by authorized hospital physicians and are marked{' '}
-                      <span className="font-bold text-red-700 dark:text-red-400">HIGH PRIORITY</span> across Doctor and Admin dashboards.
+                      <span className="font-bold text-red-700 dark:text-red-400">HIGH PRIORITY</span> across Doctor and Head-Coordinator dashboards.
                     </p>
 
                     <form onSubmit={handleEmergencySubmit} className="mt-5 space-y-4">
@@ -1715,6 +1805,57 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
                           </span>
                         </div>
                       </div>
+                    </div>
+
+                    <div className="rounded-2xl border border-[#D5ECF7] bg-white p-5 shadow-xs text-xs space-y-3 dark:border-slate-800 dark:bg-slate-900">
+                      <h3 className="flex items-center gap-2 font-display text-sm font-bold text-[#183247] dark:text-white">
+                        <KeyRound className="h-4 w-4 text-[#075B8E] dark:text-sky-400" />
+                        Change Password via Gmail Link
+                      </h3>
+                      <p className="leading-relaxed text-[#4E6980] dark:text-slate-400">
+                        Generate a single-use password reset link addressed to{' '}
+                        <span className="font-semibold text-[#183247] dark:text-slate-200">
+                          {overview.patient.email}
+                        </span>{' '}
+                        in Gmail.
+                      </p>
+                      <button
+                        type="button"
+                        disabled={passwordLinkLoading}
+                        onClick={handleRequestPasswordLink}
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#075B8E] to-[#12B8A6] px-4 py-2.5 text-xs font-semibold text-white shadow-xs hover:brightness-105 disabled:opacity-60"
+                      >
+                        {passwordLinkLoading ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Mail className="h-3.5 w-3.5" />
+                        )}
+                        {passwordLinkLoading ? 'Generating Link...' : 'Generate Gmail Password Link'}
+                      </button>
+                      {passwordLinkInfo && (
+                        <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-3.5 space-y-2 dark:border-teal-800 dark:bg-teal-950/40">
+                          <div className="font-semibold text-teal-900 dark:text-teal-200">
+                            Verification Link Ready · Expires {passwordLinkInfo.expiresAt.slice(0, 16).replace('T', ' ')}
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            <a
+                              href={passwordLinkInfo.gmailLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-[#075B8E] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#064B76]"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" />
+                              Open Link in Gmail
+                            </a>
+                            <a
+                              href={passwordLinkInfo.resetUrl}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-teal-300 bg-white px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-50 dark:border-teal-700 dark:bg-slate-900 dark:text-teal-300"
+                            >
+                              Open Reset Page
+                            </a>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>

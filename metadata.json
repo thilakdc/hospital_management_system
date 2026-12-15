@@ -1,6 +1,6 @@
 {
   "name": "MedFlow Command",
   "description": "Smart Hospital Crowd Management System with real-time department load monitoring, clinical priority queuing, emergency triage, bed allocation, and modular Python OOP architecture.",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["microphone"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

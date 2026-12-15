@@ -150,7 +150,7 @@ export const AuthPortals: React.FC<AuthPortalsProps> = ({
                 portal === 'admin' ? 'text-sky-700 font-semibold' : 'hover:text-slate-900'
               }`}
             >
-              Hospital Admin
+              Head-Coordinator
             </button>
           </nav>
           <button
@@ -193,7 +193,7 @@ export const AuthPortals: React.FC<AuthPortalsProps> = ({
                   </p>
                 </div>
                 <div>
-                  <h2 className="text-sm font-semibold text-slate-900">Administrator &amp; Crowd Analytics</h2>
+                  <h2 className="text-sm font-semibold text-slate-900">Head-Coordinator &amp; Crowd Analytics</h2>
                   <p className="mt-1 text-xs text-slate-600">
                     Provision authorized doctor accounts, dispatch emergency trauma teams, and run the Python ML crowd forecasting dashboard.
                   </p>
@@ -249,7 +249,7 @@ export const AuthPortals: React.FC<AuthPortalsProps> = ({
                 }`}
               >
                 <ShieldCheck className="h-4 w-4 shrink-0" />
-                Admin Access
+                Head-Coordinator
               </button>
             </div>
 
@@ -539,7 +539,7 @@ export const AuthPortals: React.FC<AuthPortalsProps> = ({
                 <div className="border-b border-slate-100 pb-4">
                   <h2 className="text-lg font-semibold text-slate-900">Authorized Doctor Login</h2>
                   <p className="mt-1 text-xs text-slate-500">
-                    Separate clinical portal for hospital-verified physicians. Doctor accounts are provisioned exclusively by the Hospital Administrator.
+                    Separate clinical portal for hospital-verified physicians. Doctor accounts are provisioned exclusively by the Head-Coordinator.
                   </p>
                 </div>
 
@@ -594,7 +594,7 @@ export const AuthPortals: React.FC<AuthPortalsProps> = ({
                 </form>
 
                 <div className="mt-6 rounded-xl border border-sky-200 bg-sky-50/70 p-4 text-xs text-sky-900">
-                  Self-registration is disabled on the Doctor Portal to prevent unauthorized access to patient medical records. Ask your Hospital Administrator to create your credentials under Admin Access.
+                  Self-registration is disabled on the Doctor Portal to prevent unauthorized access to patient medical records. Ask your Head-Coordinator to create your credentials under Head-Coordinator Access.
                 </div>
               </div>
             )}
@@ -603,18 +603,18 @@ export const AuthPortals: React.FC<AuthPortalsProps> = ({
             {portal === 'admin' && (
               <div className="mt-6 space-y-5">
                 <div className="border-b border-slate-100 pb-4">
-                  <h2 className="text-lg font-semibold text-slate-900">Hospital Administrator Command</h2>
+                  <h2 className="text-lg font-semibold text-slate-900">Head-Coordinator Command</h2>
                   <p className="mt-1 text-xs text-slate-500">
-                    Sign in with your verified administrator Google account to create doctor accounts, seed hospital schedules, dispatch emergencies, and monitor hospital crowd flow.
+                    Sign in with your verified Head-Coordinator Google account to create doctor accounts, seed hospital schedules, dispatch emergencies, and monitor hospital crowd flow.
                   </p>
                 </div>
 
                 <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-5">
                   <h3 className="text-sm font-semibold text-slate-900">
-                    Firebase Administrator Authentication
+                    Firebase Head-Coordinator Authentication
                   </h3>
                   <p className="mt-1 text-xs text-slate-600">
-                    Grants full administrative access to Firestore doctor provisioning, emergency triage dispatch, live queue oversight, and the Python ML Crowd Monitor.
+                    Grants full coordinator access to Firestore doctor provisioning, emergency triage dispatch, live queue oversight, and the Python ML Crowd Monitor.
                   </p>
                   <button
                     type="button"
@@ -623,7 +623,7 @@ export const AuthPortals: React.FC<AuthPortalsProps> = ({
                     className="mt-4 inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 transition-colors"
                   >
                     <ShieldCheck className="h-4 w-4" />
-                    {authBusy ? 'Connecting...' : 'Sign In with Google as Hospital Admin'}
+                    {authBusy ? 'Connecting...' : 'Sign In with Google as Head-Coordinator'}
                   </button>
                 </div>
 

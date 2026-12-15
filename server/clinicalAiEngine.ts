@@ -422,6 +422,28 @@ export function normalizeSpokenOrTypedText(raw: string): string {
     [/\beczemaa\b/g, 'eczema'],
     [/\bpsorasis\b/g, 'psoriasis'],
     [/\bchikenpox\b|\bchicken pox\b/g, 'chickenpox'],
+    [/\bvertgo\b|\bvartigo\b/g, 'vertigo'],
+    [/\bsciatca\b|\bsiatica\b/g, 'sciatica'],
+    [/\bchikungunia\b|\bchikangunya\b|\bchikungunaya\b/g, 'chikungunya'],
+    [/\bthyriod\b|\bthroid\b/g, 'thyroid'],
+    [/\bcholestrol\b|\bcolesterol\b/g, 'cholesterol'],
+    [/\bvitamen\b|\bvitmin\b/g, 'vitamin'],
+    [/\bmigrain\b/g, 'migraine'],
+    [/\bbronchits\b/g, 'bronchitis'],
+    [/\bringwrm\b|\bring worm\b/g, 'ringworm'],
+    [/\bgallstones?\b|\bgall bladder stones?\b/g, 'gallstones'],
+    [/\bappendecitis\b/g, 'appendicitis'],
+    [/\bosteoporisis\b/g, 'osteoporosis'],
+    [/\banaemia\b/g, 'anemia'],
+    [/\bshingels\b/g, 'shingles'],
+    [/\btooth ache\b/g, 'toothache'],
+    [/\bbody pain\b|\bbody pains\b/g, 'body ache'],
+    [/\bblood suger\b/g, 'blood sugar'],
+    [/\bulser\b|\bpeptic ulser\b/g, 'ulcer'],
+    [/\bheat stroke\b/g, 'heatstroke'],
+    [/\bwhooping caugh\b|\bwhooping coff\b/g, 'whooping cough'],
+    [/\balzheimers\b/g, "alzheimer's"],
+    [/\bparkinsons\b/g, "parkinson's"],
   ];
   for (const [pattern, target] of replacements) {
     s = s.replace(pattern, target);
@@ -434,11 +456,13 @@ export function normalizeSpokenOrTypedText(raw: string): string {
 // ---------------------------------------------------------------------------
 function isPureTextbookDefinitionQuery(norm: string): boolean {
   const isQuestionPrefix =
-    /^(what is|what are|define|explain|tell me about|what causes|what does .* mean|how does .* happen)\b/.test(
+    /^(what is|what are|define|explain|tell me about|what causes|causes of|what does .* mean|how does .* happen|symptoms? of|signs? of)\b/.test(
       norm
-    );
+    ) ||
+    (/^[a-z0-9\s'-]{2,42}\s+(?:symptoms?|signs?)[?!.\s]*$/.test(norm) &&
+      !/\b(chest pain|heart attack|stroke|seizure|unconscious|bleeding)\b/.test(norm));
   const hasPersonalOrActiveMarkers =
-    /\b(i am|i'm|i have|ive|i feel|my |having|experiencing|right now|sudden|cannot|can't|won't wake|uncontrolled|bleeding heavily|help me|someone is|my dad|my mom|my child|my friend|collapsed|passed out)\b/.test(
+    /\b(i am|i'm|i have|ive|i feel|my |having|experiencing|right now|sudden|cannot|can't|won't wake|uncontrolled|bleeding heavily|help me|someone is|my dad|my mom|my child|my friend|collapsed|passed out|he has|she has)\b/.test(
       norm
     );
   return isQuestionPrefix && !hasPersonalOrActiveMarkers;
@@ -534,10 +558,10 @@ const MEDICINE_REGEX =
   /\b(paracetamol|acetaminophen|ibuprofen|aspirin|metformin|insulin|amoxicillin|azithromycin|cetirizine|omeprazole|pantoprazole|atorvastatin|amlodipine|losartan|antibiotic|antibiotics|antacid|painkiller|pain reliever|medication|medicine|medicines|tablet|tablets|pill|pills|capsule|syrup|inhaler|dosage|dose|side effect|side effects|over-the-counter|otc|prescription|rx)\b/;
 
 const DISEASE_NOUNS_REGEX =
-  /\b(fever|viral fever|cold|common cold|head cold|dengue|malaria|typhoid|cholera|sepsis|diabetes|hypertension|asthma|migraine|pneumonia|bronchitis|sinusitis|sinus infection|tonsillitis|pharyngitis|allergy|allergies|hay fever|allergic rhinitis|arthritis|osteoarthritis|rheumatoid arthritis|stroke|heart attack|heart disease|coronary|anemia|thyroid|hypothyroidism|hyperthyroidism|tuberculosis|covid|coronavirus|influenza|flu|depression|anxiety|bipolar|schizophrenia|epilepsy|glaucoma|cataract|cataracts|retinoblastoma|melanoma|lymphoma|cancer|tumor|ulcer|gastritis|gerd|acid reflux|gastroenteritis|food poisoning|kidney stone|kidney stones|kidney disease|liver disease|cirrhosis|pancreatitis|appendicitis|cholecystitis|diverticulitis|cholesterol|obesity|pcod|pcos|endometriosis|jaundice|hepatitis|uti|urinary tract infection|eczema|psoriasis|acne|gout|fibromyalgia|osteoporosis|scoliosis|parkinson|alzheimer|sleep apnea|meningitis|measles|mumps|chickenpox|rabies|zika|ebola|conjunctivitis|pink eye|otitis media|ear infection|copd|hypoglycemia|diarrhea|constipation|cystic fibrosis|hemophilia|hemorrhoids|piles|lupus|tourette)\b/;
+  /\b(fever|viral fever|cold|common cold|head cold|dengue|malaria|typhoid|chikungunya|cholera|sepsis|diabetes|hypertension|hypotension|high blood pressure|low blood pressure|asthma|migraine|headache|cough|whooping cough|pertussis|pneumonia|bronchitis|sinusitis|sinus infection|sinus|tonsillitis|pharyngitis|strep throat|laryngitis|allergy|allergies|hay fever|allergic rhinitis|anaphylaxis|arthritis|osteoarthritis|rheumatoid arthritis|stroke|heart attack|heart disease|coronary|arrhythmia|palpitations|atrial fibrillation|dvt|deep vein thrombosis|varicose veins?|anemia|iron deficiency|vitamin d|vitamin b12|b12 deficiency|thyroid|hypothyroidism|hyperthyroidism|tuberculosis|tb|covid|coronavirus|influenza|flu|depression|anxiety|bipolar|schizophrenia|epilepsy|glaucoma|cataract|cataracts|dry eyes?|eye strain|stye|chalazion|retinoblastoma|melanoma|lymphoma|cancer|tumor|ulcer|peptic ulcer|stomach ulcer|gastric ulcer|mouth ulcers?|canker sores?|gastritis|gerd|acid reflux|gastroenteritis|food poisoning|ibs|irritable bowel|gallstones?|kidney stone|kidney stones|kidney disease|kidney infection|pyelonephritis|liver disease|fatty liver|cirrhosis|pancreatitis|appendicitis|cholecystitis|diverticulitis|hernia|cholesterol|hyperlipidemia|obesity|metabolic syndrome|pcod|pcos|polycystic ovary|endometriosis|dysmenorrhea|menstrual cramps|period pain|bph|enlarged prostate|prostate|jaundice|hepatitis|uti|urinary tract infection|eczema|dermatitis|psoriasis|acne|ringworm|fungal infection|tinea|athlete's foot|urticaria|hives|scabies|alopecia|hair fall|hair loss|gout|fibromyalgia|osteoporosis|sciatica|low back pain|lower back pain|slipped disc|herniated disc|cervical spondylosis|spondylosis|neck pain|sprain|muscle strain|plantar fasciitis|heel pain|carpal tunnel|scoliosis|parkinson's?|alzheimer's?|dementia|multiple sclerosis|sleep apnea|insomnia|dehydration|heatstroke|heat exhaustion|meningitis|measles|mumps|chickenpox|shingles|herpes zoster|hand foot and mouth|hfmd|rabies|tetanus|zika|ebola|hiv|aids|conjunctivitis|pink eye|otitis media|ear infection|vertigo|bppv|toothache|dental cavity|gingivitis|copd|hypoglycemia|low blood sugar|diarrhea|constipation|cystic fibrosis|hemophilia|hemorrhoids|piles|lupus|tourette)\b/;
 
 const SYMPTOM_WORDS_REGEX =
-  /\b(headache|fever|cough|fatigue|tired|tiredness|weakness|pain|ache|hurts|hurting|sore|dizzy|dizziness|nausea|vomiting|diarrhea|constipation|rash|itch|itching|swelling|swollen|blurry|blurred|vision|blind|floaters|lump|mass|bleeding|cramp|cramps|feverish|chills|cold|flu|runny nose|stuffy nose|nasal congestion|sneezing|sore throat|phlegm|mucus|wheezing|shortness of breath|breathless|breathing|palpitation|palpitations|numb|numbness|tingling|insomnia|can't sleep|stomach|throat|earache|ear pain|backache|chest|joint|knee|nauseous|sick|unwell|bloating|heartburn|acid reflux|watery eyes)\b/;
+  /\b(headache|fever|cough|fatigue|tired|tiredness|weakness|pain|ache|hurts|hurting|sore|dizzy|dizziness|vertigo|spinning|nausea|vomiting|diarrhea|constipation|rash|itch|itching|hives|swelling|swollen|blurry|blurred|vision|blind|floaters|dry eyes?|eye strain|red eye|stye|lump|mass|bleeding|cramp|cramps|feverish|chills|cold|flu|runny nose|stuffy nose|nasal congestion|sneezing|sore throat|hoarse|phlegm|mucus|wheezing|shortness of breath|breathless|breathing|palpitation|palpitations|numb|numbness|tingling|insomnia|can't sleep|stomach|throat|earache|ear pain|backache|back pain|neck pain|heel pain|toothache|mouth ulcer|chest|joint|knee|nauseous|sick|unwell|bloating|heartburn|acid reflux|watery eyes|hair fall|hair loss|burning urination|painful urination|frequent urination|excessive thirst)\b/;
 
 const GREETING_PATTERNS = [
   /^(hi|hello|hey|namaste|good morning|good afternoon|good evening|greetings|hi there|hello there|hey there)[!.,?\s]*$/,
@@ -673,6 +697,15 @@ export function classifyIntent(params: {
       norm
     ) || /^\s*(?:what is )?\d+\s*[\+\-\*\/]\s*\d+/.test(norm);
 
+  const isStandaloneDiseaseLookup =
+    !hasPersonalSymptomPrefix &&
+    !isExplicitNonMedicalFact &&
+    !/\b(i|i'm|im|my|me|having|experiencing|feel|feeling|hurts|hurting|help|doctor|doctors|specialist|slots?|available|how to|tips)\b/.test(
+      norm
+    ) &&
+    DISEASE_NOUNS_REGEX.test(norm) &&
+    norm.split(' ').length <= 4;
+
   if (
     asksDiseaseSymptoms ||
     (!hasPersonalSymptomPrefix &&
@@ -685,9 +718,7 @@ export function classifyIntent(params: {
           /\b(disease|condition|syndrome|disorder|infection|virus|bacteria|illness|blood pressure|cholesterol)\b/.test(
             norm
           )))) ||
-    (/^(cold|common cold|flu|influenza|covid|covid-19|allergy|allergies|allergic rhinitis|hay fever|sinusitis|bronchitis|tonsillitis|conjunctivitis|pink eye|ear infection|diabetes|hypertension|asthma|migraine|headache|cough|pneumonia|cancer|retinoblastoma|ocular melanoma|stroke|heart disease|dengue|malaria|typhoid|tuberculosis|fever|uti|urinary tract infection|gastritis|acid reflux|gerd|food poisoning|gastroenteritis|diarrhea|constipation|jaundice|hepatitis|anemia|thyroid|arthritis|gout|eczema|psoriasis|acne|chickenpox|measles|mumps|kidney stone|kidney stones|pcos|pcod|hemorrhoids|piles|sleep apnea|copd|hypoglycemia|cataracts|glaucoma|epilepsy|cholera|appendicitis)[?\s]*$/.test(
-      norm
-    ))
+    isStandaloneDiseaseLookup
   ) {
     return 'Disease information';
   }
@@ -901,6 +932,20 @@ function extractSymptomsFromText(norm: string): string[] {
     [/\bbloating\b/, 'bloating'],
     [/\bwatery eyes\b/, 'watery eyes'],
     [/\bburning urination\b|\bpainful urination\b|\bfrequent urination\b/, 'urinary discomfort'],
+    [/\bvertigo\b|\bspinning\b/, 'vertigo / spinning sensation'],
+    [/\bneck pain\b|\bstiff neck\b/, 'neck pain'],
+    [/\bsciatica\b|\bheel pain\b/, 'radiating or orthopedic pain'],
+    [/\btoothache\b/, 'toothache'],
+    [/\bmouth ulcer\b|\bcanker sore\b/, 'mouth ulcer'],
+    [/\bpalpitation\b|\bpalpitations\b|\bfast heartbeat\b/, 'heart palpitations'],
+    [/\btingling\b/, 'tingling'],
+    [/\bhair fall\b|\bhair loss\b/, 'hair fall'],
+    [/\bhoarse\b|\blost voice\b/, 'hoarse voice'],
+    [/\bdry eyes?\b/, 'dry eyes'],
+    [/\beye strain\b/, 'eye strain'],
+    [/\bred eyes?\b/, 'red eye'],
+    [/\bstye\b|\bchalazion\b/, 'eyelid bump / stye'],
+    [/\bhives\b|\bringworm\b/, 'skin rash / hives'],
   ];
   const found: string[] = [];
   for (const [re, label] of known) {
@@ -1063,7 +1108,7 @@ function extractSignals(query: string, profile?: SymptomProfileInput) {
     (profile?.age !== undefined && profile.age < 18) ||
     /\bchild\b|\bbaby\b|\binfant\b|\btoddler\b|\bpediatric\b|\bkid\b/.test(q);
   const isOrtho =
-    /bone|joint|knee|shoulder|spine|back pain|sprain|fracture|arthritis|osteoporosis|scoliosis/.test(q);
+    /bone|joint|knee|shoulder|spine|back pain|backache|sciatica|slipped disc|neck pain|spondylosis|heel pain|plantar|carpal tunnel|sprain|fracture|arthritis|osteoporosis|scoliosis/.test(q);
   const isDiabetes =
     profile?.diabetesConcern === true ||
     /diabet|blood sugar|glucose|a1c|insulin|metformin|ketoacidosis|hypoglycemia|hyperglycemia|excessive thirst/.test(q);
@@ -1079,21 +1124,21 @@ function extractSignals(query: string, profile?: SymptomProfileInput) {
     isCardiacRedFlag ||
     bpHigh ||
     cholHigh ||
-    /heart disease|heart attack|coronary|palpitation|angina|chest tightness|cardiac/.test(q);
+    /heart disease|heart attack|coronary|palpitation|arrhythmia|angina|chest tightness|cardiac/.test(q);
   const isPulmonary =
-    /asthma|bronch|pneumon|copd|lung|wheez|respiratory|shortness of breath/.test(q);
+    /asthma|bronch|pneumon|copd|lung|wheez|respiratory|shortness of breath|whooping cough/.test(q);
   const isDermatology =
-    /\brash\b|\bskin\b|eczema|psoriasis|acne|dermatit|hives|\bitch/.test(q);
+    /\brash\b|\bskin\b|eczema|psoriasis|acne|dermatit|hives|urticaria|ringworm|fungal|scabies|hair fall|hair loss|alopecia|\bitch/.test(q);
   const isGastro =
-    /stomach|abdom|nausea|vomit|ulcer|gastri|liver|bowel|diarrhea|reflux|gerd|indigestion/.test(q);
+    /stomach|abdom|nausea|vomit|ulcer|gastri|liver|fatty liver|gallstone|pancreati|bowel|ibs|diarrhea|constipation|bloating|reflux|gerd|indigestion|hernia/.test(q);
   const isHeadacheOrNeuro =
-    /headache|migraine|dizziness|dizzy|vertigo/.test(q);
+    /headache|migraine|dizziness|dizzy|vertigo|tingling|parkinson|alzheimer|dementia|fibromyalgia/.test(q);
   const isColdOrUpperResp =
-    /\b(cold|common cold|runny nose|stuffy nose|nasal congestion|sneezing|sore throat|sinus|sinusitis|tonsillitis|allergic rhinitis|hay fever|allergy|flu|influenza|phlegm)\b/.test(q);
+    /\b(cold|common cold|runny nose|stuffy nose|nasal congestion|sneezing|sore throat|sinus|sinusitis|tonsillitis|laryngitis|hoarse|allergic rhinitis|hay fever|allergy|flu|influenza|phlegm|viral fever|chikungunya|dengue|typhoid|malaria)\b/.test(q);
   const isEntOrEyeMinor =
-    /\b(ear pain|earache|ear infection|otitis|pink eye|conjunctivitis|red eye|watery eyes)\b/.test(q);
+    /\b(ear pain|earache|ear infection|otitis|pink eye|conjunctivitis|red eye|watery eyes|dry eyes?|stye|eye strain|toothache|mouth ulcer)\b/.test(q);
   const isUrinary =
-    /\b(uti|urinary|burning urination|painful urination|frequent urination)\b/.test(q);
+    /\b(uti|urinary|burning urination|painful urination|frequent urination|kidney stone|kidney infection|prostate)\b/.test(q);
 
   return {
     fever,
@@ -1749,6 +1794,545 @@ const CURATED_DISEASE_KNOWLEDGE: DiseaseGuideEntry[] = [
     whenToSeeDoctor:
       'Work with a neurologist on anti-seizure treatment; call 112 immediately if a seizure lasts over 5 minutes, breathing does not resume, or injury occurs.',
   },
+  {
+    keywords: /\bviral fever\b/,
+    title: 'Viral Fever',
+    overview:
+      'Viral fever is a general rise in body temperature caused by common seasonal or airborne viral infections.',
+    symptoms:
+      'Fever (typically 100°F–103°F), chills, body and muscle aches, headache, fatigue, sore throat, mild nasal congestion, and poor appetite.',
+    causes: 'Seasonal respiratory or enteroviral infections transmitted through droplets or close contact.',
+    whenToSeeDoctor:
+      'Rest, stay hydrated, and consult a doctor if fever lasts beyond 3 days, spikes above 103°F (39.4°C), or comes with rash, severe headache, vomiting, or breathlessness.',
+  },
+  {
+    keywords: /\bchikungunya\b/,
+    title: 'Chikungunya',
+    overview:
+      'Chikungunya is a mosquito-borne viral illness known for causing sudden fever alongside intense, lingering joint pain.',
+    symptoms:
+      'Sudden high fever, severe symmetric joint pain and swelling (hands, wrists, ankles, knees), muscle aches, headache, fatigue, and rash.',
+    causes: 'Bite of infected Aedes mosquitoes.',
+    whenToSeeDoctor:
+      'Consult a physician for blood testing to distinguish chikungunya from dengue before taking painkillers (especially NSAIDs/aspirin).',
+  },
+  {
+    keywords: /\bwhooping cough\b|\bpertussis\b/,
+    title: 'Whooping Cough (Pertussis)',
+    overview:
+      'Whooping cough is a contagious bacterial respiratory infection causing severe, uncontrollable coughing fits.',
+    symptoms:
+      'Starts like a mild cold with runny nose and mild fever, followed by prolonged coughing bursts ending in a high-pitched "whoop" inhale, vomiting after coughing, and exhaustion.',
+    causes: 'Bordetella pertussis bacteria spread by coughing or sneezing; preventable with DTaP/Tdap vaccination.',
+    whenToSeeDoctor:
+      'See a doctor promptly for antibiotics and isolation guidance; seek emergency care (112) immediately if an infant turns bluish or pauses breathing.',
+  },
+  {
+    keywords: /\bshingles\b|\bherpes zoster\b/,
+    title: 'Shingles (Herpes Zoster)',
+    overview:
+      'Shingles is a reactivation of the chickenpox virus along a nerve path, causing a painful localized blistering rash.',
+    symptoms:
+      'Burning, tingling, or sharp nerve pain on one side of the body or face followed within days by a band of red fluid-filled blisters, itching, and mild fever.',
+    causes: 'Reactivation of dormant varicella-zoster virus triggered by aging, stress, or lowered immunity.',
+    whenToSeeDoctor:
+      'See a doctor within 72 hours for antiviral medication (which eases pain and speeds healing)—and urgently if the rash appears near an eye or forehead.',
+  },
+  {
+    keywords: /\bhand foot and mouth\b|\bhfmd\b/,
+    title: 'Hand, Foot, and Mouth Disease (HFMD)',
+    overview:
+      'HFMD is a mild, common contagious viral infection seen especially in young children.',
+    symptoms:
+      'Fever, sore throat, painful mouth sores on the tongue/gums, poor appetite, and flat red spots or small blisters on the palms of hands and soles of feet.',
+    causes: 'Coxsackieviruses and related enteroviruses spread via saliva, stool, or blister fluid.',
+    whenToSeeDoctor:
+      'Ensure cool fluids for hydration and consult a pediatrician if a child refuses fluids, appears drowsy, or fever lasts more than 3 days.',
+  },
+  {
+    keywords: /\bmeningitis\b/,
+    title: 'Meningitis',
+    overview:
+      'Meningitis is serious inflammation of the protective membranes covering the brain and spinal cord.',
+    symptoms:
+      'Sudden high fever, severe headache, stiff neck, nausea or vomiting, sensitivity to bright light, confusion, drowsiness, and sometimes a purplish skin rash.',
+    causes: 'Viral or bacterial infections (such as meningococcal or pneumococcal bacteria).',
+    whenToSeeDoctor:
+      'Suspected meningitis is a medical emergency—go to the nearest Emergency Department or call 112 immediately for fever with stiff neck, confusion, or rash.',
+  },
+  {
+    keywords: /\btetanus\b/,
+    title: 'Tetanus',
+    overview:
+      'Tetanus is a serious bacterial nerve infection often entering through dirty cuts or puncture wounds.',
+    symptoms:
+      'Painful jaw muscle stiffness ("lockjaw"), neck/abdominal rigidity, trouble swallowing, fever, sweating, and painful whole-body muscle spasms.',
+    causes: 'Clostridium tetani spores in soil/dust entering wounds when booster vaccination is overdue.',
+    whenToSeeDoctor:
+      'Seek immediate emergency care (112) for jaw stiffness or spasms; ask a doctor promptly after any deep or contaminated wound if your tetanus booster is over 5–10 years old.',
+  },
+  {
+    keywords: /\brabies\b/,
+    title: 'Rabies (Exposure Prevention)',
+    overview:
+      'Rabies is a fatal viral infection affecting the nervous system—yet 100% preventable with timely post-exposure vaccination.',
+    symptoms:
+      'Early nonspecific fever and tingling at a bite site progressing to anxiety, confusion, swallowing spasms (hydrophobia), and paralysis once symptoms start.',
+    causes: 'Saliva from bites or scratches of infected mammals (such as dogs, cats, monkeys, or bats).',
+    whenToSeeDoctor:
+      'Wash any animal bite or scratch immediately with soap and running water for 15 minutes and go straight to a hospital for rabies vaccine/immunoglobulin without delay.',
+  },
+  {
+    keywords: /\bsepsis\b/,
+    title: 'Sepsis',
+    overview:
+      'Sepsis is a life-threatening emergency in which the body’s extreme response to an infection injures organs and drops blood pressure.',
+    symptoms:
+      'High fever or very low temperature, rapid heartbeat, fast breathing, confusion or extreme sleepiness, shivering, clammy or mottled skin, and low urine output.',
+    causes: 'Severe complications of untreated lung, urinary, abdominal, or skin infections.',
+    whenToSeeDoctor:
+      'Call 112 / 108 or go to the Emergency Department immediately—rapid IV antibiotics and hospital monitoring save lives.',
+  },
+  {
+    keywords: /\bvertigo\b|\bbppv\b/,
+    title: 'Vertigo (Dizziness / BPPV)',
+    overview:
+      'Vertigo creates a false spinning sensation—as though you or the room is moving—most often from an inner-ear balance issue.',
+    symptoms:
+      'Spinning dizziness triggered by turning the head or rolling over in bed, unsteadiness, nausea, vomiting, and involuntary eye flickering (nystagmus).',
+    causes: 'Benign paroxysmal positional vertigo (BPPV inner-ear crystals), inner-ear viral inflammation (vestibular neuritis), migraine, or rarely stroke.',
+    whenToSeeDoctor:
+      'Consult a doctor or ENT/neurology specialist for simple repositioning maneuvers; seek emergency care (112) if spinning comes with slurred speech, double vision, weakness, or fainting.',
+  },
+  {
+    keywords: /\btoothache\b|\bdental cavity\b|\bgingivitis\b/,
+    title: 'Toothache, Cavity & Gum Inflammation',
+    overview:
+      'Toothaches typically signal tooth decay, a cracked filling, exposed tooth nerve, or gum infection.',
+    symptoms:
+      'Sharp or throbbing pain when biting or drinking hot/cold items, swollen red gums, bad breath, foul taste, or cheek/jaw tenderness.',
+    causes: 'Dental cavities (plaque bacteria), gum inflammation (gingivitis), trapped food, or impacted wisdom teeth.',
+    whenToSeeDoctor:
+      'Schedule a dental exam promptly; seek urgent medical care if facial swelling spreads, fever develops, or swallowing/breathing becomes difficult.',
+  },
+  {
+    keywords: /\bmouth ulcers?\b|\bcanker sores?\b/,
+    title: 'Mouth Ulcers (Canker Sores)',
+    overview:
+      'Mouth ulcers are small, shallow, non-contagious painful sores inside the cheeks, lips, or tongue.',
+    symptoms:
+      'Round white or yellow-centered sore with a red border causing stinging pain while eating spicy or acidic foods.',
+    causes: 'Minor accidental cheek bites, stress, acidic foods, vitamin B12/iron/folate deficiency, or viral irritation.',
+    whenToSeeDoctor:
+      'Most heal in 7–14 days; consult a doctor if an ulcer lasts longer than 2 weeks, recurs frequently, or prevents drinking fluids.',
+  },
+  {
+    keywords: /\blaryngitis\b|\bhoarse voice\b/,
+    title: 'Laryngitis (Voice Box Inflammation)',
+    overview:
+      'Laryngitis is swelling of the vocal cords (larynx), causing a hoarse, raspy, or temporarily lost voice.',
+    symptoms:
+      'Hoarse or weak voice, dry tickly throat, mild sore throat, dry cough, and frequent throat clearing.',
+    causes: 'Viral upper respiratory colds, voice overuse/shouting, acid reflux, or dry smoky air.',
+    whenToSeeDoctor:
+      'Rest your voice and stay hydrated; see a doctor if hoarseness lasts more than 2 weeks, or seek emergency care for breathing difficulty or stridor.',
+  },
+  {
+    keywords: /\bdry eyes?\b|\beye strain\b/,
+    title: 'Dry Eye Syndrome & Digital Eye Strain',
+    overview:
+      'Dry eye happens when tear glands do not produce enough quality tears, often worsened by prolonged screen focus.',
+    symptoms:
+      'Burning, stinging, or gritty feeling in the eyes, redness, mild blurry vision that improves with blinking, watery reflex tearing, and tired eyes.',
+    causes: 'Extended computer/phone use (reduced blinking), dry AC air, aging, contact lenses, or certain medications.',
+    whenToSeeDoctor:
+      'Consult an ophthalmologist if lubricating preservative-free drops do not relieve discomfort or if you notice eye pain or persistent blurred vision.',
+  },
+  {
+    keywords: /\bstye\b|\bchalazion\b/,
+    title: 'Stye / Chalazion (Eyelid Bump)',
+    overview:
+      'A stye is a tender red bump near the edge of the eyelid caused by a blocked or infected oil gland.',
+    symptoms:
+      'Swollen, tender, red bump on the upper or lower eyelid, mild watering, and feeling like something is in the eye.',
+    causes: 'Blocked eyelash follicle or oil gland, sometimes linked to rubbing eyes or leftover eye makeup.',
+    whenToSeeDoctor:
+      'Apply clean warm compresses 3–4 times daily (never squeeze it); see a doctor if swelling spreads across the eyelid, vision blurs, or it fails to shrink in a week.',
+  },
+  {
+    keywords: /\bpeptic ulcer\b|\bstomach ulcer\b|\bgastric ulcer\b/,
+    title: 'Peptic (Stomach) Ulcer',
+    overview:
+      'A peptic ulcer is an open sore on the inner lining of the stomach or the upper small intestine.',
+    symptoms:
+      'Gnawing or burning upper abdominal pain (often between meals or at night), bloating, nausea, heartburn, and early fullness.',
+    causes: 'Helicobacter pylori (H. pylori) bacterial infection or frequent use of NSAID painkillers such as ibuprofen or aspirin.',
+    whenToSeeDoctor:
+      'Consult a gastroenterologist for H. pylori testing and acid-suppressing care; call 112 immediately for vomiting blood, coffee-ground vomit, or black tarry stools.',
+  },
+  {
+    keywords: /\bibs\b|\birritable bowel\b/,
+    title: 'Irritable Bowel Syndrome (IBS)',
+    overview:
+      'IBS is a common, chronic functional disorder affecting how the gut nerves and muscles squeeze, without damaging the bowel lining.',
+    symptoms:
+      'Recurrent abdominal cramping or pain linked to bowel movements, bloating, gas, alternating diarrhea and/or constipation, and mucus in stool.',
+    causes: 'Gut-brain sensitivity, stress, prior stomach infections, and trigger foods (such as dairy or high-FODMAP carbs).',
+    whenToSeeDoctor:
+      'See a doctor to confirm IBS and rule out inflammatory bowel disease—especially if you have blood in stool, fever, nighttime diarrhea, or unintended weight loss.',
+  },
+  {
+    keywords: /\bgallstones?\b|\bcholecystitis\b/,
+    title: 'Gallstones / Gallbladder Inflammation',
+    overview:
+      'Gallstones are hardened digestive-fluid deposits formed inside the gallbladder, which can block bile flow and cause pain.',
+    symptoms:
+      'Sudden steady pain in the upper right abdomen or center below the breastbone (often after fatty meals), pain spreading to the right shoulder/back, nausea, and vomiting.',
+    causes: 'Cholesterol or bilirubin imbalances in bile, rapid weight changes, genetics, or gallbladder inflammation (cholecystitis).',
+    whenToSeeDoctor:
+      'Consult a physician for abdominal ultrasound; go to urgent care immediately if pain lasts over a few hours or includes fever, chills, or yellowing eyes/skin.',
+  },
+  {
+    keywords: /\bfatty liver\b|\bnafld\b|\bliver disease\b/,
+    title: 'Fatty Liver Disease',
+    overview:
+      'Fatty liver occurs when excess fat builds up inside liver cells, commonly linked to metabolism or alcohol intake.',
+    symptoms:
+      'Often silent in early stages; may cause mild fatigue or dull fullness in the upper right abdomen.',
+    causes: 'Insulin resistance, Type 2 diabetes, obesity, high triglycerides, or regular alcohol consumption.',
+    whenToSeeDoctor:
+      'Consult a doctor for liver enzyme tests and ultrasound—gradual healthy weight management, exercise, and balanced diet can often reverse early fatty liver.',
+  },
+  {
+    keywords: /\bpancreatitis\b/,
+    title: 'Pancreatitis',
+    overview:
+      'Pancreatitis is inflammation of the pancreas—the organ that makes digestive enzymes and insulin.',
+    symptoms:
+      'Severe upper abdominal pain radiating straight through to the back, worsening after eating, along with nausea, vomiting, fever, and tender abdomen.',
+    causes: 'Gallstones blocking the pancreatic duct, alcohol use, very high triglycerides, or certain medications.',
+    whenToSeeDoctor:
+      'Acute pancreatitis requires prompt hospital evaluation and IV care—seek urgent medical attention for severe upper belly pain radiating to the back.',
+  },
+  {
+    keywords: /\bhernia\b/,
+    title: 'Hernia',
+    overview:
+      'A hernia occurs when an internal organ or fatty tissue pushes through a weak spot in the surrounding muscle wall (commonly groin or navel).',
+    symptoms:
+      'A noticeable soft bulge in the groin or abdomen that enlarges when coughing, standing, or lifting and flattens when lying down, plus aching or heaviness.',
+    causes: 'Muscle wall weakness combined with chronic straining, heavy lifting, coughing, or pregnancy.',
+    whenToSeeDoctor:
+      'Consult a doctor or general surgeon for assessment; go to the ER (112) immediately if the bulge turns hard, red, very painful, cannot be pushed back, or causes vomiting.',
+  },
+  {
+    keywords: /\bsciatica\b|\blow back pain\b|\blower back pain\b|\bslipped disc\b|\bherniated disc\b/,
+    title: 'Sciatica & Lower Back Pain',
+    overview:
+      'Sciatica is nerve pain radiating along the sciatic nerve from the lower back down one leg, often from a bulging disc pressing on the nerve.',
+    symptoms:
+      'Lower back ache, sharp shooting or burning pain down one buttock and leg, numbness or pins-and-needles tingling in the leg/foot, and worsening pain when sitting or coughing.',
+    causes: 'Lumbar slipped (herniated) disc, muscle strain, prolonged poor posture, or spinal narrowing.',
+    whenToSeeDoctor:
+      'Consult an orthopedic specialist if pain lasts over 1–2 weeks; seek EMERGENCY care (112) immediately for sudden leg weakness or loss of bladder/bowel control.',
+  },
+  {
+    keywords: /\bcervical spondylosis\b|\bspondylosis\b|\bneck pain\b/,
+    title: 'Cervical Spondylosis (Neck Pain)',
+    overview:
+      'Cervical spondylosis is age- or posture-related wear and tear of the neck joints and spinal discs.',
+    symptoms:
+      'Neck stiffness and aching, pain spreading to the shoulders or upper back, tension headaches, or tingling/numbness down an arm or fingers.',
+    causes: 'Disc dehydration over time, prolonged forward-head screen posture, or mild bone spurs pressing near nerves.',
+    whenToSeeDoctor:
+      'See an orthopedic specialist for posture/physiotherapy guidance; seek urgent care for arm weakness, walking unsteadiness, or neck pain after an accident.',
+  },
+  {
+    keywords: /\bosteoporosis\b/,
+    title: 'Osteoporosis',
+    overview:
+      'Osteoporosis makes bones gradually thinner, more porous, and easier to fracture even from minor falls.',
+    symptoms:
+      'Usually silent until a fracture occurs (wrist, hip, or spine), sometimes causing gradual height loss or a curved upper back.',
+    causes: 'Aging, post-menopausal estrogen drop, low calcium/vitamin D, lack of weight-bearing exercise, or long-term steroid use.',
+    whenToSeeDoctor:
+      'Ask a doctor about a DEXA bone density scan and safe calcium, vitamin D, and strength plans.',
+  },
+  {
+    keywords: /\bsprain\b|\bmuscle strain\b|\bligament injury\b/,
+    title: 'Muscle Strain & Ligament Sprain',
+    overview:
+      'A sprain stretches or tears tough joint ligaments (often ankle or wrist), while a strain affects muscles or tendons.',
+    symptoms:
+      'Localized pain, swelling, bruising, tenderness, stiffness, and trouble moving or bearing weight on the injured joint.',
+    causes: 'Twisting an ankle, sudden heavy lifting, falls, or sports overextension.',
+    whenToSeeDoctor:
+      'See an orthopedic doctor for X-rays if you cannot walk 4 steps, the joint looks crooked, or swelling worsens after 48 hours.',
+  },
+  {
+    keywords: /\bplantar fasciitis\b|\bheel pain\b/,
+    title: 'Plantar Fasciitis (Heel Pain)',
+    overview:
+      'Plantar fasciitis is irritation of the thick band of tissue running across the bottom of the foot.',
+    symptoms:
+      'Sharp stabbing pain on the underside of the heel—typically worst during your very first steps out of bed in the morning.',
+    causes: 'Long standing on hard floors, unsupportive flat footwear, tight calf muscles, or sudden increases in walking/running.',
+    whenToSeeDoctor:
+      'Gentle calf stretching, cushioned arch support, and ice help most cases; consult an orthopedic doctor if heel pain persists beyond 2–3 weeks.',
+  },
+  {
+    keywords: /\bcarpal tunnel\b/,
+    title: 'Carpal Tunnel Syndrome',
+    overview:
+      'Carpal tunnel syndrome occurs when the median nerve gets compressed inside a narrow passage in the wrist.',
+    symptoms:
+      'Numbness, tingling ("pins and needles"), or burning in the thumb, index, and middle fingers—often waking people up at night—plus weak grip.',
+    causes: 'Repetitive wrist typing/gripping, wrist swelling, diabetes, hypothyroidism, or pregnancy fluid retention.',
+    whenToSeeDoctor:
+      'Consult an orthopedic or neurology doctor early, as wrist splinting and ergonomics prevent lasting nerve weakness.',
+  },
+  {
+    keywords: /\bparkinson'?s?\b/,
+    title: "Parkinson's Disease",
+    overview:
+      "Parkinson's disease is a progressive neurological condition affecting dopamine-producing cells that coordinate smooth movement.",
+    symptoms:
+      'Resting tremor (shaking in a hand or fingers), slowed movement, muscle stiffness, small cramped handwriting, softer voice, and stooped posture/balance difficulty.',
+    causes: 'Gradual loss of dopamine neurons from combined genetic and environmental factors.',
+    whenToSeeDoctor:
+      'Consult a neurologist for accurate movement evaluation and medications that greatly improve daily mobility.',
+  },
+  {
+    keywords: /\balzheimer'?s?\b|\bdementia\b/,
+    title: "Alzheimer's Disease & Dementia",
+    overview:
+      "Dementia describes a decline in memory and thinking that interferes with daily life, with Alzheimer's disease being the most common cause.",
+    symptoms:
+      'Forgetting recent conversations or appointments, repeating questions, misplacing items, confusion with time or familiar routes, and mood or judgment changes.',
+    causes: 'Progressive brain cell changes; treatable look-alikes like vitamin B12 deficiency, thyroid issues, or sleep apnea should always be checked first.',
+    whenToSeeDoctor:
+      'Schedule a neurology or geriatric assessment early to check reversible causes and start supportive care.',
+  },
+  {
+    keywords: /\bfibromyalgia\b/,
+    title: 'Fibromyalgia',
+    overview:
+      'Fibromyalgia is a long-term pain sensitivity condition affecting how the brain and spinal cord amplify normal pain signals.',
+    symptoms:
+      'Widespread dull muscle and soft-tissue aching on both sides of the body, unrefreshing sleep, heavy fatigue, and "fibro fog" (memory/focus trouble).',
+    causes: 'Heightened central nervous system pain processing often triggered after physical trauma, infection, or chronic stress.',
+    whenToSeeDoctor:
+      'Consult a doctor to rule out thyroid, anemia, or autoimmune conditions and build a combined gentle exercise, sleep, and medical plan.',
+  },
+  {
+    keywords: /\bringworm\b|\bfungal infection\b|\btinea\b|\bathlete'?s foot\b/,
+    title: 'Ringworm / Fungal Skin Infection (Tinea)',
+    overview:
+      'Ringworm is a common superficial fungal skin infection—not an actual worm—affecting warm, moist skin areas, feet, or scalp.',
+    symptoms:
+      'Itchy, circular or ring-shaped red/scaly rash with slightly raised edges and clearer skin in the middle, or peeling skin between toes.',
+    causes: 'Dermatophyte fungi caught from damp surfaces, shared towels, gym floors, or pets.',
+    whenToSeeDoctor:
+      'Consult a dermatologist or physician for proper antifungal creams (avoid applying steroid creams on fungal rashes, which make them worse).',
+  },
+  {
+    keywords: /\burticaria\b|\bhives\b/,
+    title: 'Urticaria (Hives)',
+    overview:
+      'Hives are raised, itchy skin welts that appear suddenly when histamine is released into the skin.',
+    symptoms:
+      'Itchy red or skin-colored raised welts of varying sizes that change shape, fade, and reappear over hours.',
+    causes: 'Food or medication allergies, insect stings, viral infections, cold/heat triggers, or stress.',
+    whenToSeeDoctor:
+      'Consult a doctor if hives last over several days; call 112 IMMEDIATELY if hives come with lip/tongue swelling, dizziness, or trouble breathing (anaphylaxis).',
+  },
+  {
+    keywords: /\bscabies\b/,
+    title: 'Scabies',
+    overview:
+      'Scabies is a very itchy, contagious skin condition caused by tiny microscopic mites burrowing into the top layer of skin.',
+    symptoms:
+      'Intense itching (typically much worse at night), tiny pimple-like bumps, and thin burrow lines between fingers, wrists, waist, or armpits.',
+    causes: 'Sarcoptes scabiei mites spread through prolonged close skin-to-skin contact or shared bedding.',
+    whenToSeeDoctor:
+      'See a doctor for prescription medicated skin lotion—household close contacts usually need coordinated treatment and hot-water laundry.',
+  },
+  {
+    keywords: /\balopecia\b|\bhair fall\b|\bhair loss\b/,
+    title: 'Hair Fall / Alopecia',
+    overview:
+      'Excessive hair shedding or thinning has many everyday nutritional, hormonal, and stress-related causes.',
+    symptoms:
+      'Widening hair part, noticeably more hair in drains or on pillows, thinning crown, or smooth round bald patches.',
+    causes: 'Iron, ferritin, vitamin D/B12 deficiency, thyroid imbalance, recent fever/stress (telogen effluvium), PCOS, or hereditary thinning.',
+    whenToSeeDoctor:
+      'Consult a dermatologist or physician to check iron, thyroid, and vitamin levels before starting treatments.',
+  },
+  {
+    keywords: /\banaphylaxis\b|\bsevere allergic reaction\b/,
+    title: 'Anaphylaxis (Severe Allergic Reaction)',
+    overview:
+      'Anaphylaxis is a rapid, life-threatening whole-body allergic reaction that requires emergency adrenaline/epinephrine.',
+    symptoms:
+      'Sudden hives or flushing, swelling of lips, tongue, or throat, hoarse voice, wheezing or trouble breathing, dizziness, drop in blood pressure, and abdominal cramps.',
+    causes: 'Severe reactions to peanuts/shellfish/foods, insect stings, or medications like penicillin.',
+    whenToSeeDoctor:
+      'Anaphylaxis is an immediate emergency—use an epinephrine auto-injector if available and call 112 / 108 right away.',
+  },
+  {
+    keywords: /\bvitamin d deficiency\b|\bvitamin d\b/,
+    title: 'Vitamin D Deficiency',
+    overview:
+      'Vitamin D deficiency happens when the body lacks enough vitamin D to maintain strong bones, muscles, and immune function.',
+    symptoms:
+      'Often subtle; may include deep bone aches (lower back, hips), muscle weakness or cramps, persistent fatigue, and low mood.',
+    causes: 'Limited sunlight exposure, indoor work, darker skin with low sun, or poor dietary absorption.',
+    whenToSeeDoctor:
+      'Ask a doctor for a 25-hydroxy vitamin D blood test so safe dosing can be recommended (excess vitamin D can harm kidneys).',
+  },
+  {
+    keywords: /\bvitamin b12 deficiency\b|\bvitamin b12\b|\bb12 deficiency\b/,
+    title: 'Vitamin B12 Deficiency',
+    overview:
+      'Vitamin B12 is vital for healthy red blood cells, DNA synthesis, and nerve insulation.',
+    symptoms:
+      'Fatigue, pale skin, tingling or numbness ("pins and needles") in hands and feet, sore smooth tongue, memory fog, and dizziness.',
+    causes: 'Strict vegetarian/vegan diet without fortification, poor stomach absorption (pernicious anemia), or long-term metformin/acid-blocker use.',
+    whenToSeeDoctor:
+      'Consult a physician for a B12 and CBC blood test before starting supplements, especially if tingling or balance changes appear.',
+  },
+  {
+    keywords: /\bhigh cholesterol\b|\bhyperlipidemia\b|\bcholesterol\b/,
+    title: 'High Cholesterol (Hyperlipidemia)',
+    overview:
+      'High cholesterol means elevated LDL or triglyceride fats in the blood, which over years can narrow arteries.',
+    symptoms:
+      'Usually causes NO physical symptoms at all and is discovered through a routine fasting lipid profile blood test.',
+    causes: 'High saturated/trans fat diet, low exercise, genetics, diabetes, hypothyroidism, or smoking.',
+    whenToSeeDoctor:
+      'Review a lipid panel with a doctor or cardiologist to determine heart risk and whether diet/exercise or medication is appropriate.',
+  },
+  {
+    keywords: /\bhypotension\b|\blow blood pressure\b/,
+    title: 'Hypotension (Low Blood Pressure)',
+    overview:
+      'Low blood pressure (often under 90/60 mmHg) becomes a concern when it reduces steady blood flow to the brain and organs.',
+    symptoms:
+      'Lightheadedness or dizziness when standing up quickly, blurry vision, cold clammy skin, weakness, nausea, or fainting.',
+    causes: 'Dehydration, blood loss, prolonged standing, sudden posture shifts, or heart/medication effects.',
+    whenToSeeDoctor:
+      'Consult a doctor for repeated dizziness; call 112 immediately if someone faints, looks pale/blue, or has chest pain or confusion.',
+  },
+  {
+    keywords: /\barrhythmia\b|\bpalpitations\b|\batrial fibrillation\b/,
+    title: 'Heart Palpitations & Arrhythmia',
+    overview:
+      'An arrhythmia is an irregular, too-fast, or too-slow heartbeat caused by changes in the heart’s electrical signaling.',
+    symptoms:
+      'Fluttering, racing, pounding, or "skipped" heartbeats, lightheadedness, mild fatigue, or shortness of breath.',
+    causes: 'Stress, excess caffeine, dehydration, thyroid imbalance, electrolyte changes, or underlying cardiac rhythm conditions like atrial fibrillation.',
+    whenToSeeDoctor:
+      'See a cardiologist for an ECG; call 112 / 108 immediately if palpitations come with chest pain, severe breathlessness, or fainting.',
+  },
+  {
+    keywords: /\bdvt\b|\bdeep vein thrombosis\b/,
+    title: 'Deep Vein Thrombosis (DVT)',
+    overview:
+      'DVT is a blood clot that forms inside a deep vein, usually in the lower leg or thigh.',
+    symptoms:
+      'Noticeable swelling in one leg (rarely both), cramping or aching calf pain that worsens when standing/walking, warmth, and reddish or darkened skin.',
+    causes: 'Long flights/immobility, recent surgery, hormone therapy, smoking, or clotting conditions.',
+    whenToSeeDoctor:
+      'DVT needs urgent ultrasound evaluation today; call 112 IMMEDIATELY if leg swelling comes with sudden shortness of breath, sharp chest pain, or coughing blood (possible pulmonary embolism).',
+  },
+  {
+    keywords: /\bvaricose veins?\b/,
+    title: 'Varicose Veins',
+    overview:
+      'Varicose veins are enlarged, twisted surface veins—most often in the legs—when tiny vein valves weaken.',
+    symptoms:
+      'Visible bulging bluish-purple leg veins, heavy aching legs after standing long hours, mild ankle swelling, and itching or muscle cramps.',
+    causes: 'Prolonged standing, family genetics, aging, pregnancy, or excess weight putting pressure on leg veins.',
+    whenToSeeDoctor:
+      'Consult a doctor if legs ache persistently, skin near the ankle darkens/ulcerates, or a vein becomes hard, hot, and painful.',
+  },
+  {
+    keywords: /\bkidney infection\b|\bpyelonephritis\b/,
+    title: 'Kidney Infection (Pyelonephritis)',
+    overview:
+      'A kidney infection is a more serious type of urinary tract infection that spreads upward from the bladder to one or both kidneys.',
+    symptoms:
+      'High fever, shaking chills, deep aching pain in the back, side (flank), or groin, nausea/vomiting, and painful frequent urination.',
+    causes: 'Untreated bladder UTI bacteria (such as E. coli) traveling up the ureters.',
+    whenToSeeDoctor:
+      'Seek prompt medical care—kidney infections require doctor-prescribed antibiotics and sometimes hospital IV treatment if fever or vomiting is severe.',
+  },
+  {
+    keywords: /\bbph\b|\benlarged prostate\b|\bprostate\b/,
+    title: 'Enlarged Prostate (BPH)',
+    overview:
+      'Benign prostatic hyperplasia (BPH) is common non-cancerous prostate gland growth in older men that presses on the urine channel.',
+    symptoms:
+      'Frequent urination (especially waking up at night), weak or interrupted urine stream, trouble starting urination, dribbling, and feeling the bladder is not empty.',
+    causes: 'Natural age-related hormonal shifts around the prostate gland.',
+    whenToSeeDoctor:
+      'Consult a doctor for prostate and urine screening; seek urgent care if you suddenly cannot pass urine at all or see blood in urine.',
+  },
+  {
+    keywords: /\bendometriosis\b|\bmenstrual cramps\b|\bdysmenorrhea\b|\bperiod pain\b/,
+    title: 'Menstrual Cramps (Dysmenorrhea) & Endometriosis',
+    overview:
+      'Menstrual cramps are lower belly aches during periods; endometriosis occurs when tissue similar to the womb lining grows outside the uterus.',
+    symptoms:
+      'Lower abdominal cramping, lower back or pelvic pain, heavy menstrual bleeding, pain during bowel movements/urination during periods, and fatigue.',
+    causes: 'Uterine prostaglandin contractions (primary cramps) or pelvic inflammation/adhesions (endometriosis).',
+    whenToSeeDoctor:
+      'Consult a gynecologist if period pain disrupts daily activities, requires high painkiller doses, or worsens over time.',
+  },
+  {
+    keywords: /\bdehydration\b|\bheatstroke\b|\bheat exhaustion\b/,
+    title: 'Dehydration, Heat Exhaustion & Heatstroke',
+    overview:
+      'Dehydration happens when fluid loss outpaces intake; heatstroke is a severe medical emergency when body temperature rises above 104°F (40°C).',
+    symptoms:
+      'Dehydration / Heat Exhaustion: extreme thirst, dark urine, dry mouth, dizziness, heavy sweating, nausea, and muscle cramps. Heatstroke: very high body heat, confusion, hot flushed skin, rapid pulse, or fainting.',
+    causes: 'Hot humid weather, heavy exertion without water/electrolytes, fever, vomiting, or diarrhea.',
+    whenToSeeDoctor:
+      'Move to cool shade and sip oral rehydration fluids for mild heat exhaustion; call 112 / 108 IMMEDIATELY for confusion, vomiting, or suspected heatstroke.',
+  },
+  {
+    keywords: /\binsomnia\b|\bsleep disorder\b/,
+    title: 'Insomnia & Sleep Disorders',
+    overview:
+      'Insomnia is ongoing difficulty falling asleep, staying asleep, or waking up too early without feeling rested.',
+    symptoms:
+      'Lying awake at night, frequent awakenings, daytime tiredness, irritability, poor concentration, and tension headaches.',
+    causes: 'Stress, irregular sleep schedules, late-day caffeine, bright screens at night, anxiety, depression, or underlying sleep apnea.',
+    whenToSeeDoctor:
+      'Consult a doctor if poor sleep lasts longer than 3–4 weeks or occurs alongside loud snoring and daytime exhaustion.',
+  },
+  {
+    keywords: /\blupus\b|\bsystemic lupus\b/,
+    title: 'Systemic Lupus Erythematosus (Lupus)',
+    overview:
+      'Lupus is a chronic autoimmune condition in which the immune system mistakenly causes inflammation in healthy joints, skin, or organs.',
+    symptoms:
+      'Extreme fatigue, joint pain and swelling, sun sensitivity, fever, hair thinning, and sometimes a butterfly-shaped rash across the cheeks and nose.',
+    causes: 'Complex autoimmune triggers involving genetics, hormones, UV sunlight, and infections.',
+    whenToSeeDoctor:
+      'Consult a physician or rheumatologist if unexplained fatigue, joint swelling, and sun-sensitive rashes persist.',
+  },
+  {
+    keywords: /\bcancer\b|\btumor\b/,
+    title: 'Cancer & Tumor Screening Overview',
+    overview:
+      'Cancer occurs when abnormal cells grow uncontrollably; early detection through screenings dramatically improves outcomes.',
+    symptoms:
+      'Warning signs to get checked include an unexplained lump, persistent cough or hoarseness over 3 weeks, unexplained weight loss, abnormal bleeding, or a changing mole.',
+    causes: 'Genetic mutations influenced by age, tobacco, UV radiation, chronic infections, or family history.',
+    whenToSeeDoctor:
+      'Consult a doctor promptly if you notice any persistent unexplained lump, bleeding, or lasting symptom—early evaluation does not always mean cancer, and catching issues early saves lives.',
+  },
 ];
 
 function extractRequestedTopicTerm(rawQuery: string): string {
@@ -1756,7 +2340,7 @@ function extractRequestedTopicTerm(rawQuery: string): string {
     .replace(/[?!.,]+/g, ' ')
     .trim()
     .replace(
-      /^(?:what are (?:the )?symptoms? of|what is (?:the )?symptoms? of|give me (?:the )?symptoms? of|tell me (?:the )?symptoms? of|show (?:me )?(?:the )?symptoms? of|symptoms? of|signs? of|what causes|causes of|what is|what are|tell me about|explain|define|do you have (?:any |a |an )?(?:data (?:on|for) )?|is there (?:any |a |an )?|are there (?:any )?|check if|is|are|find (?:me )?(?:a |an |the )?|show (?:me )?(?:available |all |data for |data on )?|list (?:all )?|search (?:for )?|look ?up|check (?:data for |data on )?|get (?:data for |data on )?|any)\s+/i,
+      /^(?:what are (?:the )?symptoms? of|what is (?:the )?symptoms? of|give me (?:the )?symptoms? of|tell me (?:the )?symptoms? of|show (?:me )?(?:the )?symptoms? of|symptoms? of|signs? of|what causes|causes of|what is|what are|who is|who are|tell me about|explain|define|do you have (?:any |a |an )?(?:data (?:on|for) )?|is there (?:any |a |an )?|are there (?:any )?|check if|is|are|find (?:me )?(?:a |an |the )?|show (?:me )?(?:available |all |data for |data on )?|list (?:all )?|search (?:for )?|look ?up|check (?:data for |data on )?|get (?:data for |data on )?|any)\s+/i,
       ''
     )
     .trim()
@@ -1769,10 +2353,35 @@ function lookupCuratedOrTrainedDiseaseInfo(
   norm: string,
   artifact: TrainedClinicalArtifact | null
 ): string | null {
+  // Score every curated guide by longest specific phrase match so multi-word terms
+  // like "hay fever", "viral fever", "whooping cough", or "peptic ulcer" NEVER
+  // collide with shorter generic words like "fever", "cough", or "ulcer".
+  let bestGuide: DiseaseGuideEntry | null = null;
+  let bestScore = 0;
+
   for (const guide of CURATED_DISEASE_KNOWLEDGE) {
-    if (guide.keywords.test(norm)) {
-      return `${guide.title}: ${guide.overview}\n\nCommon symptoms: ${guide.symptoms}\n\nCommon causes: ${guide.causes}\n\nWhen to consult a doctor: ${guide.whenToSeeDoctor}`;
+    const flags = guide.keywords.flags.includes('g') ? guide.keywords.flags : `${guide.keywords.flags}g`;
+    const globalRe = new RegExp(guide.keywords.source, flags);
+    const matches = Array.from(norm.matchAll(globalRe));
+    if (matches.length === 0) continue;
+
+    let maxLen = 0;
+    let wordBonus = 0;
+    for (const m of matches) {
+      const text = (m[0] || '').trim();
+      if (text.length > maxLen) maxLen = text.length;
+      const words = text.split(/\s+/).filter(Boolean).length;
+      if (words > 1 && words * 8 > wordBonus) wordBonus = words * 8;
     }
+    const score = maxLen + wordBonus;
+    if (score > bestScore) {
+      bestScore = score;
+      bestGuide = guide;
+    }
+  }
+
+  if (bestGuide) {
+    return `${bestGuide.title}: ${bestGuide.overview}\n\nCommon symptoms: ${bestGuide.symptoms}\n\nCommon causes: ${bestGuide.causes}\n\nWhen to consult a doctor: ${bestGuide.whenToSeeDoctor}`;
   }
 
   // Search all 116 diseases in trained_clinical_model.json
@@ -1831,26 +2440,43 @@ function lookupCuratedOrTrainedDiseaseInfo(
 const SPECIALTY_ALIAS_MAP: Array<[RegExp, string]> = [
   [/\b(cardiolog[a-z]*|heart|cardiac)\b/, 'DEPT-CRD'],
   [/\b(neurolog[a-z]*|neurosurg[a-z]*|brain|stroke|migraine)\b/, 'DEPT-NEU'],
-  [/\b(orthoped[a-z]*|ortho|bone|joint|spine)\b/, 'DEPT-ORT'],
+  [/\b(orthoped[a-z]*|ortho|bone|joint|spine|sciatica)\b/, 'DEPT-ORT'],
   [/\b(pediatr[a-z]*|paediatr[a-z]*|child|kid)\b/, 'DEPT-PED'],
-  [/\b(dermatolog[a-z]*|skin|rash|eczema)\b/, 'DEPT-DER'],
-  [/\b(gastro[a-z]*|stomach|digest[a-z]*|liver)\b/, 'DEPT-GAS'],
+  [/\b(dermatolog[a-z]*|skin|rash|eczema|hair)\b/, 'DEPT-DER'],
+  [/\b(gastro[a-z]*|stomach|digest[a-z]*|liver|ulcer)\b/, 'DEPT-GAS'],
   [/\b(ophthalm[a-z]*|eye|vision|ocular)\b/, 'DEPT-OPH'],
   [/\b(pulmon[a-z]*|lung|respirat[a-z]*|asthma)\b/, 'DEPT-PUL'],
   [/\b(endocrin[a-z]*|diabet[a-z]*|thyroid|hormone)\b/, 'DEPT-END'],
   [/\b(psychiatr[a-z]*|mental|psycholog[a-z]*|counsel[a-z]*)\b/, 'DEPT-PSY'],
   [/\b(oncolog[a-z]*|cancer|tumor)\b/, 'DEPT-ONC'],
   [/\b(emergenc[a-z]*|trauma|er)\b/, 'DEPT-EMG'],
-  [/\b(general medicine|general physician|fever|cold|flu|primary care)\b/, 'DEPT-GEN'],
+  [/\b(general medicine|general physician|internal medicine|fever|cold|flu|primary care)\b/, 'DEPT-GEN'],
   [/\b(general surgery|surgeon|surgery)\b/, 'DEPT-SUR'],
 ];
 
-function isExplicitHospitalDataLookup(rawQuery: string): boolean {
+function matchesKnownDoctorName(norm: string, doctorNames: string[]): boolean {
+  for (const full of doctorNames) {
+    const plain = full.replace(/^Dr\.?\s+/i, '').trim().toLowerCase();
+    if (!plain) continue;
+    if (norm.includes(plain)) return true;
+    const parts = plain.split(/\s+/).filter((p) => p.length >= 5);
+    if (parts.some((p) => new RegExp(`\\b${p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(norm))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isExplicitHospitalDataLookup(rawQuery: string, doctorNames: string[] = []): boolean {
   const norm = normalizeSpokenOrTypedText(rawQuery);
   if (/\b(symptoms? of|signs? of)\b/.test(norm)) return false;
   if (/\b(i have|i am having|my chest|cannot breathe|can't breathe)\b/.test(norm)) return false;
   if (/\b(without asking a doctor|asking a doctor|safe to take|consult a doctor|see a doctor)\b/.test(norm)) {
     return false;
+  }
+
+  if (doctorNames.length > 0 && matchesKnownDoctorName(norm, doctorNames)) {
+    return true;
   }
 
   const asksDirectoryAction =
@@ -2051,7 +2677,7 @@ export async function runClinicalTriageAgent(params: {
   // NEVER activate medical diagnosis scoring or doctor tables for these!
   // =========================================================================
   if (
-    !isExplicitHospitalDataLookup(query) &&
+    !isExplicitHospitalDataLookup(query, allDoctorNames) &&
     (intent === 'Greeting' ||
       intent === 'General conversation' ||
       intent === 'Goodbye' ||
@@ -2223,7 +2849,7 @@ Answer accurately, clearly, and concisely in plain English (1-3 sentences). Do N
     intent !== 'Disease information' &&
     intent !== 'Medicine-related question' &&
     intent !== 'Health advice' &&
-    isExplicitHospitalDataLookup(query)
+    isExplicitHospitalDataLookup(query, allDoctorNames)
   ) {
     const norm = normalizeSpokenOrTypedText(query);
 
@@ -2306,10 +2932,14 @@ Answer accurately, clearly, and concisely in plain English (1-3 sentences). Do N
     }
 
     // 3. Doctor / Specialty / Unknown record search
-    const matchedAliasDept = SPECIALTY_ALIAS_MAP.find(([re]) => re.test(norm))?.[1] || null;
+    const hasSpecificDoctorName = matchesKnownDoctorName(norm, allDoctorNames);
+    const matchedAliasDept = hasSpecificDoctorName
+      ? null
+      : SPECIALTY_ALIAS_MAP.find(([re]) => re.test(norm))?.[1] || null;
     const isGenericAllDoctors =
       /\b(all|available|any|show|list)\s+(hospital\s+)?doctors\b/.test(norm) &&
       !matchedAliasDept &&
+      !hasSpecificDoctorName &&
       !/\bdr\.?\s+[a-z]+/i.test(query);
 
     let matchedRows: Array<{
@@ -2335,9 +2965,24 @@ Answer accurately, clearly, and concisely in plain English (1-3 sentences). Do N
            JOIN Departments d ON d.department_id = doc.department_id
            WHERE doc.is_active = 1 AND doc.status != 'Off Shift' AND doc.department_id = ?
            ORDER BY CASE WHEN doc.status = 'Available' THEN 0 ELSE 1 END, doc.experience_years DESC
-           LIMIT 6`
+           LIMIT 8`
         )
         .all(matchedAliasDept) as typeof matchedRows;
+
+      if (matchedRows.length === 0 && matchedAliasDept === 'DEPT-GEN') {
+        matchedRows = db
+          .prepare(
+            `SELECT doc.doctor_id, doc.full_name, doc.specialty, doc.department_id,
+                    d.name AS department_name, doc.status, doc.experience_years,
+                    doc.consultation_fee, doc.photo_url, doc.avg_consult_minutes
+             FROM Doctors doc
+             JOIN Departments d ON d.department_id = doc.department_id
+             WHERE doc.is_active = 1 AND doc.status != 'Off Shift'
+             ORDER BY CASE WHEN doc.status = 'Available' THEN 0 ELSE 1 END, doc.experience_years DESC
+             LIMIT 6`
+          )
+          .all() as typeof matchedRows;
+      }
     } else if (isGenericAllDoctors) {
       matchedRows = db
         .prepare(
@@ -2348,14 +2993,15 @@ Answer accurately, clearly, and concisely in plain English (1-3 sentences). Do N
            JOIN Departments d ON d.department_id = doc.department_id
            WHERE doc.is_active = 1 AND doc.status != 'Off Shift'
            ORDER BY CASE WHEN doc.status = 'Available' THEN 0 ELSE 1 END, doc.experience_years DESC
-           LIMIT 6`
+           LIMIT 12`
         )
         .all() as typeof matchedRows;
     } else {
       // Exact search by doctor name, unknown specialty (e.g. dentist, urologist), or unknown data term
       const rawTopic = extractRequestedTopicTerm(query);
       const searchTerm = rawTopic
-        .replace(/^(?:doctor|dr\.?|specialist|patient|record|data)\s+/i, '')
+        .replace(/^(?:doctor|dr\.?|specialist|patient|record|data|with|book)\s+/i, '')
+        .replace(/\s+(?:slots?|schedule|today|please)$/i, '')
         .trim();
       if (searchTerm.length >= 2) {
         const likeTerm = `%${searchTerm}%`;
@@ -2369,14 +3015,33 @@ Answer accurately, clearly, and concisely in plain English (1-3 sentences). Do N
              WHERE doc.is_active = 1 AND doc.status != 'Off Shift'
                AND (LOWER(doc.full_name) LIKE LOWER(?) OR LOWER(doc.specialty) LIKE LOWER(?) OR LOWER(d.name) LIKE LOWER(?))
              ORDER BY CASE WHEN doc.status = 'Available' THEN 0 ELSE 1 END, doc.experience_years DESC
-             LIMIT 6`
+             LIMIT 8`
           )
           .all(likeTerm, likeTerm, likeTerm) as typeof matchedRows;
+      }
+      if (matchedRows.length === 0 && hasSpecificDoctorName) {
+        const matchedNames = allDoctorNames.filter((full) => {
+          const plain = full.replace(/^Dr\.?\s+/i, '').trim().toLowerCase();
+          return plain && (norm.includes(plain) || plain.split(/\s+/).some((p) => p.length >= 5 && norm.includes(p)));
+        });
+        if (matchedNames.length > 0) {
+          const placeholders = matchedNames.map(() => '?').join(', ');
+          matchedRows = db
+            .prepare(
+              `SELECT doc.doctor_id, doc.full_name, doc.specialty, doc.department_id,
+                      d.name AS department_name, doc.status, doc.experience_years,
+                      doc.consultation_fee, doc.photo_url, doc.avg_consult_minutes
+               FROM Doctors doc
+               JOIN Departments d ON d.department_id = doc.department_id
+               WHERE doc.is_active = 1 AND doc.full_name IN (${placeholders})`
+            )
+            .all(...matchedNames) as typeof matchedRows;
+        }
       }
     }
 
     if (matchedRows.length === 0) {
-      if (!/\b(doctor|dr\.?|specialist|dentist|surgeon|urologist|gynecologist|nephrologist|ent|radiologist)\b/.test(norm)) {
+      if (!/\b(doctors?|dr\.?|specialists?|dentist|surgeon|urologist|gynecologist|nephrologist|ent|radiologist)\b/.test(norm)) {
         const diseaseInfo = lookupCuratedOrTrainedDiseaseInfo(norm, artifact);
         if (diseaseInfo) {
           return {
@@ -2419,7 +3084,7 @@ Answer accurately, clearly, and concisely in plain English (1-3 sentences). Do N
       };
     }
 
-    const mappedDoctors: LiveDoctorMatch[] = matchedRows.slice(0, 6).map((doc) => {
+    const mappedDoctors: LiveDoctorMatch[] = matchedRows.slice(0, 12).map((doc) => {
       let nextAvailableDate = todayDate(0);
       let nextSlots: string[] = [];
       for (let offset = 0; offset <= 3; offset++) {
@@ -2841,16 +3506,28 @@ Strict Rules:
   }
 
   if (sig.isEyeOncologyOrVision && artifact?.eye_cancer_oncology) {
+    const isMinorEyeComplaint =
+      /\b(dry eyes?|eye strain|stye|chalazion|pink eye|conjunctivitis|watery eyes)\b/.test(qLower) &&
+      !/\b(tumor|cancer|melanoma|retinoblastoma|lymphoma|sudden vision loss)\b/.test(qLower);
     const cancerMatch = artifact.eye_cancer_oncology.cancer_types[0];
     if (cancerMatch) {
       matchedConditions.unshift({
-        name: /tumor|cancer|melanoma|retinoblastoma|lymphoma/.test(qLower)
-          ? `Ocular ${cancerMatch.cancer_type} Screening Profile`
-          : 'Ophthalmology / Vision Evaluation',
-        source_dataset: 'Ocular Oncology Clinical',
-        confidence_pct: 72,
-        urgency_hint: /sudden vision loss|eye tumor|retinoblastoma/.test(qLower) ? 'Urgent Emergency' : 'Prompt',
-        summary: 'Specialist eye examination and imaging recommended.',
+        name:
+          !isMinorEyeComplaint && /tumor|cancer|melanoma|retinoblastoma|lymphoma/.test(qLower)
+            ? `Ocular ${cancerMatch.cancer_type} Screening Profile`
+            : isMinorEyeComplaint
+              ? 'Ophthalmology / Anterior Eye Care'
+              : 'Ophthalmology / Vision Evaluation',
+        source_dataset: isMinorEyeComplaint ? 'Disease & Symptom Profiles' : 'Ocular Oncology Clinical',
+        confidence_pct: isMinorEyeComplaint ? 74 : 72,
+        urgency_hint: /sudden vision loss|eye tumor|retinoblastoma/.test(qLower)
+          ? 'Urgent Emergency'
+          : isMinorEyeComplaint
+            ? 'Routine'
+            : 'Prompt',
+        summary: isMinorEyeComplaint
+          ? 'Routine eye drop guidance and specialist ophthalmology check if symptoms persist.'
+          : 'Specialist eye examination and imaging recommended.',
       });
     }
   }
@@ -2909,6 +3586,9 @@ Strict Rules:
 
   const urgency_hint: 'Routine' | 'Prompt' | 'Urgent Emergency' = isPrompt ? 'Prompt' : 'Routine';
 
+  const isSystemicFever =
+    sig.fever || /\b(viral fever|dengue|typhoid|malaria|chikungunya|infection|weakness)\b/.test(qLower);
+
   let targetDeptId = 'DEPT-GEN';
   let secondaryDeptId = 'DEPT-EMG';
   if (sig.isStrokeConcern || sig.isHeadacheOrNeuro) {
@@ -2936,13 +3616,19 @@ Strict Rules:
     targetDeptId = 'DEPT-PED';
   } else if (sig.isOrtho) {
     targetDeptId = 'DEPT-ORT';
+    secondaryDeptId = 'DEPT-GEN';
   } else if (sig.isDermatology) {
     targetDeptId = 'DEPT-DER';
+    secondaryDeptId = 'DEPT-GEN';
   } else if (sig.isGastro) {
     targetDeptId = 'DEPT-GAS';
-  } else if (sig.isColdOrUpperResp || sig.isEntOrEyeMinor || sig.isUrinary) {
-    targetDeptId = 'DEPT-FTK';
     secondaryDeptId = 'DEPT-GEN';
+  } else if (isSystemicFever) {
+    targetDeptId = 'DEPT-GEN';
+    secondaryDeptId = 'DEPT-FTK';
+  } else if (sig.isColdOrUpperResp || sig.isEntOrEyeMinor || sig.isUrinary) {
+    targetDeptId = /\b(eye|vision|stye|conjunctivitis|pink eye)\b/.test(qLower) ? 'DEPT-OPH' : 'DEPT-GEN';
+    secondaryDeptId = 'DEPT-FTK';
   } else if (matchedConditions[0]?.source_dataset === 'Disease & Symptom Profiles') {
     const found = diseaseByNameMap?.get(matchedConditions[0].name.toLowerCase());
     targetDeptId = found?.department_id || 'DEPT-GEN';
@@ -3261,23 +3947,40 @@ export async function transcribeEnglishAudio(
     throw err;
   }
 
-  const normalizedMime = mimeType.split(';')[0].trim() || 'audio/webm';
-  const response = await ttsAi.models.generateContent({
-    model: 'gemini-3.5-transcribe',
-    contents: {
-      parts: [
-        {
-          inlineData: {
-            mimeType: normalizedMime,
-            data: cleanBase64,
-          },
+  const rawMime = (mimeType.split(';')[0] || 'audio/webm').trim().toLowerCase();
+  const normalizedMime =
+    rawMime === 'audio/x-wav' || rawMime === 'audio/wave'
+      ? 'audio/wav'
+      : rawMime === 'audio/x-m4a'
+        ? 'audio/mp4'
+        : rawMime || 'audio/webm';
+
+  const contents = {
+    parts: [
+      {
+        inlineData: {
+          mimeType: normalizedMime,
+          data: cleanBase64,
         },
-        {
-          text: 'Transcribe the spoken English accurately in plain text without adding commentary or timestamps. If no clear speech is audible, return an empty string.',
-        },
-      ],
-    },
-  });
+      },
+      {
+        text: 'Transcribe the spoken English accurately in plain text without adding commentary or timestamps. If no clear speech is audible, return an empty string.',
+      },
+    ],
+  };
+
+  let response;
+  try {
+    response = await geminiClient.models.generateContent({
+      model: 'gemini-3.5-transcribe',
+      contents,
+    });
+  } catch {
+    response = await ttsAi.models.generateContent({
+      model: 'gemini-3.5-transcribe',
+      contents,
+    });
+  }
 
   const text = (response.text || '').trim();
   return { text };

@@ -48,6 +48,7 @@ export interface DoctorInvitationDetails {
   email: string;
   fullName: string;
   purpose: 'activate' | 'reset_password';
+  allowedRoles?: UserRole[];
   specialty: string | null;
   departmentName: string | null;
   expiresAt: string;
