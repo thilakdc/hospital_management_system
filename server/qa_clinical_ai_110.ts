@@ -23,6 +23,7 @@ interface AiApiResponse {
   urgency_hint: 'Routine' | 'Prompt' | 'Urgent Emergency';
   risk_score_pct: number;
   critical_red_flags: string[];
+  matched_conditions: Array<{ name: string }>;
   recommended_doctors: Array<{
     doctor_id: string;
     full_name: string;
@@ -690,6 +691,56 @@ async function main() {
       body: JSON.stringify({ audioBase64: '' }),
     });
     assert.equal(res.status, 400);
+  });
+
+  // =========================================================================
+  // 15. COLD & COMMON OUTPATIENT DISEASES
+  // =========================================================================
+  const commonDiseaseQueries: Array<{ msg: string; expectRegex: RegExp }> = [
+    { msg: 'cold', expectRegex: /runny or stuffy|sneezing|common cold/i },
+    { msg: 'What are the symptoms of cold?', expectRegex: /runny|stuffy|sneezing|sore/i },
+    { msg: 'What are the symptoms of common cold?', expectRegex: /runny|stuffy|sneezing|rhinovirus/i },
+    { msg: 'allergy', expectRegex: /sneezing|pollen|allergic rhinitis/i },
+    { msg: 'What are the symptoms of sinusitis?', expectRegex: /facial pressure|sinus|nasal congestion/i },
+    { msg: 'What are the symptoms of bronchitis?', expectRegex: /bronchial|cough|mucus/i },
+    { msg: 'tonsillitis', expectRegex: /tonsils|throat pain|swallowing/i },
+    { msg: 'conjunctivitis', expectRegex: /pink|red|eye|discharge/i },
+    { msg: 'ear infection', expectRegex: /ear pain|eardrum|muffled/i },
+    { msg: 'diarrhea', expectRegex: /watery|stools|rehydration|ors/i },
+    { msg: 'chickenpox', expectRegex: /blister|itchy|varicella/i },
+    { msg: 'gout', expectRegex: /uric acid|big toe|joint/i },
+    { msg: 'pcos', expectRegex: /irregular|hormonal|ovulation/i },
+  ];
+  for (const cd of commonDiseaseQueries) {
+    await runCase('15. Cold & Common Diseases', `Disease info: "${cd.msg}"`, async () => {
+      const res = await callTriage(cd.msg);
+      assert.equal(res.detected_intent, 'Disease information');
+      assert.match(res.reply, cd.expectRegex);
+      assert.match(res.reply, /doctor|physician/i);
+      checkNoDoctorNamesInProse(res.reply, cd.msg);
+    });
+  }
+
+  await runCase('15. Cold & Common Diseases', 'Active symptom: "I have a cold and runny nose for 2 days"', async () => {
+    const res = await callTriage('I have a cold and runny nose for 2 days');
+    assert.ok(res.detected_intent === 'Medical symptoms' || res.detected_intent === 'Medical diagnosis assistance');
+    assert.equal(res.show_clinical_details, true);
+    assert.ok(res.recommended_doctors.length >= 1, 'Expected recommended doctors for cold symptoms');
+    assert.ok(
+      res.matched_conditions.some((c) => /cold|rhinitis|sinus|influenza/i.test(c.name)),
+      `Expected upper-respiratory match in ${JSON.stringify(res.matched_conditions)}`
+    );
+    checkNoDoctorNamesInProse(res.reply, 'I have a cold and runny nose for 2 days');
+  });
+
+  await runCase('15. Cold & Common Diseases', 'Single-turn "I have a cold" captures symptom and asks helpful follow-up', async () => {
+    const res = await callTriage('I have a cold');
+    assert.equal(res.detected_intent, 'Medical symptoms');
+    assert.ok(
+      res.updated_memory.symptoms.some((s) => /cold|nasal/i.test(s)),
+      `Expected cold in memory symptoms: ${JSON.stringify(res.updated_memory)}`
+    );
+    assert.match(res.reply, /when did it start/i);
   });
 
   // =========================================================================

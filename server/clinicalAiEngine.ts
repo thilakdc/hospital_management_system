@@ -403,6 +403,25 @@ export function normalizeSpokenOrTypedText(raw: string): string {
     [/\bdizzy\b/g, 'dizzy'],
     [/\bmigrane\b/g, 'migraine'],
     [/\basthama\b/g, 'asthma'],
+    [/\bcomon cold\b|\bcolld\b|\bcoldd\b|\bkold\b/g, 'common cold'],
+    [/\brunny\s*noze\b|\bruny nose\b|\brunning nose\b/g, 'runny nose'],
+    [/\bstufy nose\b|\bstuffed nose\b|\bblocked nose\b/g, 'stuffy nose'],
+    [/\bsnezing\b|\bsnezzing\b|\bsneez\b/g, 'sneezing'],
+    [/\bsore throt\b|\bsore throth\b|\bthroth pain\b/g, 'sore throat'],
+    [/\bbronkitis\b|\bbronchitus\b/g, 'bronchitis'],
+    [/\bsinusitus\b|\bsinisitis\b/g, 'sinusitis'],
+    [/\btonsilitis\b|\btonsillitus\b/g, 'tonsillitis'],
+    [/\bconjuctivitis\b|\bpinkeye\b/g, 'conjunctivitis'],
+    [/\bdiarhea\b|\bdiarrhoea\b|\bloose motions?\b/g, 'diarrhea'],
+    [/\bacidity\b|\bgas trouble\b/g, 'acid reflux'],
+    [/\bjaundis\b/g, 'jaundice'],
+    [/\btyfoid\b/g, 'typhoid'],
+    [/\bmaleria\b/g, 'malaria'],
+    [/\bdengu\b/g, 'dengue'],
+    [/\bpneumonea\b|\bnumonia\b/g, 'pneumonia'],
+    [/\beczemaa\b/g, 'eczema'],
+    [/\bpsorasis\b/g, 'psoriasis'],
+    [/\bchikenpox\b|\bchicken pox\b/g, 'chickenpox'],
   ];
   for (const [pattern, target] of replacements) {
     s = s.replace(pattern, target);
@@ -515,10 +534,10 @@ const MEDICINE_REGEX =
   /\b(paracetamol|acetaminophen|ibuprofen|aspirin|metformin|insulin|amoxicillin|azithromycin|cetirizine|omeprazole|pantoprazole|atorvastatin|amlodipine|losartan|antibiotic|antibiotics|antacid|painkiller|pain reliever|medication|medicine|medicines|tablet|tablets|pill|pills|capsule|syrup|inhaler|dosage|dose|side effect|side effects|over-the-counter|otc|prescription|rx)\b/;
 
 const DISEASE_NOUNS_REGEX =
-  /\b(fever|dengue|malaria|typhoid|cholera|sepsis|diabetes|hypertension|asthma|migraine|pneumonia|bronchitis|sinusitis|tonsillitis|arthritis|osteoarthritis|rheumatoid arthritis|stroke|heart attack|heart disease|coronary|anemia|thyroid|hypothyroidism|hyperthyroidism|tuberculosis|covid|coronavirus|influenza|flu|common cold|allergic rhinitis|depression|anxiety|bipolar|schizophrenia|epilepsy|glaucoma|cataract|cataracts|retinoblastoma|melanoma|lymphoma|cancer|tumor|ulcer|gastritis|gerd|acid reflux|gastroenteritis|food poisoning|kidney stone|kidney disease|liver disease|cirrhosis|pancreatitis|appendicitis|cholecystitis|diverticulitis|cholesterol|obesity|pcod|pcos|endometriosis|jaundice|hepatitis|uti|urinary tract infection|eczema|psoriasis|acne|gout|fibromyalgia|osteoporosis|scoliosis|parkinson|alzheimer|sleep apnea|meningitis|measles|mumps|chickenpox|rabies|zika|ebola|conjunctivitis|pink eye|otitis media|ear infection|cystic fibrosis|hemophilia|hemorrhoids|lupus|tourette)\b/;
+  /\b(fever|viral fever|cold|common cold|head cold|dengue|malaria|typhoid|cholera|sepsis|diabetes|hypertension|asthma|migraine|pneumonia|bronchitis|sinusitis|sinus infection|tonsillitis|pharyngitis|allergy|allergies|hay fever|allergic rhinitis|arthritis|osteoarthritis|rheumatoid arthritis|stroke|heart attack|heart disease|coronary|anemia|thyroid|hypothyroidism|hyperthyroidism|tuberculosis|covid|coronavirus|influenza|flu|depression|anxiety|bipolar|schizophrenia|epilepsy|glaucoma|cataract|cataracts|retinoblastoma|melanoma|lymphoma|cancer|tumor|ulcer|gastritis|gerd|acid reflux|gastroenteritis|food poisoning|kidney stone|kidney stones|kidney disease|liver disease|cirrhosis|pancreatitis|appendicitis|cholecystitis|diverticulitis|cholesterol|obesity|pcod|pcos|endometriosis|jaundice|hepatitis|uti|urinary tract infection|eczema|psoriasis|acne|gout|fibromyalgia|osteoporosis|scoliosis|parkinson|alzheimer|sleep apnea|meningitis|measles|mumps|chickenpox|rabies|zika|ebola|conjunctivitis|pink eye|otitis media|ear infection|copd|hypoglycemia|diarrhea|constipation|cystic fibrosis|hemophilia|hemorrhoids|piles|lupus|tourette)\b/;
 
 const SYMPTOM_WORDS_REGEX =
-  /\b(headache|fever|cough|fatigue|tired|tiredness|weakness|pain|ache|hurts|hurting|sore|dizzy|dizziness|nausea|vomiting|diarrhea|rash|itch|itching|swelling|swollen|blurry|blurred|vision|blind|floaters|lump|mass|bleeding|cramp|cramps|feverish|chills|cold|flu|shortness of breath|breathless|breathing|palpitation|palpitations|numb|numbness|tingling|insomnia|can't sleep|stomach|throat|earache|backache|chest|joint|knee|vomiting|nauseous|sick|unwell)\b/;
+  /\b(headache|fever|cough|fatigue|tired|tiredness|weakness|pain|ache|hurts|hurting|sore|dizzy|dizziness|nausea|vomiting|diarrhea|constipation|rash|itch|itching|swelling|swollen|blurry|blurred|vision|blind|floaters|lump|mass|bleeding|cramp|cramps|feverish|chills|cold|flu|runny nose|stuffy nose|nasal congestion|sneezing|sore throat|phlegm|mucus|wheezing|shortness of breath|breathless|breathing|palpitation|palpitations|numb|numbness|tingling|insomnia|can't sleep|stomach|throat|earache|ear pain|backache|chest|joint|knee|nauseous|sick|unwell|bloating|heartburn|acid reflux|watery eyes)\b/;
 
 const GREETING_PATTERNS = [
   /^(hi|hello|hey|namaste|good morning|good afternoon|good evening|greetings|hi there|hello there|hey there)[!.,?\s]*$/,
@@ -666,7 +685,7 @@ export function classifyIntent(params: {
           /\b(disease|condition|syndrome|disorder|infection|virus|bacteria|illness|blood pressure|cholesterol)\b/.test(
             norm
           )))) ||
-    (/^(diabetes|hypertension|asthma|migraine|pneumonia|cancer|retinoblastoma|ocular melanoma|stroke|heart disease|dengue|malaria|typhoid|tuberculosis|fever)[?\s]*$/.test(
+    (/^(cold|common cold|flu|influenza|covid|covid-19|allergy|allergies|allergic rhinitis|hay fever|sinusitis|bronchitis|tonsillitis|conjunctivitis|pink eye|ear infection|diabetes|hypertension|asthma|migraine|headache|cough|pneumonia|cancer|retinoblastoma|ocular melanoma|stroke|heart disease|dengue|malaria|typhoid|tuberculosis|fever|uti|urinary tract infection|gastritis|acid reflux|gerd|food poisoning|gastroenteritis|diarrhea|constipation|jaundice|hepatitis|anemia|thyroid|arthritis|gout|eczema|psoriasis|acne|chickenpox|measles|mumps|kidney stone|kidney stones|pcos|pcod|hemorrhoids|piles|sleep apnea|copd|hypoglycemia|cataracts|glaucoma|epilepsy|cholera|appendicitis)[?\s]*$/.test(
       norm
     ))
   ) {
@@ -871,6 +890,17 @@ function extractSymptomsFromText(norm: string): string[] {
     [/\bweakness\b/, 'weakness'],
     [/\bnumbness\b/, 'numbness'],
     [/\bbody ache\b|\bbody aches\b/, 'body ache'],
+    [/\bcommon cold\b|\bcold\b/, 'common cold / nasal congestion'],
+    [/\brunny nose\b/, 'runny nose'],
+    [/\bstuffy nose\b|\bnasal congestion\b/, 'nasal congestion'],
+    [/\bsneezing\b/, 'sneezing'],
+    [/\bphlegm\b|\bmucus\b/, 'phlegm'],
+    [/\bwheezing\b/, 'wheezing'],
+    [/\bearache\b|\bear pain\b/, 'ear pain'],
+    [/\bconstipation\b/, 'constipation'],
+    [/\bbloating\b/, 'bloating'],
+    [/\bwatery eyes\b/, 'watery eyes'],
+    [/\bburning urination\b|\bpainful urination\b|\bfrequent urination\b/, 'urinary discomfort'],
   ];
   const found: string[] = [];
   for (const [re, label] of known) {
@@ -1058,6 +1088,12 @@ function extractSignals(query: string, profile?: SymptomProfileInput) {
     /stomach|abdom|nausea|vomit|ulcer|gastri|liver|bowel|diarrhea|reflux|gerd|indigestion/.test(q);
   const isHeadacheOrNeuro =
     /headache|migraine|dizziness|dizzy|vertigo/.test(q);
+  const isColdOrUpperResp =
+    /\b(cold|common cold|runny nose|stuffy nose|nasal congestion|sneezing|sore throat|sinus|sinusitis|tonsillitis|allergic rhinitis|hay fever|allergy|flu|influenza|phlegm)\b/.test(q);
+  const isEntOrEyeMinor =
+    /\b(ear pain|earache|ear infection|otitis|pink eye|conjunctivitis|red eye|watery eyes)\b/.test(q);
+  const isUrinary =
+    /\b(uti|urinary|burning urination|painful urination|frequent urination)\b/.test(q);
 
   return {
     fever,
@@ -1086,6 +1122,9 @@ function extractSignals(query: string, profile?: SymptomProfileInput) {
     isDermatology,
     isGastro,
     isHeadacheOrNeuro,
+    isColdOrUpperResp,
+    isEntOrEyeMinor,
+    isUrinary,
   };
 }
 
@@ -1282,15 +1321,15 @@ const CURATED_DISEASE_KNOWLEDGE: DiseaseGuideEntry[] = [
       'Consult a doctor promptly for sputum testing and chest imaging, as a full prescribed antibiotic course cures TB safely.',
   },
   {
-    keywords: /\bcommon cold\b|\bcold\b/,
+    keywords: /\bcommon cold\b|\bhead cold\b|\bcold\b|\brunny nose\b|\bstuffy nose\b/,
     title: 'Common Cold',
     overview:
-      'The common cold is a mild viral infection of the nose and upper throat.',
+      'The common cold is a mild, contagious viral infection of the nose, sinuses, and upper throat.',
     symptoms:
-      'Runny or stuffy nose, sneezing, sore or scratchy throat, mild cough, slight body aches, watery eyes, and low-grade fever.',
-    causes: 'Rhinoviruses and other upper respiratory viruses.',
+      'Runny or stuffy (blocked) nose, frequent sneezing, sore or scratchy throat, mild dry or wet cough, watery eyes, mild headache or body aches, fatigue, and occasionally a low-grade fever.',
+    causes: 'Rhinoviruses and other common upper respiratory viruses spread through airborne droplets or contaminated surfaces.',
     whenToSeeDoctor:
-      'Most colds improve in 7–10 days with rest and fluids; see a doctor if symptoms worsen after 10 days, fever climbs high, or breathing feels tight.',
+      'Most colds clear in 7–10 days with rest, warm fluids, and saline nasal rinses; consult a doctor if symptoms worsen after 10 days, high fever develops, ear/sinus pain intensifies, or breathing feels tight.',
   },
   {
     keywords: /\binfluenza\b|\bflu\b/,
@@ -1434,6 +1473,281 @@ const CURATED_DISEASE_KNOWLEDGE: DiseaseGuideEntry[] = [
     causes: 'Viral upper respiratory colds, allergies/post-nasal drip, asthma, acid reflux, or bronchitis.',
     whenToSeeDoctor:
       'See a doctor if a cough lasts longer than 2–3 weeks, produces blood, or comes with high fever or shortness of breath.',
+  },
+  {
+    keywords: /\ballergic rhinitis\b|\bhay fever\b|\ballergy\b|\ballergies\b/,
+    title: 'Allergic Rhinitis (Allergies)',
+    overview:
+      'Allergic rhinitis occurs when the immune system overreacts to harmless airborne particles like pollen, dust mites, or pet dander.',
+    symptoms:
+      'Repeated sneezing, clear watery runny nose, nasal congestion, itchy eyes/nose/throat, watery red eyes, and post-nasal drip without high fever.',
+    causes: 'Seasonal pollen, household dust mites, mold spores, or pet dander.',
+    whenToSeeDoctor:
+      'Consult a doctor if symptoms disturb sleep or daily work, or if wheezing develops; seek immediate emergency care (112) for tongue/throat swelling or trouble breathing.',
+  },
+  {
+    keywords: /\bsinusitis\b|\bsinus infection\b|\bsinus\b/,
+    title: 'Sinusitis (Sinus Infection)',
+    overview:
+      'Sinusitis is inflammation or swelling of the air-filled sinus cavities around the forehead, cheeks, and eyes.',
+    symptoms:
+      'Facial pressure or pain around the cheeks, forehead, or bridge of the nose, thick nasal congestion, headache that worsens when bending forward, reduced sense of smell, and cough from post-nasal drip.',
+    causes: 'Follows a common cold, allergies, viral infection, or secondary bacterial growth in blocked sinuses.',
+    whenToSeeDoctor:
+      'See a doctor if facial pain and fever last more than 10 days, worsen after initial improvement, or cause swelling around the eyes or severe headache.',
+  },
+  {
+    keywords: /\bbronchitis\b/,
+    title: 'Bronchitis',
+    overview:
+      'Bronchitis is inflammation of the bronchial tubes that carry air to and from the lungs.',
+    symptoms:
+      'Persistent cough (often bringing up clear, yellow, or greenish mucus), chest soreness or mild tightness, fatigue, mild fever/chills, and slight wheezing.',
+    causes: 'Usually viral infections following a cold or flu; chronic bronchitis is commonly linked to smoking or air pollutants.',
+    whenToSeeDoctor:
+      'Consult a physician if cough lasts beyond 3 weeks, fever rises above 100.4°F (38°C), mucus contains blood, or breathing becomes difficult.',
+  },
+  {
+    keywords: /\btonsillitis\b|\bpharyngitis\b|\bsore throat\b/,
+    title: 'Tonsillitis / Sore Throat',
+    overview:
+      'Tonsillitis is inflammation of the tonsils at the back of the throat, often alongside viral or bacterial throat infections.',
+    symptoms:
+      'Throat pain, painful or difficult swallowing, red swollen tonsils (sometimes with white/yellow spots), fever, swollen neck glands, and muffled voice.',
+    causes: 'Common cold/flu viruses or bacterial infection such as Group A Streptococcus (strep throat).',
+    whenToSeeDoctor:
+      'Consult a doctor if a severe sore throat comes with high fever, white patches, or lasts over 48 hours; seek urgent care for drooling or difficulty breathing/swallowing.',
+  },
+  {
+    keywords: /\bconjunctivitis\b|\bpink eye\b/,
+    title: 'Conjunctivitis (Pink Eye)',
+    overview:
+      'Conjunctivitis is inflammation of the clear thin membrane covering the white of the eye and inner eyelids.',
+    symptoms:
+      'Pink or red appearance in one or both eyes, gritty or itchy feeling, watery or sticky discharge that crusts eyelashes overnight, and mild light sensitivity.',
+    causes: 'Viral infections (often alongside a cold), bacterial infections, or eye allergies.',
+    whenToSeeDoctor:
+      'Consult an eye doctor if there is moderate-to-severe eye pain, blurred vision, intense light sensitivity, thick pus discharge, or if you wear contact lenses.',
+  },
+  {
+    keywords: /\botitis media\b|\bear infection\b|\bearache\b|\bear pain\b/,
+    title: 'Otitis Media (Ear Infection)',
+    overview:
+      'Otitis media is inflammation or infection of the middle ear space behind the eardrum, often following a cold or sinus congestion.',
+    symptoms:
+      'Throbbing ear pain, muffled hearing or fullness in the ear, fever, fluid draining from the ear, and fussiness or tugging at the ear in children.',
+    causes: 'Fluid trapped behind a swollen Eustachian tube after a cold, sore throat, or allergy flare.',
+    whenToSeeDoctor:
+      'See a doctor promptly for severe ear pain, fever, fluid/blood drainage from the ear, or symptoms in young children.',
+  },
+  {
+    keywords: /\beczema\b|\bdermatitis\b/,
+    title: 'Eczema (Atopic Dermatitis)',
+    overview:
+      'Eczema is a common non-contagious skin condition that makes the skin barrier dry, inflamed, and itchy.',
+    symptoms:
+      'Dry cracked skin, intense itching, red or brownish-gray patches, small raised bumps that may ooze or crust when scratched, commonly on hands, elbows, knees, or neck.',
+    causes: 'Sensitive skin barrier combined with genetics, dry weather, harsh soaps, allergens, or stress.',
+    whenToSeeDoctor:
+      'Consult a doctor or dermatologist if itching disrupts sleep, home moisturizing fails, or skin develops yellow crusting, warmth, or pus (signs of infection).',
+  },
+  {
+    keywords: /\bpsoriasis\b/,
+    title: 'Psoriasis',
+    overview:
+      'Psoriasis is a chronic immune-mediated skin condition that speeds up skin cell turnover, forming raised scaly plaques.',
+    symptoms:
+      'Red inflamed patches topped with silvery-white scales (often on elbows, knees, scalp, or lower back), dry cracked skin, itching or soreness, and ridged or pitted nails.',
+    causes: 'Immune system signaling triggered by genetics, stress, skin injury, or infections.',
+    whenToSeeDoctor:
+      'See a dermatologist for targeted topical or systemic care, especially if plaques spread widely or joints become stiff and painful.',
+  },
+  {
+    keywords: /\bacne\b/,
+    title: 'Acne',
+    overview:
+      'Acne is a common skin condition caused when hair follicles become clogged with natural skin oil (sebum) and dead skin cells.',
+    symptoms:
+      'Whiteheads, blackheads, small red tender bumps (papules), pus-filled pimples, or deeper painful nodules on the face, chest, or upper back.',
+    causes: 'Excess oil production, clogged pores, skin bacteria, and hormonal shifts.',
+    whenToSeeDoctor:
+      'Consult a dermatologist if over-the-counter gentle cleansers fail or if deep cystic acne is leaving scars.',
+  },
+  {
+    keywords: /\bchickenpox\b/,
+    title: 'Chickenpox (Varicella)',
+    overview:
+      'Chickenpox is a very contagious viral illness caused by the varicella-zoster virus that produces an itchy blister-like rash.',
+    symptoms:
+      'Fever, tiredness, headache, and loss of appetite followed by crops of itchy red spots that turn into fluid-filled blisters and then crust over.',
+    causes: 'Varicella-zoster virus spread easily through coughing, sneezing, or blister fluid.',
+    whenToSeeDoctor:
+      'Consult a doctor promptly—especially for adults, pregnant individuals, newborns, or weak immunity—and seek urgent care for breathing trouble, confusion, or infected blisters.',
+  },
+  {
+    keywords: /\bmeasles\b/,
+    title: 'Measles',
+    overview:
+      'Measles is a highly contagious viral respiratory disease preventable by the MMR vaccine.',
+    symptoms:
+      'High fever, cough, runny nose, red watery eyes (conjunctivitis), tiny white spots inside the mouth, and a blotchy red rash spreading from the face downward.',
+    causes: 'Airborne measles virus.',
+    whenToSeeDoctor:
+      'Contact a doctor immediately (call ahead before visiting to prevent clinic spread) for evaluation and supportive care.',
+  },
+  {
+    keywords: /\bmumps\b/,
+    title: 'Mumps',
+    overview:
+      'Mumps is a contagious viral infection best known for causing painful swelling of the salivary glands near the jaw.',
+    symptoms:
+      'Puffy, tender swelling of one or both cheeks/jawline, fever, headache, muscle aches, fatigue, and pain while chewing or swallowing.',
+    causes: 'Mumps virus spread via saliva and respiratory droplets.',
+    whenToSeeDoctor:
+      'Consult a doctor for confirmation and rest guidance; seek urgent care for severe headache, stiff neck, abdominal pain, or testicular swelling.',
+  },
+  {
+    keywords: /\bdiarrhea\b|\bloose motion\b/,
+    title: 'Diarrhea',
+    overview:
+      'Diarrhea is frequent loose or watery bowel movements, most commonly triggered by mild stomach infections or food intolerance.',
+    symptoms:
+      'Frequent watery stools, abdominal cramps or urgency, bloating, nausea, and sometimes low-grade fever.',
+    causes: 'Viral/bacterial gastroenteritis, contaminated food or water, medication side effects (such as antibiotics), or food sensitivities.',
+    whenToSeeDoctor:
+      'Stay hydrated with ORS/fluids; see a doctor if diarrhea lasts over 2 days (or 24 hours in children), includes high fever, severe belly pain, black/bloody stools, or dizziness/dry mouth.',
+  },
+  {
+    keywords: /\bconstipation\b/,
+    title: 'Constipation',
+    overview:
+      'Constipation means infrequent bowel movements (fewer than 3 per week) or stools that are hard, dry, and difficult to pass.',
+    symptoms:
+      'Hard lumpy stools, straining during bowel movements, feeling of incomplete emptying, and mild abdominal fullness or cramping.',
+    causes: 'Low dietary fiber, inadequate water intake, low physical activity, ignoring urges, travel, or certain medications.',
+    whenToSeeDoctor:
+      'Consult a doctor if constipation lasts longer than 2–3 weeks, causes severe abdominal pain, or is accompanied by blood in stool or unexplained weight loss.',
+  },
+  {
+    keywords: /\bkidney stone\b|\bkidney stones\b|\bkidney disease\b/,
+    title: 'Kidney Stones / Kidney Disease',
+    overview:
+      'Kidney stones are hard mineral deposits formed inside the kidneys, while chronic kidney disease reflects gradual loss of kidney filtering function.',
+    symptoms:
+      'Kidney stones: sharp cramping pain in the back/side radiating to the lower belly or groin, pink/red urine, painful urination, and nausea. Chronic kidney disease: ankle swelling, fatigue, foamy urine, and blood pressure changes.',
+    causes: 'Dehydration, high salt/oxalate diet, metabolic factors, or uncontrolled diabetes and hypertension.',
+    whenToSeeDoctor:
+      'Consult a doctor for urine tests and ultrasound; seek urgent care if pain is unbearable or accompanied by fever, chills, or inability to pass urine.',
+  },
+  {
+    keywords: /\bgout\b/,
+    title: 'Gout',
+    overview:
+      'Gout is a painful form of inflammatory arthritis caused by uric acid crystals building up inside a joint.',
+    symptoms:
+      'Sudden intense joint pain (most famously at the base of the big toe, often starting at night), swelling, warmth, redness, and lingering tenderness.',
+    causes: 'Elevated blood uric acid levels linked to genetics, kidney clearance, sugary drinks, alcohol, or purine-rich foods.',
+    whenToSeeDoctor:
+      'Consult a doctor for proper uric acid testing and safe flare/preventive medication; seek prompt care if joint pain comes with fever.',
+  },
+  {
+    keywords: /\bpcos\b|\bpcod\b|\bpolycystic ovary\b/,
+    title: 'Polycystic Ovary Syndrome (PCOS / PCOD)',
+    overview:
+      'PCOS is a common hormonal condition affecting ovulation, insulin sensitivity, and androgen balance in women of reproductive age.',
+    symptoms:
+      'Irregular, infrequent, or prolonged menstrual periods, excess facial/body hair, acne, thinning scalp hair, weight changes, and difficulty conceiving.',
+    causes: 'Hormonal and insulin resistance interplay with genetic factors.',
+    whenToSeeDoctor:
+      'Consult a gynecologist or endocrinologist for hormone and ultrasound evaluation and a personalized lifestyle/medical plan.',
+  },
+  {
+    keywords: /\bhemorrhoids\b|\bpiles\b/,
+    title: 'Hemorrhoids (Piles)',
+    overview:
+      'Hemorrhoids are swollen veins in the lower rectum or around the anus, similar to varicose veins.',
+    symptoms:
+      'Bright red painless blood on toilet tissue or in the bowl, itching or irritation around the anus, swelling, or tender lumps near the anal area.',
+    causes: 'Straining during constipation, prolonged sitting, low fiber intake, or pregnancy.',
+    whenToSeeDoctor:
+      'Consult a doctor whenever rectal bleeding occurs to rule out other causes, or if pain and swelling persist.',
+  },
+  {
+    keywords: /\bsleep apnea\b/,
+    title: 'Sleep Apnea',
+    overview:
+      'Sleep apnea is a sleep disorder in which breathing repeatedly stops and restarts briefly during sleep.',
+    symptoms:
+      'Loud chronic snoring, gasping or choking sounds during sleep, morning headaches, dry mouth on waking, and heavy daytime sleepiness or poor focus.',
+    causes: 'Relaxation of throat muscles narrowing the airway (obstructive sleep apnea) or brain breathing-signal pauses.',
+    whenToSeeDoctor:
+      'See a doctor for a sleep study evaluation, as treating sleep apnea protects long-term heart and blood pressure health.',
+  },
+  {
+    keywords: /\bcopd\b|\bchronic obstructive pulmonary\b/,
+    title: 'Chronic Obstructive Pulmonary Disease (COPD)',
+    overview:
+      'COPD is a long-term progressive lung condition that obstructs airflow and makes breathing steadily harder.',
+    symptoms:
+      'Ongoing shortness of breath (especially during light activity), chronic cough with mucus, wheezing, chest tightness, and frequent respiratory infections.',
+    causes: 'Long-term tobacco smoke exposure, biomass/cooking smoke, dust, or chemical fumes.',
+    whenToSeeDoctor:
+      'Work with a pulmonologist for spirometry testing and inhalers; call 112 immediately if breathlessness worsens suddenly or lips turn bluish.',
+  },
+  {
+    keywords: /\bhypoglycemia\b|\blow blood sugar\b/,
+    title: 'Hypoglycemia (Low Blood Sugar)',
+    overview:
+      'Hypoglycemia occurs when blood glucose drops below safe levels (typically under 70 mg/dL), depriving the brain and body of fuel.',
+    symptoms:
+      'Shakiness, cold sweats, fast heartbeat, dizziness, sudden hunger, irritability, tingling lips, and in severe cases confusion or fainting.',
+    causes: 'Excess insulin or diabetes medication dose, skipped meals, or heavy exercise without fuel.',
+    whenToSeeDoctor:
+      'If conscious and able to swallow, fast-acting glucose (juice/glucose tablets) helps quickly; call 112 immediately if confusion, seizure, or unconsciousness occurs, and review medication dosing with your doctor.',
+  },
+  {
+    keywords: /\bcataracts?\b|\bglaucoma\b/,
+    title: 'Cataracts & Glaucoma (Common Eye Conditions)',
+    overview:
+      'Cataracts cloud the natural lens of the eye, while glaucoma damages the optic nerve—often linked to raised eye pressure.',
+    symptoms:
+      'Cataracts: cloudy or dim vision, glare/halos around night lights, faded colors. Glaucoma: gradual loss of side (peripheral) vision—or in acute attacks, sudden severe eye pain, headache, halos, and nausea.',
+    causes: 'Aging, UV exposure, diabetes, genetics, or elevated intraocular pressure.',
+    whenToSeeDoctor:
+      'Schedule regular eye exams with an ophthalmologist; seek emergency eye care immediately for sudden eye pain, halos, or abrupt vision loss.',
+  },
+  {
+    keywords: /\bdepression\b|\banxiety\b/,
+    title: 'Anxiety & Depression Overview',
+    overview:
+      'Anxiety disorders and depression are common, treatable medical mental health conditions affecting mood, energy, sleep, and daily well-being.',
+    symptoms:
+      'Depression: persistent sadness or emptiness, loss of interest in activities, sleep/appetite changes, fatigue, and low concentration. Anxiety: excessive ongoing worry, restlessness, muscle tension, rapid heartbeat, and poor sleep.',
+    causes: 'Interaction of brain chemistry, life stress, trauma, genetics, and medical factors like thyroid imbalance.',
+    whenToSeeDoctor:
+      'Speak with a doctor or mental health specialist—counseling and medical care are highly effective. In crisis or self-harm thoughts, call 112 or Tele-MANAS (14416) immediately.',
+  },
+  {
+    keywords: /\bcholera\b/,
+    title: 'Cholera',
+    overview:
+      'Cholera is an acute bacterial intestinal infection caused by Vibrio cholerae that can trigger rapid severe dehydration.',
+    symptoms:
+      'Sudden profuse watery diarrhea ("rice-water" stools), vomiting, leg cramps, intense thirst, and rapid signs of dehydration.',
+    causes: 'Water or food contaminated with Vibrio cholerae bacteria.',
+    whenToSeeDoctor:
+      'Cholera requires urgent medical rehydration and doctor-prescribed care—seek emergency hospital care immediately for profuse watery diarrhea.',
+  },
+  {
+    keywords: /\bepilepsy\b/,
+    title: 'Epilepsy',
+    overview:
+      'Epilepsy is a neurological condition marked by recurrent, unprovoked seizures caused by bursts of abnormal electrical activity in the brain.',
+    symptoms:
+      'Temporary confusion, staring spells, uncontrollable jerking movements of arms and legs, loss of consciousness or awareness, and odd sensations before episodes.',
+    causes: 'Genetics, prior head injury, stroke, brain infection, or unknown factors.',
+    whenToSeeDoctor:
+      'Work with a neurologist on anti-seizure treatment; call 112 immediately if a seizure lasts over 5 minutes, breathing does not resume, or injury occurs.',
   },
 ];
 
@@ -2467,6 +2781,17 @@ Strict Rules:
       if (sig.isCardiacRedFlag && d.department_id === 'DEPT-CRD') logScore += 2.2;
       if (sig.isOrtho && d.department_id === 'DEPT-ORT') logScore += 2.2;
       if (sig.isPediatric && d.department_id === 'DEPT-PED') logScore += 2.0;
+      if (
+        sig.isColdOrUpperResp &&
+        /\b(common cold|allergic rhinitis|sinusitis|tonsillitis|influenza|bronchitis)\b/.test(nameLower)
+      ) {
+        logScore += 3.6;
+      }
+      if (sig.isEntOrEyeMinor && /\b(conjunctivitis|otitis media)\b/.test(nameLower)) logScore += 4.0;
+      if (sig.isUrinary && /\burinary tract infection\b/.test(nameLower)) logScore += 4.2;
+      if (sig.isGastro && /\b(gastroenteritis|gastritis|ulcer|crohn)\b/.test(nameLower)) logScore += 3.0;
+      if (sig.isDermatology && /\b(eczema|psoriasis|acne)\b/.test(nameLower)) logScore += 3.6;
+      if (sig.isHeadacheOrNeuro && /\b(migraine)\b/.test(nameLower)) logScore += 3.0;
 
       return { entry: d, score: logScore };
     });
@@ -2615,6 +2940,9 @@ Strict Rules:
     targetDeptId = 'DEPT-DER';
   } else if (sig.isGastro) {
     targetDeptId = 'DEPT-GAS';
+  } else if (sig.isColdOrUpperResp || sig.isEntOrEyeMinor || sig.isUrinary) {
+    targetDeptId = 'DEPT-FTK';
+    secondaryDeptId = 'DEPT-GEN';
   } else if (matchedConditions[0]?.source_dataset === 'Disease & Symptom Profiles') {
     const found = diseaseByNameMap?.get(matchedConditions[0].name.toLowerCase());
     targetDeptId = found?.department_id || 'DEPT-GEN';
@@ -2719,6 +3047,21 @@ CRITICAL RULES:
       lessCommonCauses = 'blood pressure elevation, neurological inflammation, or vascular headache';
       warningSigns =
         'a sudden "thunderclap" severe headache, fever with stiff neck, vision loss, slurred speech, or one-sided weakness (call 112 immediately)';
+    } else if (sig.isColdOrUpperResp) {
+      commonCauses = 'common cold (viral upper respiratory infection), seasonal allergies (allergic rhinitis), sinus congestion, or mild throat irritation';
+      lessCommonCauses = 'influenza (flu), bacterial sinusitis or strep tonsillitis, bronchitis, or ear infection';
+      warningSigns =
+        'difficulty breathing, chest pain, persistent high fever above 102°F (39°C), severe ear/facial swelling, or symptoms worsening after 10 days';
+    } else if (sig.isEntOrEyeMinor) {
+      commonCauses = 'viral or allergic conjunctivitis (pink eye), Eustachian tube congestion after a cold, or mild ear/eye irritation';
+      lessCommonCauses = 'bacterial ear or eye infection requiring targeted prescription drops or oral treatment';
+      warningSigns =
+        'sudden blurred vision, severe eye pain, light sensitivity, thick pus discharge, or severe ear pain with high fever';
+    } else if (sig.isUrinary) {
+      commonCauses = 'uncomplicated urinary tract infection (UTI) or mild bladder irritation/dehydration';
+      lessCommonCauses = 'kidney infection (pyelonephritis) or urinary stone';
+      warningSigns =
+        'high fever, shaking chills, back or side (flank) pain, nausea/vomiting, or inability to pass urine';
     } else if (sig.fever || sig.cough) {
       commonCauses = 'viral upper respiratory infection (cold/flu), seasonal bronchitis, or throat irritation';
       lessCommonCauses = 'bacterial respiratory infection, pneumonia, or asthma flare';
@@ -2728,6 +3071,16 @@ CRITICAL RULES:
       lessCommonCauses = 'peptic ulcer, gallbladder inflammation, or appendicitis';
       warningSigns =
         'severe or worsening localized pain, persistent vomiting, vomiting blood, black stools, or dizziness (seek urgent care)';
+    } else if (sig.isDermatology) {
+      commonCauses = 'eczema, contact dermatitis, heat/allergic rash, acne, or psoriasis flare';
+      lessCommonCauses = 'skin infection (cellulitis/impetigo) or systemic viral rash such as chickenpox';
+      warningSigns =
+        'rapidly spreading hives with lip/throat swelling or breathing difficulty (call 112), high fever, or oozing yellow-crusted blisters';
+    } else if (sig.isOrtho) {
+      commonCauses = 'mild muscle strain, posture fatigue, minor sprain, or early joint wear/arthritis';
+      lessCommonCauses = 'gout flare, nerve compression, tendon tear, or bone fracture';
+      warningSigns =
+        'inability to bear weight, visible deformity, numbness/tingling in limbs, or hot red swollen joint with fever';
     } else if (sig.isDiabetes) {
       commonCauses = 'blood sugar fluctuations, insulin resistance, hydration changes, or diet/medication timing';
       lessCommonCauses = 'diabetic ketoacidosis or severe hyperglycemia/hypoglycemia';

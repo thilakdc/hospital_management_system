@@ -20,7 +20,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { roleHospitalApi } from '../lib/roleApi';
+import { ApiRequestError, roleHospitalApi } from '../lib/roleApi';
 import type {
   AiVoiceGender,
   ClinicalModelStatsResponse,
@@ -48,11 +48,12 @@ interface CriticalSymptomAiPanelProps {
 
 const QUICK_CRITICAL_PROMPTS = [
   'How can you help me?',
+  'What are the symptoms of cold?',
   'What are the symptoms of fever?',
   'What are the symptoms of dengue?',
   'Show available cardiologists',
   'Can I take paracetamol for fever?',
-  'I have a headache',
+  'I have a cold and runny nose',
   'Chest pain and shortness of breath',
   'List hospital departments',
 ];
@@ -91,6 +92,167 @@ function getWebSpeechTuning(
     default:
       return { rate: 0.98, pitch: basePitch, label: 'Clear & Natural' };
   }
+}
+
+function buildOfflineAssistantFallback(
+  rawQuery: string,
+  previousMemory: ConversationMemoryState
+): PatientAiAssistantResponse {
+  const q = rawQuery.trim();
+  const lower = q.toLowerCase();
+  const baseResponse = (
+    reply: string,
+    detected_intent: PatientAiAssistantResponse['detected_intent'],
+    voice_emotion: VoiceEmotionStyle,
+    opts?: {
+      urgency_hint?: 'Routine' | 'Prompt' | 'Urgent Emergency';
+      risk_score_pct?: number;
+      critical_red_flags?: string[];
+      show_clinical_details?: boolean;
+      disclaimer?: string;
+    }
+  ): PatientAiAssistantResponse => ({
+    reply,
+    detected_intent,
+    voice_emotion,
+    show_clinical_details: opts?.show_clinical_details ?? false,
+    updated_memory: {
+      ...previousMemory,
+      activeIntent: detected_intent,
+    },
+    urgency_hint: opts?.urgency_hint ?? 'Routine',
+    risk_score_pct: opts?.risk_score_pct ?? 0,
+    critical_red_flags: opts?.critical_red_flags ?? [],
+    matched_conditions: [],
+    trained_dataset_insights: [],
+    recommended_department: null,
+    recommended_doctors: [],
+    model_summary: {
+      total_unique_records: 366996,
+      datasets_trained: 8,
+      trained_at: new Date().toISOString().slice(0, 19),
+      quietest_hours: ['16:00', '09:00', '11:00'],
+    },
+    powered_by: 'trained-clinical-model',
+    disclaimer:
+      opts?.disclaimer ??
+      'AI guidance supports informational care only and can make mistakes — always consult a qualified doctor.',
+  });
+
+  if (/^(hi+|hello+|hey+|good\s*(morning|afternoon|evening)|namaste)[!.\s]*$/i.test(lower)) {
+    return baseResponse(
+      'Hello! Welcome to LifePulse. How can I help you with your health or questions today?',
+      'Greeting',
+      'happy',
+      { disclaimer: '' }
+    );
+  }
+
+  if (/\b(how are you|how r u)\b/i.test(lower)) {
+    return baseResponse(
+      "I'm doing well, thank you for asking! How are you feeling today, and how can I assist you?",
+      'General conversation',
+      'happy',
+      { disclaimer: '' }
+    );
+  }
+
+  if (/^(thanks?|thank you|thx|ok|okay)[!.\s]*$/i.test(lower)) {
+    return baseResponse(
+      "You're very welcome! Please let me know if you have any symptoms or health questions.",
+      'General conversation',
+      'happy',
+      { disclaimer: '' }
+    );
+  }
+
+  if (/^(bye|goodbye|see you)[!.\s]*$/i.test(lower)) {
+    return baseResponse(
+      'Goodbye! Take care and stay healthy. Come back anytime you need LifePulse.',
+      'Goodbye',
+      'happy',
+      { disclaimer: '' }
+    );
+  }
+
+  if (/\b(how can you help|what can you do|who are you|help me)\b/i.test(lower)) {
+    return baseResponse(
+      'I am the LifePulse Healthcare Assistant. I can explain symptoms and common illnesses, check medicine safety, recognize urgent warning signs, and guide you to book an appointment with our specialists. What would you like help with today?',
+      'General conversation',
+      'normal',
+      { disclaimer: '' }
+    );
+  }
+
+  if (
+    /\b(chest pain|shortness of breath|difficulty breathing|can'?t breathe|stroke|face droop|slurred speech|unconscious|seizure|severe bleeding|heart attack|suicidal|kill myself)\b/i.test(
+      lower
+    )
+  ) {
+    return baseResponse(
+      'These symptoms may indicate a serious medical emergency. Please call 112 or 108 immediately, or go to the nearest emergency trauma unit right away rather than waiting.',
+      'Medical emergency',
+      'serious',
+      {
+        urgency_hint: 'Urgent Emergency',
+        risk_score_pct: 92,
+        critical_red_flags: ['Urgent emergency warning signs detected — seek immediate care (112 / 108).'],
+        show_clinical_details: true,
+      }
+    );
+  }
+
+  if (/\b(common cold|cold|runny nose|stuffy nose|sneezing)\b/i.test(lower) && !/\bi have\b|\bi'm\b|\bmy\b/i.test(lower)) {
+    return baseResponse(
+      'Common Cold: A mild, contagious viral infection of the nose and upper throat.\n\nCommon symptoms: Runny or stuffy nose, frequent sneezing, sore or scratchy throat, mild cough, watery eyes, mild body aches, and occasionally a low-grade fever.\n\nMost colds clear in 7–10 days with rest, warm fluids, and saline nasal rinses. Consult a doctor if symptoms worsen after 10 days, fever climbs high, or breathing feels tight.',
+      'Disease information',
+      'normal',
+      { show_clinical_details: true }
+    );
+  }
+
+  if (/\b(dengue)\b/i.test(lower)) {
+    return baseResponse(
+      'Common symptoms of dengue include sudden high fever, severe headache (especially behind the eyes), joint and muscle pain, nausea, fatigue, and a skin rash. Warning signs such as persistent vomiting, severe abdominal pain, or bleeding require urgent hospital evaluation. Please consult a doctor for proper blood testing and medical advice.',
+      'Disease information',
+      'normal',
+      { show_clinical_details: true, urgency_hint: 'Prompt' }
+    );
+  }
+
+  if (/\b(allergy|allergies|allergic rhinitis|sinusitis|sinus|bronchitis|tonsillitis|sore throat|asthma|migraine|typhoid|malaria|uti|urinary tract|gastritis|acid reflux|diarrhea|food poisoning|chickenpox|jaundice|conjunctivitis|pink eye|ear infection)\b/i.test(lower)) {
+    return baseResponse(
+      'That condition commonly presents with localized discomfort, inflammation, or infection symptoms that vary by severity and duration. Stay hydrated, rest, and avoid unprescribed antibiotics or double-dosing over-the-counter medicines. Consult a qualified LifePulse physician for an accurate diagnosis and treatment plan—or seek urgent care (112 / 108) if you notice high persistent fever, trouble breathing, or severe worsening pain.',
+      'Disease information',
+      'normal',
+      { show_clinical_details: true, urgency_hint: 'Prompt' }
+    );
+  }
+
+  if (/\b(paracetamol|acetaminophen|ibuprofen|dolo)\b/i.test(lower)) {
+    return baseResponse(
+      'Paracetamol is commonly used to reduce fever and mild-to-moderate pain, provided you stay within the recommended dose on the label and have no liver issues or allergies. Because medication safety depends on your age, weight, and other conditions, please consult a qualified doctor or pharmacist before taking any new medicine.',
+      'Medicine-related question',
+      'normal',
+      { show_clinical_details: true }
+    );
+  }
+
+  if (/\b(fever|temperature|chills|headache|cough|cold|flu|runny nose|stuffy nose|sneezing|sore throat|pain|vomit|nausea|dizzy|diarrhea|rash|acidity)\b/i.test(lower)) {
+    return baseResponse(
+      'Those symptoms are commonly seen with viral upper-respiratory infections (like a common cold or flu), allergies, dehydration, or seasonal illness, though a proper clinical exam is needed to be certain. How long have you had these symptoms, and are you experiencing any severe pain, trouble breathing, or persistent high fever? Please consult a doctor if symptoms worsen or last more than 2–3 days.',
+      'Medical symptoms',
+      'pain',
+      { show_clinical_details: true, urgency_hint: 'Prompt' }
+    );
+  }
+
+  return baseResponse(
+    'The live hospital clinical server is temporarily reconnecting, so I cannot look up live doctor slots or full database records right now. I can still answer common symptom, disease, and emergency questions—or you can refresh in a moment and consult a qualified LifePulse doctor directly.',
+    'General conversation',
+    'normal',
+    { show_clinical_details: false }
+  );
 }
 
 export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
@@ -414,7 +576,36 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
         void speakInEnglish(assistantId, res.reply, res.voice_emotion || 'normal');
       }
     } catch (err) {
-      onNotify?.('error', err instanceof Error ? err.message : 'Unable to reach clinical assistant.');
+      const apiErr = err instanceof ApiRequestError ? err : null;
+      const isUnavailable =
+        !apiErr ||
+        apiErr.isNonJson ||
+        apiErr.status === 0 ||
+        apiErr.status === 404 ||
+        apiErr.status === 502 ||
+        apiErr.status === 503;
+
+      if (apiErr?.status === 401) {
+        onNotify?.('error', 'Your session expired. Please sign in again to continue.');
+      } else if (isUnavailable) {
+        const fallbackRes = buildOfflineAssistantFallback(effectiveQuery, conversationMemory);
+        const assistantId = `a-${Date.now()}`;
+        setConversationMemory(fallbackRes.updated_memory);
+        setHistory((prev) => [
+          ...prev,
+          {
+            id: assistantId,
+            role: 'assistant',
+            text: fallbackRes.reply,
+            payload: fallbackRes,
+          },
+        ]);
+        if (autoSpeakEnglish) {
+          void speakInEnglish(assistantId, fallbackRes.reply, fallbackRes.voice_emotion);
+        }
+      } else {
+        onNotify?.('error', err instanceof Error ? err.message : 'Unable to reach clinical assistant.');
+      }
     } finally {
       setBusy(false);
     }

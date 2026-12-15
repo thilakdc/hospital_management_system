@@ -1463,9 +1463,13 @@ async function startServer() {
     res.json({ ok: true });
   });
 
+  app.all('/api/*', (_req, res) => {
+    res.status(404).json({ error: 'Requested API endpoint was not found.' });
+  });
+
   if (process.env.NODE_ENV === 'production') {
     app.use(express.static(path.resolve(__dirname, 'dist')));
-    app.get('/{*splat}', (_req, res) => {
+    app.get('*', (_req, res) => {
       res.sendFile(path.resolve(__dirname, 'dist', 'index.html'));
     });
   } else {

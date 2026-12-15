@@ -1392,13 +1392,13 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify }) => {
       {/* Critical Symptom AI & English Voice Assistant Modal */}
       {aiTriageOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[#053D63]/65 p-4 pt-8 backdrop-blur-xs sm:p-6 dark:bg-slate-950/80"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#053D63]/65 p-3 backdrop-blur-xs sm:p-6 dark:bg-slate-950/80"
           role="dialog"
           aria-modal="true"
           aria-label="LifePulse Critical Symptom AI Assistant"
         >
-          <div className="w-full max-w-6xl rounded-3xl border border-[#CBE6F5] bg-[#F4FAFD] p-5 shadow-2xl sm:p-6 dark:border-slate-800 dark:bg-slate-900">
-            <div className="mb-4 flex items-center justify-between gap-3">
+          <div className="flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-3xl border border-[#CBE6F5] bg-[#F4FAFD] p-4 shadow-2xl sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+            <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-lg font-bold text-[#183247] dark:text-white">
                   Critical Symptom &amp; Live Doctor Finder (English Voice Enabled)
@@ -1417,25 +1417,27 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify }) => {
               </button>
             </div>
 
-            <CriticalSymptomAiPanel
-              mode="public"
-              onSelectDoctorSlot={(doctorId, date, slot, symptomsText) => {
-                setAiTriageOpen(false);
-                handleBookDoctor(doctorId, date, slot, symptomsText);
-              }}
-              onTriggerEmergency={(symptomsText) => {
-                setAiTriageOpen(false);
-                setPendingBookingNotice(
-                  `URGENT SYMPTOMS NOTED ("${symptomsText.slice(0, 80)}"). For immediate life-threatening emergencies call 108 / 2699-0911 right away, or sign in below to dispatch an Emergency Care triage request.`
-                );
-                onNotify(
-                  'info',
-                  'For immediate emergencies call 108 or sign in to submit an Emergency Care request.'
-                );
-                handleOpenPortalRole('patient', 'login');
-              }}
-              onNotify={onNotify}
-            />
+            <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+              <CriticalSymptomAiPanel
+                mode="public"
+                onSelectDoctorSlot={(doctorId, date, slot, symptomsText) => {
+                  setAiTriageOpen(false);
+                  handleBookDoctor(doctorId, date, slot, symptomsText);
+                }}
+                onTriggerEmergency={(symptomsText) => {
+                  setAiTriageOpen(false);
+                  setPendingBookingNotice(
+                    `URGENT SYMPTOMS NOTED ("${symptomsText.slice(0, 80)}"). For immediate life-threatening emergencies call 108 / 2699-0911 right away, or sign in below to dispatch an Emergency Care triage request.`
+                  );
+                  onNotify(
+                    'info',
+                    'For immediate emergencies call 108 or sign in to submit an Emergency Care request.'
+                  );
+                  handleOpenPortalRole('patient', 'login');
+                }}
+                onNotify={onNotify}
+              />
+            </div>
           </div>
         </div>
       )}

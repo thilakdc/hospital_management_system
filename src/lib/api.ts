@@ -16,7 +16,7 @@ export function getAdminToken(): string | null {
   return inMemoryAdminToken;
 }
 
-async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
+async function apiFetch<T>(url: string, options: RequestInit = {}, retryCount = 0): Promise<T> {
   const headers = new Headers(options.headers);
   if (options.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
@@ -25,13 +25,27 @@ async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
     headers.set('Authorization', `Bearer ${inMemoryAdminToken}`);
   }
 
-  const res = await fetch(url, { ...options, headers });
+  let res: Response;
+  try {
+    res = await fetch(url, { ...options, headers });
+  } catch {
+    if (retryCount < 1) {
+      await new Promise((r) => setTimeout(r, 650));
+      return apiFetch<T>(url, options, retryCount + 1);
+    }
+    throw new Error('Server is currently unreachable. Please try again in a moment.');
+  }
+
   const text = await res.text();
   let data: Record<string, unknown> = {};
   if (text) {
     try {
       data = JSON.parse(text) as Record<string, unknown>;
     } catch {
+      if ((res.status === 404 || res.status === 502 || res.status === 503) && retryCount < 1) {
+        await new Promise((r) => setTimeout(r, 650));
+        return apiFetch<T>(url, options, retryCount + 1);
+      }
       throw new Error(`Unexpected response from server (${res.status}).`);
     }
   }

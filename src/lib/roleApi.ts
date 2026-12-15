@@ -34,7 +34,19 @@ export function getRoleToken(): string | null {
   return inMemoryRoleToken;
 }
 
-async function roleFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
+export class ApiRequestError extends Error {
+  status?: number;
+  isNonJson?: boolean;
+
+  constructor(message: string, status?: number, isNonJson?: boolean) {
+    super(message);
+    this.name = 'ApiRequestError';
+    this.status = status;
+    this.isNonJson = isNonJson;
+  }
+}
+
+async function roleFetch<T>(url: string, options: RequestInit = {}, retryCount = 0): Promise<T> {
   const headers = new Headers(options.headers);
   if (options.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
@@ -43,22 +55,36 @@ async function roleFetch<T>(url: string, options: RequestInit = {}): Promise<T> 
     headers.set('Authorization', `Bearer ${inMemoryRoleToken}`);
   }
 
-  const res = await fetch(url, { ...options, headers });
+  let res: Response;
+  try {
+    res = await fetch(url, { ...options, headers });
+  } catch {
+    if (retryCount < 1) {
+      await new Promise((r) => setTimeout(r, 650));
+      return roleFetch<T>(url, options, retryCount + 1);
+    }
+    throw new ApiRequestError('Server is currently unreachable. Please try again in a moment.', 0, true);
+  }
+
   const text = await res.text();
   let data: Record<string, unknown> = {};
   if (text) {
     try {
       data = JSON.parse(text) as Record<string, unknown>;
     } catch {
-      throw new Error(`Unexpected response from server (${res.status}).`);
+      if ((res.status === 404 || res.status === 502 || res.status === 503) && retryCount < 1) {
+        await new Promise((r) => setTimeout(r, 650));
+        return roleFetch<T>(url, options, retryCount + 1);
+      }
+      throw new ApiRequestError(`Unexpected response from server (${res.status}).`, res.status, true);
     }
   }
   if (!res.ok) {
-    const err = new Error(
-      typeof data.error === 'string' ? data.error : `Request failed (${res.status})`
-    ) as Error & { status?: number };
-    err.status = res.status;
-    throw err;
+    throw new ApiRequestError(
+      typeof data.error === 'string' ? data.error : `Request failed (${res.status})`,
+      res.status,
+      false
+    );
   }
   return data as T;
 }
