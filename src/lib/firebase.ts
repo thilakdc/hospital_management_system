@@ -2,22 +2,13 @@ import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
 import { getAnalytics, isSupported, type Analytics } from 'firebase/analytics';
 import { getAuth, type Auth } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import firebaseConfig from '../../firebase-applet-config.json';
 
 export const ADMIN_EMAIL = 'thilakdc358@gmail.com';
 
-const firebaseConfig = {
-  apiKey: 'AIzaSyBRQGrq_jnclX24zoVSFUPiMqgaGCA7wII',
-  authDomain: 'hospital-crowd-management.firebaseapp.com',
-  projectId: 'hospital-crowd-management',
-  storageBucket: 'hospital-crowd-management.firebasestorage.app',
-  messagingSenderId: '941322837030',
-  appId: '1:941322837030:web:3b7e1e05749a4691ea9ae7',
-  measurementId: 'G-3Y4D2MTK52',
-};
-
 const existingPrimary = getApps().find((a) => a.name === '[DEFAULT]');
 const primaryApp = existingPrimary ?? initializeApp(firebaseConfig);
-export const db = getFirestore(primaryApp);
+export const db = getFirestore(primaryApp, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(primaryApp);
 
 export let analytics: Analytics | null = null;

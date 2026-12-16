@@ -11,6 +11,7 @@ import {
   type SymptomProfileInput,
   type VoiceEmotionStyle,
 } from './clinicalAiEngine.ts';
+import { registerHospitalEnhancementRoutes } from './hospitalEnhancementRoutes.ts';
 
 export type UserRole = 'patient' | 'doctor' | 'admin';
 
@@ -35,6 +36,7 @@ const INITIAL_ADMIN_SCRYPT_HASH =
 const DOCTOR_PHOTOS: Record<string, string> = {
   'DOC-609': '/src/assets/images/doctor_male_cardio_1797006944966.jpg',
   'DOC-610': '/src/assets/images/doctor_male_ortho_1797006943218.jpg',
+  'DOC-611': '/src/assets/images/doctor_male_pulm_1797150548896.jpg',
 };
 
 const PORTRAIT_GALLERY = [
@@ -346,6 +348,7 @@ export function initializeAndRegisterHospitalRoutes(
   ensureColumn(db, 'Doctors', 'bio', "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, 'Doctors', 'qualifications', "TEXT NOT NULL DEFAULT ''");
   ensureColumn(db, 'Doctors', 'languages', "TEXT NOT NULL DEFAULT 'English'");
+  ensureColumn(db, 'Doctors', 'consultation_modes', "TEXT NOT NULL DEFAULT 'Online,Offline'");
 
   ensureColumn(db, 'Appointments', 'appointment_type', "TEXT NOT NULL DEFAULT 'Normal'");
   ensureColumn(db, 'Appointments', 'priority_level', "TEXT NOT NULL DEFAULT 'Normal'");
@@ -398,6 +401,14 @@ export function initializeAndRegisterHospitalRoutes(
       langs: 'English, Kannada, Hindi',
       bio: 'Orthopedic and spine specialist treating sciatica, sports ligament injuries, joint arthritis, and fracture rehabilitation.',
     },
+    'DOC-611': {
+      exp: 14,
+      fee: 120,
+      address: 'Executive Clinical Wing, Suite 101 — Coordination & Internal Medicine',
+      qual: 'MD Internal Medicine, MHA',
+      langs: 'English, Kannada, Hindi',
+      bio: 'Head-Coordinator and senior internal medicine specialist overseeing acute triage routing, preventive consultations, and coordinated specialist care.',
+    },
   };
 
   // Seed 8 additional medical departments for triage routing & analytics
@@ -418,7 +429,7 @@ export function initializeAndRegisterHospitalRoutes(
     insertExtraDept.run(...row);
   }
 
-  // Ensure Head-Coordinator primary account exists with full_name = 'Head-Coordinator' and without a doctor profile
+  // Ensure Head-Coordinator primary account exists with full_name = 'Head-Coordinator' and dual admin + doctor + patient portal access
   const existingPrimaryUser = db
     .prepare('SELECT user_id FROM Users WHERE lower(email) = ?')
     .get(PRIMARY_ADMIN_EMAIL.toLowerCase()) as { user_id: string } | undefined;
@@ -431,11 +442,11 @@ export function initializeAndRegisterHospitalRoutes(
 
     db.prepare(
       `INSERT INTO Users (user_id, email, password_hash, full_name, allowed_roles, patient_id, doctor_id, is_active, created_at)
-       VALUES ('USR-THILAK', ?, ?, 'Head-Coordinator', ?, 'PAT-2026-THILAK', NULL, 1, ?)`
+       VALUES ('USR-THILAK', ?, ?, 'Head-Coordinator', ?, 'PAT-2026-THILAK', 'DOC-611', 1, ?)`
     ).run(
       PRIMARY_ADMIN_EMAIL,
       INITIAL_ADMIN_SCRYPT_HASH,
-      JSON.stringify(['patient', 'admin']),
+      JSON.stringify(['patient', 'doctor', 'admin']),
       isoNow(-60)
     );
   } else {
@@ -443,15 +454,15 @@ export function initializeAndRegisterHospitalRoutes(
       `UPDATE Users
        SET full_name = 'Head-Coordinator',
            allowed_roles = ?,
-           doctor_id = NULL
+           doctor_id = 'DOC-611'
        WHERE lower(email) = ?`
-    ).run(JSON.stringify(['patient', 'admin']), PRIMARY_ADMIN_EMAIL.toLowerCase());
+    ).run(JSON.stringify(['patient', 'doctor', 'admin']), PRIMARY_ADMIN_EMAIL.toLowerCase());
     db.prepare(
       "UPDATE Patients SET full_name = 'Head-Coordinator' WHERE patient_id = 'PAT-2026-THILAK'"
     ).run();
   }
 
-  // Ensure ONLY Dr. Shashi Kiran (DOC-609) & Dr. Vineeth (DOC-610) are seeded
+  // Seed Dr. Shashi Kiran (DOC-609), Dr. Vineeth (DOC-610), and Head-Coordinator (DOC-611)
   const activeDoctorsSeed: Array<{
     doctorId: string;
     userId: string;
@@ -503,6 +514,23 @@ export function initializeAndRegisterHospitalRoutes(
       langs: 'English, Kannada, Hindi',
       bio: 'Orthopedic and spine specialist treating sciatica, sports ligament injuries, joint arthritis, and fracture rehabilitation.',
     },
+    {
+      doctorId: 'DOC-611',
+      userId: 'USR-THILAK',
+      fullName: 'Head-Coordinator',
+      email: PRIMARY_ADMIN_EMAIL,
+      specialty: 'Hospital Coordination & Internal Medicine',
+      deptId: 'DEPT-GEN',
+      exp: 14,
+      fee: 120,
+      avgMin: 15,
+      phone: '+91-98765-43210',
+      status: 'Available',
+      address: 'Executive Clinical Wing, Suite 101 — Coordination & Internal Medicine',
+      qual: 'MD Internal Medicine, MHA',
+      langs: 'English, Kannada, Hindi',
+      bio: 'Head-Coordinator and senior internal medicine specialist overseeing acute triage routing, preventive consultations, and coordinated specialist care.',
+    },
   ];
 
   let docDefaultPassHash: string | null = null;
@@ -532,11 +560,14 @@ export function initializeAndRegisterHospitalRoutes(
         d.langs
       );
     } else {
-      db.prepare("UPDATE Doctors SET user_id = COALESCE(user_id, ?), email = CASE WHEN email = '' THEN ? ELSE email END WHERE doctor_id = ?").run(
-        d.userId,
-        d.email,
-        d.doctorId
-      );
+      db.prepare(
+        `UPDATE Doctors
+         SET user_id = COALESCE(user_id, ?),
+             email = CASE WHEN email = '' THEN ? ELSE email END,
+             is_active = 1,
+             activation_status = CASE WHEN activation_status = '' THEN 'Active' ELSE activation_status END
+         WHERE doctor_id = ?`
+      ).run(d.userId, d.email, d.doctorId);
     }
     const existingDocUser = db.prepare('SELECT user_id FROM Users WHERE user_id = ? OR lower(email) = ?').get(d.userId, d.email.toLowerCase());
     if (!existingDocUser) {
@@ -557,36 +588,36 @@ export function initializeAndRegisterHospitalRoutes(
     }
   }
 
-  // Purge all other doctors and their dependent rows so only Dr. Shashi Kiran (DOC-609) & Dr. Vineeth (DOC-610) remain
+  // Purge all other doctors and their dependent rows so only Dr. Shashi Kiran (DOC-609), Dr. Vineeth (DOC-610), and Head-Coordinator (DOC-611) remain
   const staleDocsCount = (
-    db.prepare("SELECT COUNT(*) AS c FROM Doctors WHERE doctor_id NOT IN ('DOC-609', 'DOC-610')").get() as { c: number }
+    db.prepare("SELECT COUNT(*) AS c FROM Doctors WHERE doctor_id NOT IN ('DOC-609', 'DOC-610', 'DOC-611')").get() as { c: number }
   ).c;
   const staleDocUsersCount = (
     db
-      .prepare("SELECT COUNT(*) AS c FROM Users WHERE doctor_id IS NOT NULL AND doctor_id NOT IN ('DOC-609', 'DOC-610')")
+      .prepare("SELECT COUNT(*) AS c FROM Users WHERE doctor_id IS NOT NULL AND doctor_id NOT IN ('DOC-609', 'DOC-610', 'DOC-611')")
       .get() as { c: number }
   ).c;
 
   if (staleDocsCount > 0 || staleDocUsersCount > 0) {
     db.exec('BEGIN IMMEDIATE');
     try {
-      db.prepare("DELETE FROM DoctorInvitations WHERE doctor_id IS NOT NULL AND doctor_id NOT IN ('DOC-609', 'DOC-610')").run();
-      db.prepare("DELETE FROM DoctorAvailability WHERE doctor_id NOT IN ('DOC-609', 'DOC-610')").run();
-      db.prepare("DELETE FROM Notifications WHERE target_doctor_id IS NOT NULL AND target_doctor_id NOT IN ('DOC-609', 'DOC-610')").run();
-      db.prepare("DELETE FROM MedicalRecords WHERE doctor_id NOT IN ('DOC-609', 'DOC-610')").run();
-      db.prepare("DELETE FROM PatientVisits WHERE doctor_id IS NOT NULL AND doctor_id NOT IN ('DOC-609', 'DOC-610')").run();
-      db.prepare("DELETE FROM StaffSchedules WHERE staff_role = 'Doctor' AND staff_id NOT IN ('DOC-609', 'DOC-610')").run();
-      db.prepare("DELETE FROM EmergencyRequests WHERE doctor_id IS NOT NULL AND doctor_id NOT IN ('DOC-609', 'DOC-610')").run();
-      db.prepare("UPDATE EmergencyRecords SET assigned_doctor_id = 'DOC-609' WHERE assigned_doctor_id IS NOT NULL AND assigned_doctor_id NOT IN ('DOC-609', 'DOC-610')").run();
-      db.prepare("UPDATE QueueTokens SET doctor_id = NULL WHERE doctor_id IS NOT NULL AND doctor_id NOT IN ('DOC-609', 'DOC-610')").run();
-      db.prepare("DELETE FROM Appointments WHERE doctor_id NOT IN ('DOC-609', 'DOC-610')").run();
+      db.prepare("DELETE FROM DoctorInvitations WHERE doctor_id IS NOT NULL AND doctor_id NOT IN ('DOC-609', 'DOC-610', 'DOC-611')").run();
+      db.prepare("DELETE FROM DoctorAvailability WHERE doctor_id NOT IN ('DOC-609', 'DOC-610', 'DOC-611')").run();
+      db.prepare("DELETE FROM Notifications WHERE target_doctor_id IS NOT NULL AND target_doctor_id NOT IN ('DOC-609', 'DOC-610', 'DOC-611')").run();
+      db.prepare("DELETE FROM MedicalRecords WHERE doctor_id NOT IN ('DOC-609', 'DOC-610', 'DOC-611')").run();
+      db.prepare("DELETE FROM PatientVisits WHERE doctor_id IS NOT NULL AND doctor_id NOT IN ('DOC-609', 'DOC-610', 'DOC-611')").run();
+      db.prepare("DELETE FROM StaffSchedules WHERE staff_role = 'Doctor' AND staff_id NOT IN ('DOC-609', 'DOC-610', 'DOC-611')").run();
+      db.prepare("DELETE FROM EmergencyRequests WHERE doctor_id IS NOT NULL AND doctor_id NOT IN ('DOC-609', 'DOC-610', 'DOC-611')").run();
+      db.prepare("UPDATE EmergencyRecords SET assigned_doctor_id = 'DOC-609' WHERE assigned_doctor_id IS NOT NULL AND assigned_doctor_id NOT IN ('DOC-609', 'DOC-610', 'DOC-611')").run();
+      db.prepare("UPDATE QueueTokens SET doctor_id = NULL WHERE doctor_id IS NOT NULL AND doctor_id NOT IN ('DOC-609', 'DOC-610', 'DOC-611')").run();
+      db.prepare("DELETE FROM Appointments WHERE doctor_id NOT IN ('DOC-609', 'DOC-610', 'DOC-611')").run();
       db.prepare(
-        "DELETE FROM DoctorInvitations WHERE user_id IN (SELECT user_id FROM Users WHERE doctor_id IS NOT NULL AND doctor_id NOT IN ('DOC-609', 'DOC-610') AND user_id != 'USR-THILAK')"
+        "DELETE FROM DoctorInvitations WHERE user_id IN (SELECT user_id FROM Users WHERE doctor_id IS NOT NULL AND doctor_id NOT IN ('DOC-609', 'DOC-610', 'DOC-611') AND user_id != 'USR-THILAK')"
       ).run();
       db.prepare(
-        "DELETE FROM Users WHERE doctor_id IS NOT NULL AND doctor_id NOT IN ('DOC-609', 'DOC-610') AND user_id != 'USR-THILAK'"
+        "DELETE FROM Users WHERE doctor_id IS NOT NULL AND doctor_id NOT IN ('DOC-609', 'DOC-610', 'DOC-611') AND user_id != 'USR-THILAK'"
       ).run();
-      db.prepare("DELETE FROM Doctors WHERE doctor_id NOT IN ('DOC-609', 'DOC-610')").run();
+      db.prepare("DELETE FROM Doctors WHERE doctor_id NOT IN ('DOC-609', 'DOC-610', 'DOC-611')").run();
       db.exec('COMMIT');
     } catch (err) {
       db.exec('ROLLBACK');
@@ -661,7 +692,9 @@ export function initializeAndRegisterHospitalRoutes(
     );
     for (const e of existingEmg) {
       const assignedDoc =
-        e.assigned_doctor_id === 'DOC-609' || e.assigned_doctor_id === 'DOC-610' ? e.assigned_doctor_id : 'DOC-609';
+        e.assigned_doctor_id === 'DOC-609' || e.assigned_doctor_id === 'DOC-610' || e.assigned_doctor_id === 'DOC-611'
+          ? e.assigned_doctor_id
+          : 'DOC-609';
       insertEmgReq.run(
         e.emergency_id,
         e.patient_id,
@@ -702,9 +735,58 @@ export function initializeAndRegisterHospitalRoutes(
   // -------------------------------------------------------------------------
   // Auth Middleware
   // -------------------------------------------------------------------------
+  const ROLE_COOKIE_NAME = 'lifepulse_role_sid';
+
+  function parseRoleCookies(req: Request): Record<string, string> {
+    const raw = req.headers.cookie || '';
+    const out: Record<string, string> = {};
+    if (!raw) return out;
+    for (const part of raw.split(';')) {
+      const idx = part.indexOf('=');
+      if (idx <= 0) continue;
+      const key = part.slice(0, idx).trim();
+      const val = part.slice(idx + 1).trim();
+      if (!key) continue;
+      try {
+        out[key] = decodeURIComponent(val);
+      } catch {
+        out[key] = val;
+      }
+    }
+    return out;
+  }
+
+  function formatRoleCookie(req: Request, value: string, maxAgeSeconds: number): string {
+    const proto = String(req.headers['x-forwarded-proto'] || req.protocol || '');
+    const isSecure = Boolean(req.secure || proto.includes('https'));
+    const base = `${ROLE_COOKIE_NAME}=${encodeURIComponent(value)}; Path=/; HttpOnly; Max-Age=${Math.max(0, Math.floor(maxAgeSeconds))}`;
+    return isSecure ? `${base}; SameSite=None; Secure; Partitioned` : `${base}; SameSite=Lax`;
+  }
+
+  function appendRoleCookieHeader(res: Response, cookieStr: string): void {
+    const prev = res.getHeader('Set-Cookie');
+    if (!prev) {
+      res.setHeader('Set-Cookie', cookieStr);
+    } else if (Array.isArray(prev)) {
+      res.setHeader('Set-Cookie', [...prev, cookieStr]);
+    } else {
+      res.setHeader('Set-Cookie', [String(prev), cookieStr]);
+    }
+  }
+
+  function setRoleAuthCookie(req: Request, res: Response, token: string): void {
+    appendRoleCookieHeader(res, formatRoleCookie(req, token, tokenTtlMs / 1000));
+  }
+
+  function clearRoleAuthCookie(req: Request, res: Response): void {
+    appendRoleCookieHeader(res, formatRoleCookie(req, '', 0));
+  }
+
   function extractRoleUser(req: Request): RoleSessionUser | null {
     const authHeader = req.headers.authorization || '';
-    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const cookieToken = parseRoleCookies(req)[ROLE_COOKIE_NAME] || '';
+    const token = bearerToken || cookieToken;
     if (!token) return null;
     return verifyRoleToken(token, sessionSecret);
   }
@@ -1344,6 +1426,7 @@ export function initializeAndRegisterHospitalRoutes(
       doctorId: userRow.doctor_id,
     };
     const token = signRoleToken(sessionUser, sessionSecret, tokenTtlMs);
+    setRoleAuthCookie(req, res, token);
     const overview = buildRoleInitialOverview(sessionUser);
     res.json({ token, user: sessionUser, overview });
   });
@@ -1436,15 +1519,19 @@ export function initializeAndRegisterHospitalRoutes(
       doctorId: null,
     };
     const token = signRoleToken(sessionUser, sessionSecret, tokenTtlMs);
+    setRoleAuthCookie(req, res, token);
     const overview = buildRoleInitialOverview(sessionUser);
     res.status(201).json({ token, user: sessionUser, overview });
   });
 
   app.get('/api/role-auth/me', requireAuth, (req: AuthedRequest, res) => {
-    res.json({ user: req.roleUser });
+    const user = req.roleUser!;
+    const overview = buildRoleInitialOverview(user);
+    res.json({ user, overview });
   });
 
-  app.post('/api/role-auth/logout', (_req, res) => {
+  app.post('/api/role-auth/logout', (req, res) => {
+    clearRoleAuthCookie(req, res);
     res.json({ ok: true });
   });
 
@@ -1609,6 +1696,7 @@ export function initializeAndRegisterHospitalRoutes(
       doctorId: userRow.doctor_id,
     };
     const token = signRoleToken(sessionUser, sessionSecret, tokenTtlMs);
+    setRoleAuthCookie(req, res, token);
     const overview = buildRoleInitialOverview(sessionUser);
     res.json({ ok: true, token, user: sessionUser, overview });
   });
@@ -1770,7 +1858,7 @@ export function initializeAndRegisterHospitalRoutes(
         `SELECT doc.doctor_id, doc.full_name, doc.specialty, doc.department_id,
                 d.name AS department_name, d.floor, doc.experience_years,
                 doc.consultation_fee, doc.status, doc.avg_consult_minutes, doc.photo_url,
-                doc.address, doc.bio, doc.qualifications, doc.languages
+                doc.address, doc.bio, doc.qualifications, doc.languages, doc.consultation_modes
          FROM Doctors doc
          JOIN Departments d ON d.department_id = doc.department_id
          WHERE doc.is_active = 1
@@ -1784,10 +1872,17 @@ export function initializeAndRegisterHospitalRoutes(
       const availRow = db
         .prepare('SELECT available_days FROM DoctorAvailability WHERE doctor_id = ?')
         .get(String(doc.doctor_id)) as { available_days: string } | undefined;
+      const revAgg = db
+        .prepare(
+          "SELECT COUNT(*) AS c, ROUND(AVG(overall_rating), 1) AS avg_r FROM PatientReviews WHERE doctor_id = ? AND status = 'Approved'"
+        )
+        .get(String(doc.doctor_id)) as { c: number; avg_r: number | null } | undefined;
       const openSlots = sched.slots.filter((s) => s.available).map((s) => s.time);
       openSlotsToday += openSlots.length;
       return {
         ...doc,
+        avg_rating: revAgg?.avg_r ?? null,
+        review_count: revAgg?.c ?? 0,
         available_date: today,
         available_days: availRow
           ? (JSON.parse(availRow.available_days) as string[])
@@ -2010,6 +2105,8 @@ export function initializeAndRegisterHospitalRoutes(
       return;
     }
 
+    const consultationMode = req.body?.consultation_mode === 'Online' ? 'Online' : 'Offline';
+
     const doctorId = String(req.body?.doctor_id || '').trim();
     const appointmentDate = String(req.body?.appointment_date || '').trim();
     const timeSlot = String(req.body?.time_slot || '').trim();
@@ -2088,8 +2185,8 @@ export function initializeAndRegisterHospitalRoutes(
 
       db.prepare(
         `INSERT INTO Appointments
-         (appointment_id, patient_id, doctor_id, department_id, appointment_date, time_slot, appointment_type, priority_level, symptoms, reason, status, queue_number, estimated_wait_minutes, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, 'Normal', 'Normal', ?, ?, 'Pending', ?, ?, ?)`
+         (appointment_id, patient_id, doctor_id, department_id, appointment_date, time_slot, appointment_type, priority_level, symptoms, reason, status, queue_number, estimated_wait_minutes, consultation_mode, queue_stage, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, 'Normal', 'Normal', ?, ?, 'Pending', ?, ?, ?, 'Booked', ?)`
       ).run(
         appointmentId,
         patientId,
@@ -2101,6 +2198,7 @@ export function initializeAndRegisterHospitalRoutes(
         symptoms,
         queueNumber,
         estimatedWait,
+        consultationMode,
         now
       );
 
@@ -2840,6 +2938,14 @@ export function initializeAndRegisterHospitalRoutes(
       values.push(status);
     }
 
+    if (body.consultation_modes !== undefined) {
+      const modes = String(body.consultation_modes).trim();
+      if (['Online', 'Offline', 'Online,Offline'].includes(modes)) {
+        updates.push('consultation_modes = ?');
+        values.push(modes);
+      }
+    }
+
     // Note: full_name and email are intentionally NEVER accepted or updated here
     if (updates.length > 0) {
       values.push(doctorId);
@@ -3121,5 +3227,15 @@ export function initializeAndRegisterHospitalRoutes(
       );
     }
     res.json({ ok: true });
+  });
+
+  // Register Smart Hospital Enhancement Modules (Navigation, Live Queue, Pricing, Insurance, Reviews, Prep, Assessments, Transparency, Caregivers, Events, Gallery, Articles, Enquiries, Careers, Audit)
+  registerHospitalEnhancementRoutes(app, db, {
+    isoNow,
+    todayDate,
+    recalculateDepartmentWaitTimes,
+    requireAuth,
+    requireRole,
+    createNotification,
   });
 }

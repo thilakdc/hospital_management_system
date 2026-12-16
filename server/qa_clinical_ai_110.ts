@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import {
   classifyIntent,
   detectMedicalEmergencyFlags,
@@ -75,8 +77,8 @@ async function main() {
   const allDoctorNames = catalog.doctors.map((d) => d.full_name);
   assert.equal(
     allDoctorNames.length,
-    2,
-    `Expected strictly 2 active seeded doctors (Shashi Kiran & Vineeth), got ${allDoctorNames.length}: ${allDoctorNames.join(', ')}`
+    3,
+    `Expected strictly 3 active seeded doctors (Shashi Kiran, Vineeth & Head-Coordinator), got ${allDoctorNames.length}: ${allDoctorNames.join(', ')}`
   );
 
   const checkNoDoctorNamesInProse = (reply: string, label: string) => {
@@ -898,12 +900,13 @@ async function main() {
   }
 
   // =========================================================================
-  // 17. HEAD-COORDINATOR, 2-DOCTOR DB, PHOTO EDIT, GMAIL PASSWORD LINK & SLOT TIMING
+  // 17. HEAD-COORDINATOR, 3-DOCTOR DB, PHOTO EDIT, GMAIL PASSWORD LINK & SLOT TIMING
   // =========================================================================
-  await runCase('17. Portal Workflows & Constraints', 'Catalog contains ONLY Dr. Shashi Kiran and Dr. Vineeth', () => {
-    assert.equal(catalog.doctors.length, 2);
+  await runCase('17. Portal Workflows & Constraints', 'Catalog contains strictly Dr. Shashi Kiran, Dr. Vineeth & Head-Coordinator', () => {
+    assert.equal(catalog.doctors.length, 3);
     assert.ok(catalog.doctors.some((d) => d.doctor_id === 'DOC-609' && /Shashi Kiran/i.test(d.full_name)));
     assert.ok(catalog.doctors.some((d) => d.doctor_id === 'DOC-610' && /Vineeth/i.test(d.full_name)));
+    assert.ok(catalog.doctors.some((d) => d.doctor_id === 'DOC-611' && /Head-Coordinator/i.test(d.full_name)));
   });
 
   await runCase('17. Portal Workflows & Constraints', 'Past date slots return isDayAvailable: false', async () => {
@@ -1145,6 +1148,435 @@ async function main() {
       body: JSON.stringify({ reason: 'QA cleanup' }),
     });
     assert.equal(cancelRes.status, 200);
+  });
+
+  // =========================================================================
+  // 18. SECURITY HEADERS, HEALTH DB CHECK, HEAD-COORDINATOR DUAL ROLE & NEW AI PROFILES
+  // =========================================================================
+  await runCase('18. Security & Dual-Role Coordinator', 'GET /api/health returns connected WAL SQLite, 3 active doctors, and security headers', async () => {
+    const healthRes = await fetch(`${BASE_URL}/api/health`);
+    assert.equal(healthRes.status, 200);
+    assert.equal(healthRes.headers.get('x-content-type-options'), 'nosniff');
+    assert.match(healthRes.headers.get('permissions-policy') || '', /microphone=\(self\)/i);
+    const data = (await healthRes.json()) as { ok: boolean; db: string; active_doctors: number };
+    assert.equal(data.ok, true);
+    assert.equal(data.db, 'connected');
+    assert.equal(data.active_doctors, 3);
+  });
+
+  await runCase('18. Security & Dual-Role Coordinator', 'HttpOnly session cookie authenticates /api/role-auth/me and Head-Coordinator has admin + DOC-611 access', async () => {
+    // 1. Verify HttpOnly cookie issued on login and works with GET /api/role-auth/me without Bearer header
+    const docLoginRes = await fetch(`${BASE_URL}/api/role-auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'shashikiran.gen.lifepulse@gmail.com',
+        password: 'LifePulse@Doc2026',
+        role: 'doctor',
+      }),
+    });
+    assert.equal(docLoginRes.status, 200);
+    const setCookieHeader = docLoginRes.headers.get('set-cookie') || '';
+    assert.match(setCookieHeader, /lifepulse_role_sid=/i);
+    assert.match(setCookieHeader, /HttpOnly/i);
+    const cookiePair = setCookieHeader.split(';')[0];
+
+    const meRes = await fetch(`${BASE_URL}/api/role-auth/me`, {
+      headers: { Cookie: cookiePair },
+    });
+    assert.equal(meRes.status, 200);
+    const meData = (await meRes.json()) as { user: { role: string; doctorId: string } };
+    assert.equal(meData.user.role, 'doctor');
+    assert.equal(meData.user.doctorId, 'DOC-609');
+
+    // 2. Verify CSRF guard blocks unannotated cookie-authenticated mutations without Bearer
+    const csrfBlockedRes = await fetch(`${BASE_URL}/api/role-auth/request-password-link`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: cookiePair,
+        Origin: 'https://untrusted-external.example',
+      },
+    });
+    assert.equal(csrfBlockedRes.status, 403);
+
+    // 3. Verify Head-Coordinator (USR-THILAK) is provisioned for admin, doctor (DOC-611), and patient
+    const db = new DatabaseSync(path.resolve(process.cwd(), 'hospital_crowd.db'), { readOnly: true });
+    const coordUser = db
+      .prepare('SELECT user_id, email, allowed_roles, doctor_id, is_active FROM Users WHERE user_id = ?')
+      .get('USR-THILAK') as {
+      user_id: string;
+      email: string;
+      allowed_roles: string;
+      doctor_id: string | null;
+      is_active: number;
+    } | undefined;
+    assert.ok(coordUser, 'USR-THILAK must exist');
+    assert.equal(coordUser.is_active, 1);
+    assert.equal(coordUser.doctor_id, 'DOC-611');
+    const roles = JSON.parse(coordUser.allowed_roles) as string[];
+    assert.ok(roles.includes('admin'), 'Head-Coordinator must allow admin login');
+    assert.ok(roles.includes('doctor'), 'Head-Coordinator must allow doctor login');
+
+    const coordDoc = db
+      .prepare('SELECT doctor_id, full_name, is_active FROM Doctors WHERE doctor_id = ?')
+      .get('DOC-611') as { doctor_id: string; full_name: string; is_active: number } | undefined;
+    assert.ok(coordDoc, 'DOC-611 must exist in Doctors');
+    assert.equal(coordDoc.full_name, 'Head-Coordinator');
+    assert.equal(coordDoc.is_active, 1);
+    db.close();
+  });
+
+  const expandedAiCases = [
+    { msg: 'I have acidity and heartburn', expectRegex: /acid|reflux|burning|antacid|meal/i },
+    { msg: 'Common cold vs flu', expectRegex: /cold|influenza|flu|gradually|abruptly|fever/i },
+    { msg: 'Can I use ORS for dehydration?', expectRegex: /ORS|rehydration|electrolytes|sip/i },
+  ];
+  for (const ec of expandedAiCases) {
+    await runCase('18. Security & Dual-Role Coordinator', `Expanded clinical query: "${ec.msg}"`, async () => {
+      const res = await callTriage(ec.msg);
+      assert.match(res.reply, ec.expectRegex);
+      checkNoDoctorNamesInProse(res.reply, ec.msg);
+    });
+  }
+
+  // =========================================================================
+  // 19. SMART HOSPITAL ENHANCEMENT (FEATURES 1-12 + MODULES A-E)
+  // =========================================================================
+  await runCase('19. Smart Hospital Modules', 'Public Smart Finder, Floor Map, Queue Tracker (no PII), Pricing, Insurance, Events & Prep Guides return valid payloads', async () => {
+    const [catRes, mapRes, qRes, prcRes, insRes, prepRes, trnRes, evtRes, galRes, artRes, carRes] =
+      await Promise.all([
+        fetch(`${BASE_URL}/api/public/catalog`),
+        fetch(`${BASE_URL}/api/public/navigation-map`),
+        fetch(`${BASE_URL}/api/public/queue-tracker`),
+        fetch(`${BASE_URL}/api/public/treatment-pricing`),
+        fetch(`${BASE_URL}/api/public/insurance`),
+        fetch(`${BASE_URL}/api/public/preparation-guides`),
+        fetch(`${BASE_URL}/api/public/transparency`),
+        fetch(`${BASE_URL}/api/public/events`),
+        fetch(`${BASE_URL}/api/public/gallery`),
+        fetch(`${BASE_URL}/api/public/articles`),
+        fetch(`${BASE_URL}/api/public/careers`),
+      ]);
+
+    for (const r of [catRes, mapRes, qRes, prcRes, insRes, prepRes, trnRes, evtRes, galRes, artRes, carRes]) {
+      assert.equal(r.status, 200);
+    }
+
+    const cat = (await catRes.json()) as {
+      doctors: Array<{ consultation_modes?: string; languages?: string; qualifications?: string }>;
+    };
+    assert.ok(cat.doctors.length >= 2);
+    assert.ok(cat.doctors[0].consultation_modes, 'Catalog doctor must include consultation_modes');
+
+    const mapData = (await mapRes.json()) as {
+      floors: unknown[];
+      locations: Array<{ location_id: string; name: string }>;
+    };
+    assert.ok(mapData.floors.length >= 3);
+    assert.ok(mapData.locations.length >= 10);
+
+    // Interactive route solver
+    const routeRes = await fetch(
+      `${BASE_URL}/api/public/navigation-route?fromId=${encodeURIComponent(mapData.locations[0].location_id)}&toId=${encodeURIComponent(mapData.locations[1].location_id)}&accessibleOnly=true`
+    );
+    assert.equal(routeRes.status, 200);
+    const routeData = (await routeRes.json()) as { steps: string[] };
+    assert.ok(Array.isArray(routeData.steps) && routeData.steps.length >= 2);
+
+    // Public queue tracker must NEVER expose patient PII
+    const qData = (await qRes.json()) as { boards: Array<Record<string, unknown>> };
+    assert.ok(Array.isArray(qData.boards));
+    const qJsonStr = JSON.stringify(qData);
+    assert.ok(!qJsonStr.includes('patient_name') && !qJsonStr.includes('qa.slot.alpha'), 'Public queue must remain PII-free');
+
+    // Cost estimator
+    const prcData = (await prcRes.json()) as { items: Array<{ pricing_id: string }> };
+    assert.ok(prcData.items.length >= 3);
+    const estRes = await fetch(`${BASE_URL}/api/public/treatment-estimate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        pricing_ids: [prcData.items[0].pricing_id],
+        consultation_mode: 'Offline',
+        inpatient_days: 1,
+      }),
+    });
+    assert.equal(estRes.status, 201);
+    const est = (await estRes.json()) as { total_min: number; total_max: number; disclaimer: string };
+    assert.ok(est.total_max >= est.total_min && /disclaimer|estimate|final/i.test(est.disclaimer));
+
+    // Wellness risk screening (public non-diagnostic)
+    const hraRes = await fetch(`${BASE_URL}/api/public/health-assessment`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sleep_hours: 7.5,
+        exercise_minutes_week: 160,
+        hydration_liters: 2.2,
+        balanced_diet_score: 4,
+        stress_score: 2,
+        smoking_status: 'Never',
+        preventive_checkup_recent: true,
+      }),
+    });
+    assert.equal(hraRes.status, 201);
+    const hra = (await hraRes.json()) as { wellness_score: number; disclaimer: string };
+    assert.ok(hra.wellness_score >= 50 && hra.disclaimer.includes('112'));
+
+    // Contact enquiry & Careers resume application + status lookup
+    const enqRes = await fetch(`${BASE_URL}/api/public/enquiries`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        enquiry_type: 'General',
+        full_name: 'QA Visitor',
+        email: 'qa.visitor@gmail.com',
+        phone: '+91-90000-00099',
+        subject: 'Visiting Hours Check',
+        message: 'Checking weekend OPD hours.',
+      }),
+    });
+    assert.equal(enqRes.status, 201);
+
+    const carData = (await carRes.json()) as { vacancies: Array<{ vacancy_id: string }> };
+    assert.ok(carData.vacancies.length >= 1);
+    const applyRes = await fetch(`${BASE_URL}/api/public/careers/${carData.vacancies[0].vacancy_id}/apply`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        applicant_name: 'QA Applicant',
+        email: 'qa.applicant@gmail.com',
+        phone: '+91-90000-00088',
+        qualification_summary: 'B.Sc Nursing, ICU Certified',
+        experience_years: 3,
+        cover_note: 'QA test resume upload',
+        resume_filename: 'qa_cv.pdf',
+        resume_mime: 'application/pdf',
+        resume_base64: Buffer.from('%PDF-1.4 QA mock resume payload').toString('base64'),
+      }),
+    });
+    assert.equal(applyRes.status, 201);
+    const appOut = (await applyRes.json()) as { application_id: string };
+    const statusRes = await fetch(`${BASE_URL}/api/public/careers/status`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ application_id: appOut.application_id, email: 'qa.applicant@gmail.com' }),
+    });
+    assert.equal(statusRes.status, 200);
+  });
+
+  await runCase('19. Smart Hospital Modules', 'Events atomic seat decrement & cancel restore, Caregiver consent grant/revoke, Verified review gating & RBAC guard', async () => {
+    // Login patient & doctor
+    const patLogin = await fetch(`${BASE_URL}/api/role-auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'qa.slot.alpha@gmail.com', password: 'QaTestPassword1!', role: 'patient' }),
+    });
+    assert.equal(patLogin.status, 200);
+    const patToken = ((await patLogin.json()) as { token: string }).token;
+
+    const docLogin = await fetch(`${BASE_URL}/api/role-auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'shashikiran.gen.lifepulse@gmail.com', password: 'LifePulse@Doc2026', role: 'doctor' }),
+    });
+    assert.equal(docLogin.status, 200);
+    const docToken = ((await docLogin.json()) as { token: string }).token;
+
+    // RBAC check: Patient & Doctor must be denied /api/admin/audit-logs
+    const patAdminAttempt = await fetch(`${BASE_URL}/api/admin/audit-logs`, {
+      headers: { Authorization: `Bearer ${patToken}` },
+    });
+    assert.equal(patAdminAttempt.status, 403);
+    const docAdminAttempt = await fetch(`${BASE_URL}/api/admin/audit-logs`, {
+      headers: { Authorization: `Bearer ${docToken}` },
+    });
+    assert.equal(docAdminAttempt.status, 403);
+
+    // Event atomic seat booking + cancellation
+    const evts = ((await (await fetch(`${BASE_URL}/api/public/events?status=Upcoming`)).json()) as {
+      events: Array<{ event_id: string; seats_remaining: number }>;
+    }).events;
+    assert.ok(evts.length >= 1);
+    const targetEvt = evts[0];
+    const regEmail = `qa.camp.${Date.now()}@gmail.com`;
+    const regEvtRes = await fetch(`${BASE_URL}/api/public/events/${targetEvt.event_id}/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        participant_name: 'QA Camp Guest',
+        email: regEmail,
+        phone: '+91-90000-00111',
+        reminder_enabled: true,
+      }),
+    });
+    assert.equal(regEvtRes.status, 201);
+    const regEvt = (await regEvtRes.json()) as { registration_id: string };
+    const evtsAfterBook = ((await (await fetch(`${BASE_URL}/api/public/events?status=Upcoming`)).json()) as {
+      events: Array<{ event_id: string; seats_remaining: number }>;
+    }).events.find((e) => e.event_id === targetEvt.event_id)!;
+    assert.equal(evtsAfterBook.seats_remaining, targetEvt.seats_remaining - 1);
+
+    const cancelEvtRes = await fetch(`${BASE_URL}/api/public/events/registrations/${regEvt.registration_id}/cancel`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: regEmail }),
+    });
+    assert.equal(cancelEvtRes.status, 200);
+    const evtsAfterCancel = ((await (await fetch(`${BASE_URL}/api/public/events?status=Upcoming`)).json()) as {
+      events: Array<{ event_id: string; seats_remaining: number }>;
+    }).events.find((e) => e.event_id === targetEvt.event_id)!;
+    assert.equal(evtsAfterCancel.seats_remaining, targetEvt.seats_remaining);
+
+    // Caregiver consent grant -> lookup -> revoke -> lookup blocked (403)
+    const cgEmail = `qa.caregiver.${Date.now()}@gmail.com`;
+    const grantRes = await fetch(`${BASE_URL}/api/patient/caregivers`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${patToken}` },
+      body: JSON.stringify({
+        caregiver_name: 'QA Family Member',
+        relationship: 'Spouse',
+        caregiver_email: cgEmail,
+        caregiver_phone: '+91-90000-00222',
+        permissions: ['appointment_updates', 'care_instructions'],
+        consent_confirmed: true,
+      }),
+    });
+    assert.equal(grantRes.status, 201);
+    const grantData = (await grantRes.json()) as { auth_id: string; access_code: string };
+
+    const viewOk = await fetch(`${BASE_URL}/api/caregiver/verify-view`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ caregiver_email: cgEmail, access_code: grantData.access_code }),
+    });
+    assert.equal(viewOk.status, 200);
+
+    const revokeRes = await fetch(`${BASE_URL}/api/patient/caregivers/${grantData.auth_id}/revoke`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${patToken}` },
+    });
+    assert.equal(revokeRes.status, 200);
+
+    const viewBlocked = await fetch(`${BASE_URL}/api/caregiver/verify-view`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ caregiver_email: cgEmail, access_code: grantData.access_code }),
+    });
+    assert.equal(viewBlocked.status, 403);
+
+    // Patient Health Assessment Save + Delete
+    const saveHra = await fetch(`${BASE_URL}/api/patient/health-assessments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${patToken}` },
+      body: JSON.stringify({
+        sleep_hours: 7,
+        exercise_minutes_week: 120,
+        hydration_liters: 2,
+        balanced_diet_score: 4,
+        stress_score: 2,
+        smoking_status: 'Never',
+        preventive_checkup_recent: true,
+      }),
+    });
+    assert.equal(saveHra.status, 201);
+    const savedHra = (await saveHra.json()) as { assessment_id: string };
+    const delHra = await fetch(`${BASE_URL}/api/patient/health-assessments/${savedHra.assessment_id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${patToken}` },
+    });
+    assert.equal(delHra.status, 200);
+
+    // Verified Review Gating + Doctor Queue Stage Update
+    let bookDate = '';
+    let openSlot = '';
+    for (let offset = 3; offset <= 7; offset++) {
+      const dt = new Date();
+      dt.setDate(dt.getDate() + offset);
+      const dStr = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+      const slotsRes = (await (
+        await fetch(`${BASE_URL}/api/doctors/DOC-609/slots?date=${dStr}`, {
+          headers: { Authorization: `Bearer ${patToken}` },
+        })
+      ).json()) as { isDayAvailable: boolean; slots: Array<{ time: string; available: boolean }> };
+      const open = slotsRes.slots.find((s) => s.available);
+      if (slotsRes.isDayAvailable && open) {
+        bookDate = dStr;
+        openSlot = open.time;
+        break;
+      }
+    }
+    assert.ok(bookDate && openSlot);
+
+    const apptRes = await fetch(`${BASE_URL}/api/patient/appointments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${patToken}` },
+      body: JSON.stringify({
+        doctor_id: 'DOC-609',
+        appointment_date: bookDate,
+        time_slot: openSlot,
+        consultation_mode: 'Online',
+        symptoms: 'QA review gating check',
+      }),
+    });
+    assert.equal(apptRes.status, 201);
+    const apptData = (await apptRes.json()) as { appointment_id: string };
+
+    // Review on Pending appointment MUST be rejected (403)
+    const revBlocked = await fetch(`${BASE_URL}/api/patient/reviews`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${patToken}` },
+      body: JSON.stringify({
+        appointment_id: apptData.appointment_id,
+        overall_rating: 5,
+        doctor_rating: 5,
+        wait_rating: 4,
+        comment: 'Attempt before completion',
+        is_anonymous: false,
+      }),
+    });
+    assert.equal(revBlocked.status, 403);
+
+    // Doctor advances queue stage & marks Completed
+    const stageRes = await fetch(`${BASE_URL}/api/doctor/queue/${apptData.appointment_id}/stage`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${docToken}` },
+      body: JSON.stringify({ queue_stage: 'In Consultation', delay_minutes: 10, delay_reason: 'QA delay test' }),
+    });
+    assert.equal(stageRes.status, 200);
+
+    const compRes = await fetch(`${BASE_URL}/api/doctor/appointments/${apptData.appointment_id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${docToken}` },
+      body: JSON.stringify({ status: 'Completed', diagnosis: 'QA verified', prescription: 'Rest' }),
+    });
+    assert.equal(compRes.status, 200);
+
+    // Review on Completed appointment succeeds (201)
+    const revOk = await fetch(`${BASE_URL}/api/patient/reviews`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${patToken}` },
+      body: JSON.stringify({
+        appointment_id: apptData.appointment_id,
+        overall_rating: 5,
+        doctor_rating: 5,
+        wait_rating: 5,
+        comment: 'Clear telehealth guidance and prompt follow-up notes.',
+        is_anonymous: false,
+      }),
+    });
+    assert.equal(revOk.status, 201);
+  });
+
+  await runCase('19. Smart Hospital Modules', 'AI Hospital Knowledge queries (Pharmacy location + Kannada phrase) preserve strict no-doctor-names-in-prose invariant', async () => {
+    const locRes = await callTriage('Where is the Pharmacy?');
+    assert.match(locRes.reply, /Floor|Wing|Pharmacy|Ground/i);
+    checkNoDoctorNamesInProse(locRes.reply, 'Where is the Pharmacy?');
+
+    const knRes = await callTriage('jvara kemmu');
+    assert.match(knRes.reply, /fever|cough|consult|physician/i);
+    checkNoDoctorNamesInProse(knRes.reply, 'jvara kemmu');
   });
 
   // =========================================================================

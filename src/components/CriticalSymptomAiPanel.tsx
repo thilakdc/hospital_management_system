@@ -50,14 +50,14 @@ interface CriticalSymptomAiPanelProps {
 
 const QUICK_CRITICAL_PROMPTS = [
   'How can you help me?',
-  'What are the symptoms of hay fever?',
+  'I have acidity and heartburn',
+  'What are the symptoms of common cold?',
   'What are the symptoms of viral fever?',
-  'What are the symptoms of vertigo?',
   'Is Dr. Shashi Kiran available?',
   'Find Dr. Vineeth',
+  'Is Head-Coordinator available?',
   'Can I take paracetamol for fever?',
   'Chest pain and shortness of breath',
-  'List hospital departments',
 ];
 
 const INITIAL_WELCOME_MESSAGE: AiConversationMessage = {
@@ -282,6 +282,10 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [autoSpeakEnglish, setAutoSpeakEnglish] = useState(true);
+  const [autoSendVoice, setAutoSendVoice] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    return window.localStorage.getItem('lifepulse_ai_auto_send_mic') !== 'false';
+  });
   const [voiceGender, setVoiceGender] = useState<AiVoiceGender>(() => {
     if (typeof window === 'undefined') return 'female';
     const saved = window.localStorage.getItem('lifepulse_ai_voice_gender');
@@ -296,6 +300,7 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
   const [isListeningMic, setIsListeningMic] = useState(false);
   const [micMode, setMicMode] = useState<'speech' | 'recorder' | null>(null);
   const [micSeconds, setMicSeconds] = useState(0);
+  const [micBars, setMicBars] = useState<number[]>([22, 22, 22, 22, 22]);
   const [isTranscribingMic, setIsTranscribingMic] = useState(false);
   const [micStatusNotice, setMicStatusNotice] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
 
@@ -319,9 +324,16 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const micTimerRef = useRef<number | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const analyserRafRef = useRef<number | null>(null);
   const micCancelledRef = useRef<boolean>(false);
   const liveSpeechTextRef = useRef<string>('');
   const speechBlockedRef = useRef<boolean>(false);
+  const autoSendVoiceRef = useRef<boolean>(autoSendVoice);
+
+  useEffect(() => {
+    autoSendVoiceRef.current = autoSendVoice;
+  }, [autoSendVoice]);
 
   const [history, setHistory] = useState<AiConversationMessage[]>([INITIAL_WELCOME_MESSAGE]);
 
@@ -386,6 +398,18 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
       window.clearInterval(micTimerRef.current);
       micTimerRef.current = null;
     }
+    if (analyserRafRef.current !== null) {
+      window.cancelAnimationFrame(analyserRafRef.current);
+      analyserRafRef.current = null;
+    }
+    if (audioContextRef.current) {
+      try {
+        void audioContextRef.current.close();
+      } catch {
+        // ignore close errors
+      }
+      audioContextRef.current = null;
+    }
     if (mediaStreamRef.current) {
       mediaStreamRef.current.getTracks().forEach((t) => t.stop());
       mediaStreamRef.current = null;
@@ -395,6 +419,7 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
     setIsListeningMic(false);
     setMicMode(null);
     setMicSeconds(0);
+    setMicBars([22, 22, 22, 22, 22]);
   }, []);
 
   useEffect(() => {
@@ -412,6 +437,20 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
       cleanupMicResources();
     };
   }, [cleanupMicResources, stopVoicePlayback]);
+
+  const handleToggleAutoSendVoice = useCallback(() => {
+    setAutoSendVoice((prev) => {
+      const next = !prev;
+      if (typeof window !== 'undefined') {
+        try {
+          window.localStorage.setItem('lifepulse_ai_auto_send_mic', String(next));
+        } catch {
+          // ignore storage errors
+        }
+      }
+      return next;
+    });
+  }, []);
 
   const handleSelectVoiceGender = useCallback((gender: AiVoiceGender) => {
     setVoiceGender(gender);
@@ -737,8 +776,12 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
           const cleaned = text.trim();
           if (cleaned) {
             setMicStatusNotice(null);
-            setQuery(cleaned);
-            void handleSubmitQuery(cleaned);
+            if (autoSendVoiceRef.current) {
+              setQuery('');
+              void handleSubmitQuery(cleaned);
+            } else {
+              setQuery(cleaned);
+            }
           } else {
             reportMicStatus('info', 'Could not hear clear words. Please speak a little closer to the microphone.');
           }
@@ -756,6 +799,71 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
       setMicMode('recorder');
       setMicSeconds(0);
       setIsListeningMic(true);
+
+      // Attach Web Audio AnalyserNode for live RMS loudness meter + smart ~1.8s post-speech silence auto-stop
+      try {
+        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          audioContextRef.current = ctx;
+          const source = ctx.createMediaStreamSource(stream);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 256;
+          source.connect(analyser);
+          const dataArray = new Uint8Array(analyser.frequencyBinCount);
+
+          let speechHeard = false;
+          let quietSince: number | null = null;
+          let lastUiUpdate = 0;
+
+          const tickMeter = () => {
+            if (!mediaRecorderRef.current || mediaRecorderRef.current.state !== 'recording') return;
+            analyser.getByteTimeDomainData(dataArray);
+            let sumSq = 0;
+            for (let i = 0; i < dataArray.length; i += 1) {
+              const norm = (dataArray[i] - 128) / 128;
+              sumSq += norm * norm;
+            }
+            const rms = Math.sqrt(sumSq / dataArray.length);
+            const now = Date.now();
+
+            if (rms > 0.025) {
+              speechHeard = true;
+              quietSince = null;
+            } else if (speechHeard) {
+              if (quietSince === null) {
+                quietSince = now;
+              } else if (now - quietSince >= 1800) {
+                try {
+                  mediaRecorderRef.current.requestData?.();
+                } catch {
+                  // ignore
+                }
+                mediaRecorderRef.current.stop();
+                return;
+              }
+            }
+
+            if (now - lastUiUpdate > 80) {
+              lastUiUpdate = now;
+              const basePct = Math.min(100, Math.max(18, Math.round(rms * 650)));
+              setMicBars([
+                Math.max(18, Math.round(basePct * 0.65)),
+                Math.max(22, Math.round(basePct * 0.9)),
+                Math.max(24, basePct),
+                Math.max(22, Math.round(basePct * 0.85)),
+                Math.max(18, Math.round(basePct * 0.6)),
+              ]);
+            }
+
+            analyserRafRef.current = window.requestAnimationFrame(tickMeter);
+          };
+          analyserRafRef.current = window.requestAnimationFrame(tickMeter);
+        }
+      } catch {
+        // Ignore AudioContext availability issues; fallback timer below still runs cleanly
+      }
+
       micTimerRef.current = window.setInterval(() => {
         setMicSeconds((prev) => {
           if (prev >= 19 && mediaRecorderRef.current?.state === 'recording') {
@@ -914,8 +1022,12 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
         cleanupMicResources();
         if (!cancelled && spoken) {
           setMicStatusNotice(null);
-          setQuery(spoken);
-          void handleSubmitQuery(spoken);
+          if (autoSendVoiceRef.current) {
+            setQuery('');
+            void handleSubmitQuery(spoken);
+          } else {
+            setQuery(spoken);
+          }
         } else if (!cancelled && !spoken) {
           if (elapsedMs < 1000) {
             speechBlockedRef.current = true;
@@ -945,8 +1057,8 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
       {/* Main Conversational & Doctor Table Column */}
       <div className="flex flex-col overflow-hidden rounded-2xl border border-[#CBE6F5] bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:col-span-8">
-        {/* Header with English Voice + Gender + New Chat */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E8F6FC] bg-gradient-to-r from-[#075B8E] via-[#0B749F] to-[#12B8A6] px-5 py-4 text-white dark:border-slate-800">
+        {/* Header with English Voice + Gender + Auto-Send Mic + New Chat */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E8F6FC] bg-gradient-to-r from-[#04395E] via-[#075B8E] to-[#0D9488] px-5 py-4 text-white dark:border-slate-800">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 backdrop-blur-xs">
               <Bot className="h-5 w-5 text-[#A7F3D0]" />
@@ -972,7 +1084,7 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
                 onClick={() => handleSelectVoiceGender('female')}
                 className={`whitespace-nowrap shrink-0 rounded-lg px-2.5 py-1 transition-colors ${
                   voiceGender === 'female'
-                    ? 'bg-white text-[#075B8E] shadow-xs'
+                    ? 'bg-white text-[#04395E] shadow-xs'
                     : 'text-white/90 hover:bg-white/15'
                 }`}
               >
@@ -983,7 +1095,7 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
                 onClick={() => handleSelectVoiceGender('male')}
                 className={`whitespace-nowrap shrink-0 rounded-lg px-2.5 py-1 transition-colors ${
                   voiceGender === 'male'
-                    ? 'bg-white text-[#075B8E] shadow-xs'
+                    ? 'bg-white text-[#04395E] shadow-xs'
                     : 'text-white/90 hover:bg-white/15'
                 }`}
               >
@@ -998,9 +1110,9 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
                 setAutoSpeakEnglish(next);
                 if (!next) stopVoicePlayback();
               }}
-              className={`inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
                 autoSpeakEnglish
-                  ? 'bg-white text-[#075B8E] shadow-xs'
+                  ? 'bg-white text-[#04395E] shadow-xs'
                   : 'border border-white/30 bg-white/10 text-white hover:bg-white/20'
               }`}
             >
@@ -1010,9 +1122,23 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
 
             <button
               type="button"
+              onClick={handleToggleAutoSendVoice}
+              title="Automatically send microphone speech after silence"
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
+                autoSendVoice
+                  ? 'bg-[#A7F3D0] text-[#04395E] shadow-xs'
+                  : 'border border-white/30 bg-white/10 text-white hover:bg-white/20'
+              }`}
+            >
+              <Mic className="h-3 w-3" />
+              Auto-Send: {autoSendVoice ? 'ON' : 'OFF'}
+            </button>
+
+            <button
+              type="button"
               onClick={handleResetConversation}
               title="Start a new conversation"
-              className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 rounded-xl border border-white/30 bg-white/10 px-2.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-white/20"
+              className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 rounded-xl border border-white/30 bg-white/10 px-2.5 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-white/20"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               New Chat
@@ -1268,16 +1394,16 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
                       </div>
                     )}
 
-                  {/* Recommended Doctors Table (Doctors displayed strictly in structured table format) */}
+                  {/* Highlighted Recommended Doctors Table (Doctors displayed strictly in structured table format) */}
                   {showClinical && payload && payload.recommended_doctors.length > 0 && (
-                    <div className="mt-3 rounded-xl border border-[#CBE6F5] bg-white dark:border-slate-700 dark:bg-slate-900">
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E8F6FC] px-3.5 py-2.5 text-[11px] font-bold text-[#075B8E] dark:border-slate-800 dark:text-sky-400">
+                    <div className="mt-3 overflow-hidden rounded-2xl border-2 border-[#0D9488]/45 bg-white shadow-md ring-2 ring-[#12B8A6]/20 dark:border-teal-700/60 dark:bg-slate-900">
+                      <div className="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-[#04395E] via-[#075B8E] to-[#0D9488] px-4 py-2.5 text-[11px] font-bold text-white">
                         <span className="inline-flex items-center gap-1.5">
-                          <Stethoscope className="h-3.5 w-3.5" />
-                          Available Hospital Doctors &amp; Open Consultation Slots
+                          <Stethoscope className="h-3.5 w-3.5 text-[#5EEAD4]" />
+                          Verified Hospital Doctors &amp; Live Consultation Slots
                         </span>
                         {payload.recommended_department && (
-                          <span className="text-[10px] font-medium text-[#4E6980] dark:text-slate-400">
+                          <span className="rounded-md bg-white/15 px-2 py-0.5 text-[10px] font-semibold text-[#E6F4FE]">
                             {payload.recommended_department.name} · ~
                             <span className="tabular-nums">
                               {payload.recommended_department.estimated_wait_minutes}
@@ -1290,7 +1416,7 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
                       <div className="overflow-x-auto">
                         <table className="w-full border-collapse text-left text-[11px]">
                           <thead>
-                            <tr className="border-b border-[#E8F6FC] bg-[#F4FAFD] text-[10px] font-semibold uppercase tracking-wide text-[#4E6980] dark:border-slate-800 dark:bg-slate-800/70 dark:text-slate-400">
+                            <tr className="border-b border-[#CBE6F5] bg-[#E6F4FE] text-[10px] font-bold uppercase tracking-wide text-[#04395E] dark:border-slate-800 dark:bg-slate-800/90 dark:text-sky-300">
                               <th className="px-3 py-2">Doctor</th>
                               <th className="px-3 py-2">Specialty &amp; Dept</th>
                               <th className="px-3 py-2">Status</th>
@@ -1476,7 +1602,7 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
 
           {(isListeningMic || isTranscribingMic) && (
             <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50/90 px-3.5 py-2 text-xs text-red-900 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200">
-              <div className="flex items-center gap-2 font-semibold">
+              <div className="flex items-center gap-2.5 font-semibold">
                 {isTranscribingMic ? (
                   <>
                     <Loader2 className="h-3.5 w-3.5 animate-spin text-[#075B8E] dark:text-sky-400" />
@@ -1485,9 +1611,20 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
                 ) : (
                   <>
                     <span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-red-600" />
-                    <span>
+                    {micMode === 'recorder' && (
+                      <span className="inline-flex h-4 items-end gap-0.5" aria-hidden="true">
+                        {micBars.map((heightPct, idx) => (
+                          <span
+                            key={idx}
+                            className="w-1 rounded-full bg-red-600 transition-all duration-75 dark:bg-red-400"
+                            style={{ height: `${heightPct}%` }}
+                          />
+                        ))}
+                      </span>
+                    )}
+                    <span className="tabular-nums">
                       {micMode === 'recorder'
-                        ? `Recording voice (0:${String(micSeconds).padStart(2, '0')}) — speak now`
+                        ? `Recording (0:${String(micSeconds).padStart(2, '0')}) — pauses auto-send after silence`
                         : `Listening live (0:${String(micSeconds).padStart(2, '0')}) — speak clearly in English`}
                     </span>
                   </>
@@ -1500,7 +1637,7 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
                     onClick={handleToggleVoiceDictation}
                     className="rounded-lg bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-red-700"
                   >
-                    Stop &amp; Send
+                    {autoSendVoice ? 'Stop & Send' : 'Stop & Insert'}
                   </button>
                   <button
                     type="button"

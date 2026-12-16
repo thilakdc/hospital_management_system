@@ -21,7 +21,12 @@ const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toSt
 const TOKEN_TTL_MS = 12 * 60 * 60 * 1000;
 
 const db = new DatabaseSync(DB_PATH);
-db.exec('PRAGMA foreign_keys = ON;');
+db.exec(`
+  PRAGMA foreign_keys = ON;
+  PRAGMA journal_mode = WAL;
+  PRAGMA synchronous = NORMAL;
+  PRAGMA busy_timeout = 5000;
+`);
 
 const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS AdminConfig (
@@ -592,6 +597,87 @@ function verifySessionToken(token: string): { sub: string; exp: number; role?: s
   }
 }
 
+const ADMIN_COOKIE_NAME = 'lifepulse_admin_sid';
+
+function parseCookies(req: Request): Record<string, string> {
+  const raw = req.headers.cookie || '';
+  const out: Record<string, string> = {};
+  if (!raw) return out;
+  for (const part of raw.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx <= 0) continue;
+    const key = part.slice(0, idx).trim();
+    const val = part.slice(idx + 1).trim();
+    if (!key) continue;
+    try {
+      out[key] = decodeURIComponent(val);
+    } catch {
+      out[key] = val;
+    }
+  }
+  return out;
+}
+
+function isSecureCookieContext(req: Request): boolean {
+  const proto = String(req.headers['x-forwarded-proto'] || req.protocol || '');
+  return Boolean(req.secure || proto.includes('https'));
+}
+
+function formatHttpOnlyCookie(
+  req: Request,
+  name: string,
+  value: string,
+  maxAgeSeconds: number
+): string {
+  const base = `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; Max-Age=${Math.max(0, Math.floor(maxAgeSeconds))}`;
+  if (isSecureCookieContext(req)) {
+    return `${base}; SameSite=None; Secure; Partitioned`;
+  }
+  return `${base}; SameSite=Lax`;
+}
+
+function appendSetCookie(res: Response, cookieStr: string): void {
+  const prev = res.getHeader('Set-Cookie');
+  if (!prev) {
+    res.setHeader('Set-Cookie', cookieStr);
+  } else if (Array.isArray(prev)) {
+    res.setHeader('Set-Cookie', [...prev, cookieStr]);
+  } else {
+    res.setHeader('Set-Cookie', [String(prev), cookieStr]);
+  }
+}
+
+function setAdminAuthCookie(req: Request, res: Response, token: string): void {
+  appendSetCookie(res, formatHttpOnlyCookie(req, ADMIN_COOKIE_NAME, token, TOKEN_TTL_MS / 1000));
+}
+
+function clearAdminAuthCookie(req: Request, res: Response): void {
+  appendSetCookie(res, formatHttpOnlyCookie(req, ADMIN_COOKIE_NAME, '', 0));
+}
+
+function createIpRateLimiter(options: { windowMs: number; maxRequests: number; message: string }) {
+  const hits = new Map<string, number[]>();
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+    const ip = forwarded || req.ip || 'unknown';
+    const now = Date.now();
+    const cutoff = now - options.windowMs;
+    const recent = (hits.get(ip) || []).filter((ts) => ts > cutoff);
+    if (recent.length >= options.maxRequests) {
+      res.status(429).json({ error: options.message });
+      return;
+    }
+    recent.push(now);
+    hits.set(ip, recent);
+    if (hits.size > 2000) {
+      for (const [k, arr] of hits.entries()) {
+        if (!arr.some((ts) => ts > cutoff)) hits.delete(k);
+      }
+    }
+    next();
+  };
+}
+
 function getAuthState(req: Request): { mode: 'env' | 'claimed' | 'unclaimed'; authenticated: boolean; adminName?: string } {
   const envPasscode = (process.env.ADMIN_PASSCODE || '').trim();
   const claimed = db.prepare('SELECT admin_name, passcode_hash FROM AdminConfig WHERE id = 1').get() as
@@ -600,7 +686,9 @@ function getAuthState(req: Request): { mode: 'env' | 'claimed' | 'unclaimed'; au
 
   const mode = envPasscode ? 'env' : claimed ? 'claimed' : 'unclaimed';
   const authHeader = req.headers.authorization || '';
-  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const cookieToken = parseCookies(req)[ADMIN_COOKIE_NAME] || '';
+  const token = bearerToken || cookieToken;
   const verified = token ? verifySessionToken(token) : null;
 
   return {
@@ -942,10 +1030,108 @@ function buildDashboardSnapshot() {
 
 async function startServer() {
   const app = express();
+  app.set('trust proxy', 1);
+  app.disable('x-powered-by');
   app.use(express.json({ limit: '5mb' }));
-  app.use('/src/assets/images', (_req, res, next) => {
-    res.setHeader('Cache-Control', 'public, max-age=86400');
+
+  // Baseline HTTP security headers (iframe-compatible without X-Frame-Options: DENY)
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('X-DNS-Prefetch-Control', 'off');
+    res.setHeader('Permissions-Policy', 'microphone=(self), camera=(), geolocation=()');
     next();
+  });
+
+  // CSRF check for cookie-authenticated mutations when Bearer header is absent
+  app.use('/api', (req, res, next) => {
+    if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method.toUpperCase())) {
+      next();
+      return;
+    }
+    if (req.headers.authorization) {
+      next();
+      return;
+    }
+    const cookies = parseCookies(req);
+    const hasSessionCookie = Boolean(cookies.lifepulse_role_sid || cookies[ADMIN_COOKIE_NAME]);
+    if (!hasSessionCookie) {
+      next();
+      return;
+    }
+    if (req.headers['x-requested-with'] === 'XMLHttpRequest') {
+      next();
+      return;
+    }
+    const originHeader = String(req.headers.origin || req.headers.referer || '');
+    const hostHeader = String(req.get('host') || '');
+    if (originHeader && hostHeader) {
+      try {
+        const originHost = new URL(originHeader).host;
+        if (originHost === hostHeader) {
+          next();
+          return;
+        }
+      } catch {
+        // reject below
+      }
+    }
+    res.status(403).json({ error: 'Cross-site request blocked for security verification.' });
+  });
+
+  const authRateLimiter = createIpRateLimiter({
+    windowMs: 60_000,
+    maxRequests: 45,
+    message: 'Too many authentication attempts. Please wait a minute and try again.',
+  });
+  const aiRateLimiter = createIpRateLimiter({
+    windowMs: 60_000,
+    maxRequests: 400,
+    message: 'Assistant rate limit reached. Please pause briefly and try again.',
+  });
+
+  app.use(
+    [
+      '/api/role-auth/login',
+      '/api/role-auth/register',
+      '/api/role-auth/forgot-password',
+      '/api/role-auth/doctor-activate',
+      '/api/auth/login',
+      '/api/auth/bootstrap',
+    ],
+    authRateLimiter
+  );
+  app.use(['/api/ai', '/api/public/ai-triage', '/api/patient/ai-assistant'], aiRateLimiter);
+
+  app.use(
+    '/src/assets/images',
+    express.static(path.resolve(__dirname, 'src', 'assets', 'images'), {
+      maxAge: '1d',
+      setHeaders: (res) => {
+        res.setHeader('Cache-Control', 'public, max-age=86400');
+      },
+    })
+  );
+
+  app.get('/api/health', (_req, res) => {
+    try {
+      const activeDoctorsRow = db
+        .prepare('SELECT COUNT(*) AS c FROM Doctors WHERE is_active = 1')
+        .get() as { c: number };
+      res.json({
+        ok: true,
+        db: 'connected',
+        active_doctors: activeDoctorsRow.c,
+        model_loaded: Boolean(cachedMlModel?.total_records),
+        timestamp: isoNow(),
+      });
+    } catch (err) {
+      res.status(503).json({
+        ok: false,
+        db: 'error',
+        error: err instanceof Error ? err.message : 'Database health check failed.',
+      });
+    }
   });
 
   initializeAndRegisterHospitalRoutes(app, db, {
@@ -976,7 +1162,7 @@ async function startServer() {
       res.status(409).json({ error: 'Admin passcode has already been claimed. Please sign in.' });
       return;
     }
-    const adminName = String(req.body?.adminName || 'Chief Operations Officer').trim().slice(0, 80);
+    const adminName = String(req.body?.adminName || 'Head-Coordinator').trim().slice(0, 80);
     const passcode = String(req.body?.passcode || '');
     if (passcode.length < 6) {
       res.status(400).json({ error: 'Passcode must be at least 6 characters.' });
@@ -989,6 +1175,7 @@ async function startServer() {
       isoNow()
     );
     const token = signSessionToken(adminName || 'Head-Coordinator');
+    setAdminAuthCookie(req, res, token);
     res.json({ token, adminName: adminName || 'Head-Coordinator' });
   });
 
@@ -1001,6 +1188,7 @@ async function startServer() {
         return;
       }
       const token = signSessionToken('Head-Coordinator');
+      setAdminAuthCookie(req, res, token);
       res.json({ token, adminName: 'Head-Coordinator' });
       return;
     }
@@ -1017,7 +1205,13 @@ async function startServer() {
       return;
     }
     const token = signSessionToken(claimed.admin_name);
+    setAdminAuthCookie(req, res, token);
     res.json({ token, adminName: claimed.admin_name });
+  });
+
+  app.post('/api/auth/logout', (req, res) => {
+    clearAdminAuthCookie(req, res);
+    res.json({ ok: true });
   });
 
   app.get('/api/dashboard', (_req, res) => {

@@ -444,6 +444,12 @@ export function normalizeSpokenOrTypedText(raw: string): string {
     [/\bwhooping caugh\b|\bwhooping coff\b/g, 'whooping cough'],
     [/\balzheimers\b/g, "alzheimer's"],
     [/\bparkinsons\b/g, "parkinson's"],
+    [/\b(?:jvara|jwara|bukhar|bukhaar|ಜ್ವರ|बुखार)\b/gi, 'fever'],
+    [/\b(?:kemmu|khansi|khaansi|ಕೆಮ್ಮು|खांसी)\b/gi, 'cough'],
+    [/\b(?:shita|sheeta|sardi|jukham|zukaam|ಶೀತ|जुकाम|सर्दी)\b/gi, 'common cold'],
+    [/\b(?:tale novu|talenovu|sar dard|sir dard|ತಲೆನೋವು|सिर दर्द)\b/gi, 'headache'],
+    [/\b(?:hotte novu|hottenovu|pet dard|ಹೊಟ್ಟೆ ನೋವು|पेट दर्द)\b/gi, 'stomach pain'],
+    [/\b(?:usirata tondare|saans phoolna|ಉಸಿರಾಟ ತೊಂದರೆ|सांस फूलना)\b/gi, 'difficulty breathing'],
   ];
   for (const [pattern, target] of replacements) {
     s = s.replace(pattern, target);
@@ -2333,6 +2339,83 @@ const CURATED_DISEASE_KNOWLEDGE: DiseaseGuideEntry[] = [
     whenToSeeDoctor:
       'Consult a doctor promptly if you notice any persistent unexplained lump, bleeding, or lasting symptom—early evaluation does not always mean cancer, and catching issues early saves lives.',
   },
+  {
+    keywords: /\bindigestion\b|\bbloat(?:ed|ing)?\b|\bdyspepsia\b|\bacidity\b|\bheartburn\b/,
+    title: 'Acidity, Heartburn & Indigestion (Dyspepsia)',
+    overview:
+      'Indigestion and acidity cause uncomfortable burning or fullness in the upper abdomen and lower chest, typically triggered by stomach acid irritating the lining.',
+    symptoms:
+      'Burning feeling behind the breastbone (heartburn), upper belly bloating, sour burps, early fullness while eating, mild nausea, and discomfort when lying flat.',
+    causes: 'Large, spicy, fried, or late-night meals, caffeine, NSAID painkillers, stress, or acid reflux (GERD).',
+    whenToSeeDoctor:
+      'Consult a doctor if acidity happens more than twice a week or wakes you at night; call 112 immediately if chest burning radiates to arm/jaw or comes with sweating and shortness of breath.',
+  },
+  {
+    keywords: /\bmuscle cramps?\b|\bleg cramps?\b|\bcharley horse\b/,
+    title: 'Muscle Cramps & Spasms',
+    overview:
+      'A muscle cramp is a sudden, tight, involuntary contraction of one or more muscles—often in the calf or foot at night or during exercise.',
+    symptoms:
+      'Sudden sharp tightening or knotting sensation in the calf, thigh, or foot lasting seconds to several minutes, followed by brief soreness.',
+    causes: 'Dehydration, low electrolytes (potassium, magnesium, calcium), muscle fatigue, prolonged sitting/standing, or side effects of certain blood pressure medicines.',
+    whenToSeeDoctor:
+      'Gentle stretching, warm compresses, and hydration help mild cramps; see a doctor if cramps are frequent, wake you nightly, or cause leg swelling or weakness.',
+  },
+  {
+    keywords: /\bsunburn\b|\bheat rash\b|\bprickly heat\b/,
+    title: 'Sunburn & Heat Rash (Prickly Heat)',
+    overview:
+      'Sunburn is UV radiation skin inflammation, while heat rash happens when sweat ducts get blocked in hot humid weather.',
+    symptoms:
+      'Sunburn: warm red tender skin that may blister after sun exposure. Heat rash: clusters of tiny prickly itchy red bumps in skin folds, neck, or back.',
+    causes: 'Unprotected UV sunlight exposure (sunburn) or trapped sweat under tight clothing in high humidity (heat rash).',
+    whenToSeeDoctor:
+      'Use cool showers, breathable cotton clothing, and soothing moisturizer; seek medical care if wide blistering, fever, chills, or pus signs develop.',
+  },
+  {
+    keywords: /\bmotion sickness\b|\btravel sickness\b|\bsea sickness\b/,
+    title: 'Motion Sickness',
+    overview:
+      'Motion sickness happens when your inner ear balance sensors, eyes, and muscles send conflicting movement signals to the brain while traveling.',
+    symptoms:
+      'Queasiness, cold sweats, dizziness, yawning, pallor, and nausea or vomiting during car, bus, boat, or air travel.',
+    causes: 'Reading in a moving vehicle, bumpy travel, winding roads, or rough seas.',
+    whenToSeeDoctor:
+      'Sitting in the front seat looking at the distant horizon and sipping water helps; ask a doctor or pharmacist before travel about safe preventative options.',
+  },
+  {
+    keywords: /\biron deficiency\b|\blow ferritin\b|\blow iron\b/,
+    title: 'Iron Deficiency (Low Iron Stores / Ferritin)',
+    overview:
+      'Iron deficiency occurs before or alongside anemia when the body’s stored iron (ferritin) runs low, reducing oxygen delivery and cellular energy.',
+    symptoms:
+      'Unusual tiredness, shortness of breath climbing stairs, dizziness, hair thinning, pale inner eyelids, brittle nails, and restless legs.',
+    causes: 'Heavy menstrual periods, low dietary iron, frequent blood donation, pregnancy, or poor gut absorption.',
+    whenToSeeDoctor:
+      'Ask a doctor for serum ferritin and CBC tests before starting iron tablets so the right dose and underlying cause are confirmed safely.',
+  },
+  {
+    keywords: /\bseasonal cold vs flu\b|\bcold vs flu\b|\bdifference between cold and flu\b/,
+    title: 'Common Cold vs. Seasonal Flu Guide',
+    overview:
+      'Both common cold and influenza are viral respiratory infections, though influenza usually begins much more abruptly and feels noticeably more intense.',
+    symptoms:
+      'Common Cold: gradual start, runny/stuffy nose, sneezing, mild sore throat, rare high fever. Flu: sudden onset, high fever/chills, heavy muscle aches, dry cough, headache, and marked fatigue.',
+    causes: 'Rhinoviruses (colds) vs. Influenza A/B viruses (flu), both spread via respiratory droplets.',
+    whenToSeeDoctor:
+      'See a doctor early if high fever lasts over 3 days, or seek urgent care for chest pain, shortness of breath, confusion, or dizziness.',
+  },
+  {
+    keywords: /\bchronic fatigue\b|\balways tired\b|\bconstant tiredness\b/,
+    title: 'Persistent Fatigue & Low Energy',
+    overview:
+      'Ongoing daytime exhaustion that does not improve after a full night of rest often points to an underlying nutritional, sleep, hormonal, or stress factor.',
+    symptoms:
+      'Heavy tiredness lasting weeks, poor focus ("brain fog"), low stamina during routine errands, and unrefreshing sleep.',
+    causes: 'Anemia/low iron, vitamin D or B12 deficiency, thyroid imbalance, sleep apnea, diabetes, viral recovery, or chronic stress.',
+    whenToSeeDoctor:
+      'Consult a physician for a basic fatigue panel (CBC, thyroid TSH, vitamin B12/D, blood glucose) if tiredness persists beyond 2 weeks.',
+  },
 ];
 
 function extractRequestedTopicTerm(rawQuery: string): string {
@@ -2480,11 +2563,11 @@ function isExplicitHospitalDataLookup(rawQuery: string, doctorNames: string[] = 
   }
 
   const asksDirectoryAction =
-    /\b(find|show|list|search|lookup|look up|check|get|give|available|any|who are|which|is|do you have)\b/.test(
+    /\b(find|show|list|search|lookup|look up|check|get|give|available|any|who are|which|is|do you have|where is|how do i reach|how to get to|directions to|cost of|price of|estimate|fees? for|how to prepare|upcoming)\b/.test(
       norm
     );
   const mentionsHospitalEntity =
-    /\b(doctors?|dr\.?|specialists?|departments?|slots?|appointments?|cardiolog[a-z]*|neurolog[a-z]*|orthoped[a-z]*|pediatr[a-z]*|paediatr[a-z]*|dermatolog[a-z]*|gastro[a-z]*|ophthalm[a-z]*|pulmon[a-z]*|endocrin[a-z]*|psychiatr[a-z]*|psycholog[a-z]*|oncolog[a-z]*|dentists?|urologists?|gynecologists?|nephrologists?|ent|radiologists?|surgeons?|hospital data|patient data|clinical data|dataset|records?|data)\b/.test(
+    /\b(doctors?|dr\.?|specialists?|departments?|slots?|appointments?|cardiolog[a-z]*|neurolog[a-z]*|orthoped[a-z]*|pediatr[a-z]*|paediatr[a-z]*|dermatolog[a-z]*|gastro[a-z]*|ophthalm[a-z]*|pulmon[a-z]*|endocrin[a-z]*|psychiatr[a-z]*|psycholog[a-z]*|oncolog[a-z]*|dentists?|urologists?|gynecologists?|nephrologists?|ent|radiologists?|surgeons?|hospital data|patient data|clinical data|dataset|records?|data|icu|pharmacy|laboratory|radiology|operation theatre|billing|cafeteria|restroom|parking|reception|floor map|navigation|insurance|cashless|tpa|cost estimate|treatment pricing|preparation guide|health camps?|blood donation|vaccination drive|events?)\b/.test(
       norm
     );
   return asksDirectoryAction && mentionsHospitalEntity;
@@ -2585,6 +2668,18 @@ function answerCasualOrKnowledgeDeterministically(
     if (/metformin|insulin|blood pressure medication|amlodipine|losartan|atorvastatin|antibiotic/.test(norm)) {
       return `Prescription medications like diabetes, blood pressure, cholesterol, or antibiotic treatments must be taken exactly as prescribed by your doctor. You should never start, stop, or change the dose of a prescription medicine on your own, as doing so can cause unsafe blood sugar, blood pressure, or infection rebound.\n\nCould you share what question or side effect you are noticing? If you are experiencing severe symptoms such as dizziness, swelling, or trouble breathing after taking a medicine, seek prompt medical attention.`;
     }
+    if (/cetirizine|loratadine|antihistamine|cough syrup|cold medicine|decongestant/.test(norm)) {
+      return `Common allergy and cold medicines (like antihistamines or cough syrups) are meant for short-term symptom relief and should match your exact symptom and age group. First-generation antihistamines and some cough syrups can cause drowsiness, while oral decongestants can raise blood pressure—and multi-symptom cold remedies often contain paracetamol already.\n\nAlways check the active ingredients so you do not double-dose, avoid sedating syrups in young children without pediatric guidance, and check with a doctor or pharmacist if you have high blood pressure, asthma, or pregnancy.`;
+    }
+    if (/antacid|omeprazole|pantoprazole|acid reducer|ors|oral rehydration|aspirin/.test(norm)) {
+      if (/ors|oral rehydration/.test(norm)) {
+        return `Oral Rehydration Solution (ORS) restores essential water and electrolytes safely during diarrhea, vomiting, or heat exhaustion. Mix pre-packaged ORS packets strictly with the exact amount of clean drinking water stated on the label and take frequent small sips rather than large gulps.\n\nConsult a doctor urgently if fluids cannot be kept down, urine stops, or blood appears in stool.`;
+      }
+      if (/aspirin/.test(norm)) {
+        return `Aspirin can irritate the stomach lining and thin the blood, and it should NEVER be given to children or teens with viral fevers due to the risk of Reye’s syndrome, nor taken casually during suspected dengue because of bleeding risk.\n\nAlways confirm safe dosing with a physician before starting or stopping aspirin.`;
+      }
+      return `Over-the-counter antacids and acid reducers (such as omeprazole or pantoprazole) calm stomach acid, though relying on them daily beyond 2 weeks can mask underlying ulcers or reflux.\n\nConsult a physician if heartburn persists, causes trouble swallowing, or comes with black stools or chest pain.`;
+    }
   }
 
   if (intent === 'Disease information') {
@@ -2596,11 +2691,20 @@ function answerCasualOrKnowledgeDeterministically(
     if (/cholesterol|heart/.test(norm)) {
       return `To support healthy cholesterol levels naturally, focus on soluble fiber (oats, beans, fruits, vegetables), replace saturated and trans fats with healthy fats (olive oil, nuts, seeds, fatty fish), aim for at least 150 minutes of moderate physical activity per week, maintain a healthy weight, and avoid smoking.\n\nA doctor can review your lipid panel and advise whether lifestyle changes alone are enough for your personal risk profile.`;
     }
+    if (/blood pressure|bp control|dash diet/.test(norm)) {
+      return `To help keep blood pressure in a healthy range, aim for lower sodium intake (under 1,500–2,000 mg/day), add potassium-rich produce (bananas, spinach, beans), get 30 minutes of brisk daily movement, manage stress, limit alcohol, and keep home cuff readings at consistent seated times.\n\nIf readings consistently exceed 130/80 mmHg, consult a physician for a tailored care plan.`;
+    }
     if (/sleep|insomnia/.test(norm)) {
       return `For better sleep quality, try keeping a consistent wake-up and bedtime schedule, dimming screens at least 45 minutes before bed, keeping your bedroom cool and dark, avoiding caffeine after mid-afternoon, and getting morning daylight exposure.\n\nIf poor sleep lasts more than a few weeks or leaves you exhausted during the day, discussing it with a doctor can help rule out sleep apnea or stress-related causes.`;
     }
     if (/water|hydrat/.test(norm)) {
       return `Most healthy adults do well with around 2 to 3 liters (roughly 8 to 12 cups) of fluids per day from water, other drinks, and water-rich foods—though needs increase in hot weather, exercise, fever, or illness. Pale yellow urine is usually a practical sign of good hydration.\n\nNote that people with certain heart or kidney conditions may need specific fluid limits recommended by their doctor.`;
+    }
+    if (/eye strain|screen|eyesight|vision care/.test(norm)) {
+      return `For screen-related eye comfort, follow the 20-20-20 rule: every 20 minutes, look at something 20 feet away for 20 seconds, blink consciously to keep the tear film fresh, position screens slightly below eye level, and avoid harsh overhead glare.\n\nSchedule an ophthalmology exam if blurry vision, halos, or eye pain persist.`;
+    }
+    if (/immunity|immune|vitamin/.test(norm)) {
+      return `Steady immune health rests on 7–9 hours of quality sleep, balanced whole foods rich in protein, zinc, vitamin C, and leafy greens, regular moderate exercise, hand hygiene, staying current on recommended vaccinations, and managing chronic stress.\n\nCheck with a physician before starting high-dose vitamin supplements, as targeted blood testing ensures safe dosing.`;
     }
   }
 
@@ -2907,6 +3011,174 @@ Answer accurately, clearly, and concisely in plain English (1-3 sentences). Do N
         powered_by: 'trained-clinical-model',
         disclaimer: '',
       };
+    }
+
+    // 1B. Interactive Hospital Floor Navigation & Facility Directions Lookup
+    if (
+      /\b(where is|how do i reach|how to get to|directions to|floor map|navigation|icu|pharmacy|laboratory|radiology|operation theatre|billing|cafeteria|restroom|parking|reception)\b/.test(
+        norm
+      ) &&
+      !/\bdoctor\b/.test(norm)
+    ) {
+      const locs = db
+        .prepare('SELECT name, category, floor_number, wing, room_code, wheelchair_accessible, directions_note, hours FROM HospitalLocations ORDER BY floor_number ASC')
+        .all() as Array<{
+        name: string;
+        category: string;
+        floor_number: number;
+        wing: string;
+        room_code: string;
+        wheelchair_accessible: number;
+        directions_note: string;
+        hours: string;
+      }>;
+      const matches = locs.filter((l) => {
+        const hay = `${l.name} ${l.category} ${l.wing}`.toLowerCase();
+        return norm.split(/\s+/).some((w) => w.length >= 3 && hay.includes(w));
+      });
+      const shown = (matches.length > 0 ? matches : locs.filter((l) => l.category !== 'Connector')).slice(0, 6);
+      if (shown.length > 0) {
+        const lines = shown.map(
+          (l) =>
+            `• ${l.name} (${l.floor_number === 0 ? 'Ground Floor' : `Floor ${l.floor_number}`} · ${l.wing} · Room ${l.room_code}${l.wheelchair_accessible ? ' · Step-free' : ''}): ${l.directions_note}`
+        );
+        return {
+          reply: `Here is the LifePulse Campus Floor Directory & Walking Guidance:\n\n${lines.join('\n')}\n\nYou can also open the Interactive Hospital Navigation Map section on our homepage for step-by-step floor routing and emergency exit highlights.`,
+          detected_intent: 'General conversation',
+          voice_emotion: 'normal',
+          show_clinical_details: false,
+          updated_memory: updatedMemory,
+          urgency_hint: 'Routine',
+          risk_score_pct: 0,
+          critical_red_flags: [],
+          matched_conditions: [],
+          trained_dataset_insights: [],
+          recommended_department: null,
+          recommended_doctors: [],
+          model_summary: modelSummary,
+          powered_by: 'trained-clinical-model',
+          disclaimer: '',
+        };
+      }
+    }
+
+    // 1C. Treatment Cost & Room Rate Estimator Lookup
+    if (/\b(cost|price|pricing|estimate|fees?|charges?|room rate|billing estimate)\b/.test(norm) && !/\bdoctor\b/.test(norm)) {
+      const prices = db
+        .prepare('SELECT category, title, min_cost, max_cost, unit_label, included_notes FROM TreatmentPricing WHERE is_active = 1 ORDER BY category ASC')
+        .all() as Array<{ category: string; title: string; min_cost: number; max_cost: number; unit_label: string; included_notes: string }>;
+      if (prices.length > 0) {
+        const matchedP = prices.filter((p) => {
+          const hay = `${p.category} ${p.title}`.toLowerCase();
+          return norm.split(/\s+/).some((w) => w.length >= 3 && hay.includes(w));
+        });
+        const shownP = (matchedP.length > 0 ? matchedP : prices).slice(0, 6);
+        const lines = shownP.map(
+          (p) => `• ${p.title} (${p.category}): $${p.min_cost}–$${p.max_cost} ${p.unit_label} — Includes: ${p.included_notes}`
+        );
+        return {
+          reply: `Indicative Hospital Pricing Ranges:\n\n${lines.join('\n')}\n\nNote: These are administrative estimates, not a guaranteed final bill. Use the Treatment Cost Estimator tool on our website to combine consultations, room categories, and lab tests.`,
+          detected_intent: 'General conversation',
+          voice_emotion: 'normal',
+          show_clinical_details: false,
+          updated_memory: updatedMemory,
+          urgency_hint: 'Routine',
+          risk_score_pct: 0,
+          critical_red_flags: [],
+          matched_conditions: [],
+          trained_dataset_insights: [],
+          recommended_department: null,
+          recommended_doctors: [],
+          model_summary: modelSummary,
+          powered_by: 'trained-clinical-model',
+          disclaimer: '',
+        };
+      }
+    }
+
+    // 1D. Insurance & Cashless Desk Lookup
+    if (/\b(insurance|cashless|tpa|reimbursement)\b/.test(norm)) {
+      const providers = db
+        .prepare('SELECT provider_name, cashless_available, plan_types, desk_phone, processing_hours FROM InsuranceProviders WHERE is_active = 1')
+        .all() as Array<{ provider_name: string; cashless_available: number; plan_types: string; desk_phone: string; processing_hours: string }>;
+      if (providers.length > 0) {
+        const lines = providers.map(
+          (p) => `• ${p.provider_name} (${p.cashless_available ? 'Cashless Desk Available' : 'Reimbursement'}) — ${p.plan_types} · Desk: ${p.desk_phone} (${p.processing_hours})`
+        );
+        return {
+          reply: `Accepted Insurance Partners & TPA Desk Details:\n\n${lines.join('\n')}\n\nNote: Final claim or cashless approval always depends on direct verification by your insurance provider. Visit our Insurance Eligibility Portal for required documents and enquiry submission.`,
+          detected_intent: 'General conversation',
+          voice_emotion: 'normal',
+          show_clinical_details: false,
+          updated_memory: updatedMemory,
+          urgency_hint: 'Routine',
+          risk_score_pct: 0,
+          critical_red_flags: [],
+          matched_conditions: [],
+          trained_dataset_insights: [],
+          recommended_department: null,
+          recommended_doctors: [],
+          model_summary: modelSummary,
+          powered_by: 'trained-clinical-model',
+          disclaimer: '',
+        };
+      }
+    }
+
+    // 1E. Hospital Events & Health Camps Lookup
+    if (/\b(health camps?|blood donation|vaccination drive|events?|workshops?)\b/.test(norm)) {
+      const events = db
+        .prepare("SELECT title, category, event_date, start_time, end_time, venue, seats_remaining FROM HospitalEvents WHERE status = 'Upcoming' ORDER BY event_date ASC LIMIT 5")
+        .all() as Array<{ title: string; category: string; event_date: string; start_time: string; end_time: string; venue: string; seats_remaining: number }>;
+      if (events.length > 0) {
+        const lines = events.map(
+          (e) => `• ${e.title} (${e.category}) — ${e.event_date} ${e.start_time}–${e.end_time} at ${e.venue} (${e.seats_remaining} seats left)`
+        );
+        return {
+          reply: `Upcoming LifePulse Events & Health Camps:\n\n${lines.join('\n')}\n\nYou can reserve your seat directly in the Hospital Events & Health Camps section.`,
+          detected_intent: 'General conversation',
+          voice_emotion: 'normal',
+          show_clinical_details: false,
+          updated_memory: updatedMemory,
+          urgency_hint: 'Routine',
+          risk_score_pct: 0,
+          critical_red_flags: [],
+          matched_conditions: [],
+          trained_dataset_insights: [],
+          recommended_department: null,
+          recommended_doctors: [],
+          model_summary: modelSummary,
+          powered_by: 'trained-clinical-model',
+          disclaimer: '',
+        };
+      }
+    }
+
+    // 1F. Patient Preparation Guides Lookup
+    if (/\b(preparation guide|prepare for|fasting|before you visit|required documents)\b/.test(norm)) {
+      const guides = db
+        .prepare('SELECT category, title, summary, department_contact FROM PatientPreparationGuides LIMIT 6')
+        .all() as Array<{ category: string; title: string; summary: string; department_contact: string }>;
+      if (guides.length > 0) {
+        const lines = guides.map((g) => `• ${g.category}: ${g.summary} (${g.department_contact})`);
+        return {
+          reply: `Staff-Reviewed Patient Preparation Guides:\n\n${lines.join('\n')}\n\nAlways follow your ordering physician's specific fasting or medication guidance. Open the Before You Visit portal for downloadable checklists.`,
+          detected_intent: 'General conversation',
+          voice_emotion: 'normal',
+          show_clinical_details: false,
+          updated_memory: updatedMemory,
+          urgency_hint: 'Routine',
+          risk_score_pct: 0,
+          critical_red_flags: [],
+          matched_conditions: [],
+          trained_dataset_insights: [],
+          recommended_department: null,
+          recommended_doctors: [],
+          model_summary: modelSummary,
+          powered_by: 'trained-clinical-model',
+          disclaimer: '',
+        };
+      }
     }
 
     // 2. Trained dataset statistics summary
@@ -3971,17 +4243,24 @@ export async function transcribeEnglishAudio(
 
   let response;
   try {
-    response = await geminiClient.models.generateContent({
-      model: 'gemini-3.5-transcribe',
-      contents,
-    });
-  } catch {
     response = await ttsAi.models.generateContent({
       model: 'gemini-3.5-transcribe',
       contents,
     });
+  } catch {
+    try {
+      response = await geminiClient.models.generateContent({
+        model: 'gemini-3.5-transcribe',
+        contents,
+      });
+    } catch {
+      response = await geminiClient.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents,
+      });
+    }
   }
 
-  const text = (response.text || '').trim();
+  const text = (response.text || '').replace(/^["'\s]+|["'\s]+$/g, '').trim();
   return { text };
 }

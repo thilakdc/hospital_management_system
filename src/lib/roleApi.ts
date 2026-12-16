@@ -2,20 +2,35 @@ import { setAdminToken } from './api';
 import type {
   AdminOverviewResponse,
   AiVoiceGender,
+  CaregiverAuthorizationItem,
   ClinicalModelStatsResponse,
+  ContactEnquiryItem,
   ConversationMemoryState,
   ConversationTurn,
   DoctorAvailabilityConfig,
   DoctorInvitationDetails,
   DoctorOverviewResponse,
+  HealthArticleItem,
+  HealthAssessmentItem,
+  HospitalEventItem,
+  HospitalFloorItem,
+  HospitalGalleryItem,
+  HospitalLocationNode,
+  HospitalTransparencyItem,
+  InsuranceProviderItem,
+  JobVacancyItem,
   PatientAiAssistantResponse,
   PatientOverviewResponse,
+  PreparationGuideItem,
   PublicCatalogResponse,
+  PublicQueueBoardItem,
   RoleDoctorItem,
   RoleSessionUser,
   SlotStatus,
   SymptomProfileInput,
+  TreatmentPricingItem,
   UserRole,
+  VerifiedReviewItem,
   VoiceEmotionStyle,
 } from '../types/roleHospital';
 
@@ -51,13 +66,14 @@ async function roleFetch<T>(url: string, options: RequestInit = {}, retryCount =
   if (options.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
+  headers.set('X-Requested-With', 'XMLHttpRequest');
   if (inMemoryRoleToken) {
     headers.set('Authorization', `Bearer ${inMemoryRoleToken}`);
   }
 
   let res: Response;
   try {
-    res = await fetch(url, { ...options, headers });
+    res = await fetch(url, { ...options, headers, credentials: 'include' });
   } catch {
     if (retryCount < 1) {
       await new Promise((r) => setTimeout(r, 650));
@@ -76,7 +92,11 @@ async function roleFetch<T>(url: string, options: RequestInit = {}, retryCount =
         await new Promise((r) => setTimeout(r, 650));
         return roleFetch<T>(url, options, retryCount + 1);
       }
-      throw new ApiRequestError(`Unexpected response from server (${res.status}).`, res.status, true);
+      throw new ApiRequestError(
+        'Clinical service temporarily unavailable. Please try again in a moment.',
+        res.status,
+        true
+      );
     }
   }
   if (!res.ok) {
@@ -160,7 +180,11 @@ export const roleHospitalApi = {
       body: JSON.stringify(payload),
     }),
 
-  me: () => roleFetch<{ user: RoleSessionUser }>('/api/role-auth/me'),
+  me: () =>
+    roleFetch<{
+      user: RoleSessionUser;
+      overview?: PatientOverviewResponse | DoctorOverviewResponse | AdminOverviewResponse | null;
+    }>('/api/role-auth/me'),
   logout: () => roleFetch<{ ok: boolean }>('/api/role-auth/logout', { method: 'POST' }),
   getInvitation: (token: string) =>
     roleFetch<DoctorInvitationDetails>(
@@ -229,6 +253,7 @@ export const roleHospitalApi = {
     appointment_date: string;
     time_slot: string;
     symptoms: string;
+    consultation_mode?: 'Online' | 'Offline';
   }) =>
     roleFetch<{
       appointment_id: string;
@@ -327,6 +352,7 @@ export const roleHospitalApi = {
     experience_years?: number;
     consultation_fee?: number;
     status?: string;
+    consultation_modes?: string;
   }) =>
     roleFetch<{ ok: boolean; doctor: RoleDoctorItem }>('/api/doctor/profile', {
       method: 'PATCH',
@@ -405,4 +431,351 @@ export const roleHospitalApi = {
     }),
   markNotificationsRead: () =>
     roleFetch<{ ok: boolean }>('/api/notifications/mark-read', { method: 'POST' }),
+
+  // Smart Hospital Enhancement Endpoints
+  getPublicDoctorProfile: (doctorId: string) =>
+    roleFetch<{
+      doctor: RoleDoctorItem & { work_start: string; work_end: string; break_start: string; break_end: string; floor: number };
+      reviews: VerifiedReviewItem[];
+    }>(`/api/public/doctors/${encodeURIComponent(doctorId)}/profile`),
+  getNavigationMap: () =>
+    roleFetch<{ notice: string; floors: HospitalFloorItem[]; locations: HospitalLocationNode[] }>('/api/public/navigation-map'),
+  getNavigationRoute: (fromId: string, toId: string, accessible = false) =>
+    roleFetch<{
+      blockedByAccessibility: boolean;
+      start: HospitalLocationNode;
+      dest: HospitalLocationNode;
+      steps: HospitalLocationNode[];
+      instructions: string[];
+    }>(
+      `/api/public/navigation-route?from=${encodeURIComponent(fromId)}&to=${encodeURIComponent(toId)}&accessible=${accessible ? '1' : '0'}`
+    ),
+  getPublicQueueTracker: (token?: string, doctorId?: string) =>
+    roleFetch<{
+      refreshed_at: string;
+      boards: PublicQueueBoardItem[];
+      matched_token: {
+        token_number: string;
+        doctor_name: string;
+        department_name: string;
+        appointment_date: string;
+        time_slot: string;
+        queue_stage: string;
+        current_token_serving: string | null;
+        patients_ahead: number;
+        delay_minutes: number;
+        delay_reason: string;
+        estimated_wait_minutes: number;
+      } | null;
+    }>(`/api/public/queue-tracker?token=${encodeURIComponent(token || '')}&doctorId=${encodeURIComponent(doctorId || '')}`),
+  getPatientLiveQueue: () =>
+    roleFetch<{
+      refreshed_at: string;
+      items: Array<{
+        appointment_id: string;
+        queue_number: string;
+        appointment_date: string;
+        time_slot: string;
+        status: string;
+        queue_stage: string;
+        consultation_mode: string;
+        delay_minutes: number;
+        delay_reason: string;
+        doctor_name: string;
+        department_name: string;
+        current_token_serving: string | null;
+        patients_ahead: number;
+        estimated_wait_minutes: number;
+      }>;
+    }>('/api/patient/queue-live'),
+  updateDoctorQueueStage: (
+    appointmentId: string,
+    payload: { queue_stage: string; delay_minutes?: number; delay_reason?: string }
+  ) =>
+    roleFetch<{ ok: boolean; queue_stage: string; status: string; delay_minutes: number }>(
+      `/api/doctor/queue/${encodeURIComponent(appointmentId)}/stage`,
+      { method: 'PATCH', body: JSON.stringify(payload) }
+    ),
+  advanceDoctorQueue: (doctor_id?: string) =>
+    roleFetch<{ ok: boolean; called_token: string | null }>('/api/queue-live/advance', {
+      method: 'POST',
+      body: JSON.stringify({ doctor_id }),
+    }),
+  getTreatmentPricing: () =>
+    roleFetch<{ disclaimer: string; items: TreatmentPricingItem[] }>('/api/public/treatment-pricing'),
+  calculateTreatmentEstimate: (payload: {
+    pricing_ids: string[];
+    consultation_mode: 'Online' | 'Offline';
+    inpatient_days: number;
+    contact_name?: string;
+    contact_email?: string;
+    contact_phone?: string;
+    enquiry_notes?: string;
+  }) =>
+    roleFetch<{
+      estimate_id: string;
+      consultation_mode: string;
+      inpatient_days: number;
+      breakdown: Array<{
+        pricing_id: string;
+        category: string;
+        title: string;
+        quantity: number;
+        unit_label: string;
+        line_min: number;
+        line_max: number;
+        included_notes: string;
+        excluded_notes: string;
+      }>;
+      total_min: number;
+      total_max: number;
+      disclaimer: string;
+      enquiry_submitted: boolean;
+    }>('/api/public/treatment-estimate', { method: 'POST', body: JSON.stringify(payload) }),
+  getInsuranceProviders: () =>
+    roleFetch<{ disclaimer: string; providers: InsuranceProviderItem[] }>('/api/public/insurance'),
+  submitInsuranceEnquiry: (payload: {
+    provider_id?: string;
+    applicant_name: string;
+    email: string;
+    phone: string;
+    policy_number_masked?: string;
+    department_id?: string;
+    message: string;
+  }) =>
+    roleFetch<{ enquiry_id: string; status: string; disclaimer: string }>('/api/public/insurance-enquiry', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getPublicReviews: (doctorId?: string) =>
+    roleFetch<{
+      verification_policy: string;
+      reviews: VerifiedReviewItem[];
+      department_ratings: Array<{
+        department_id: string;
+        department_name: string;
+        review_count: number;
+        avg_overall_rating: number | null;
+        avg_wait_rating: number | null;
+      }>;
+    }>(`/api/public/reviews${doctorId ? `?doctorId=${encodeURIComponent(doctorId)}` : ''}`),
+  submitVerifiedReview: (payload: {
+    appointment_id: string;
+    overall_rating: number;
+    doctor_rating: number;
+    wait_rating: number;
+    comment: string;
+    is_anonymous: boolean;
+  }) =>
+    roleFetch<{ review_id: string; status: string }>('/api/patient/reviews', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  reportReview: (reviewId: string, reason: string) =>
+    roleFetch<{ ok: boolean }>(`/api/public/reviews/${encodeURIComponent(reviewId)}/report`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
+  getPreparationGuides: () =>
+    roleFetch<{ guideline_disclaimer: string; guides: PreparationGuideItem[] }>('/api/public/preparation-guides'),
+  submitHealthAssessment: (payload: {
+    sleep_hours: number;
+    exercise_minutes_week: number;
+    hydration_liters: number;
+    balanced_diet_score: number;
+    stress_score: number;
+    smoking_status: 'Never' | 'Former' | 'Current';
+    preventive_checkup_recent: boolean;
+  }) =>
+    roleFetch<{
+      assessment_id: string;
+      wellness_score: number;
+      risk_band: string;
+      recommendations: string[];
+      guidance_summary: string;
+      disclaimer: string;
+    }>('/api/public/health-assessment', { method: 'POST', body: JSON.stringify(payload) }),
+  getPatientAssessments: () =>
+    roleFetch<{ items: HealthAssessmentItem[] }>('/api/patient/health-assessments'),
+  savePatientAssessment: (payload: {
+    sleep_hours: number;
+    exercise_minutes_week: number;
+    hydration_liters: number;
+    balanced_diet_score: number;
+    stress_score: number;
+    smoking_status: 'Never' | 'Former' | 'Current';
+    preventive_checkup_recent: boolean;
+  }) =>
+    roleFetch<{ assessment_id: string; wellness_score: number; risk_band: string; guidance_summary: string }>(
+      '/api/patient/health-assessments',
+      { method: 'POST', body: JSON.stringify(payload) }
+    ),
+  deletePatientAssessment: (assessmentId: string) =>
+    roleFetch<{ ok: boolean }>(`/api/patient/health-assessments/${encodeURIComponent(assessmentId)}`, {
+      method: 'DELETE',
+    }),
+  getTransparencyInfo: () =>
+    roleFetch<{ items: HospitalTransparencyItem[] }>('/api/public/transparency'),
+  getCaregivers: () =>
+    roleFetch<{
+      authorizations: CaregiverAuthorizationItem[];
+      access_logs: Array<{
+        log_id: string;
+        caregiver_email: string;
+        action: string;
+        accessed_sections: string;
+        created_at: string;
+      }>;
+    }>('/api/patient/caregivers'),
+  grantCaregiverAccess: (payload: {
+    caregiver_name: string;
+    relationship: string;
+    caregiver_email: string;
+    caregiver_phone: string;
+    permissions: string[];
+    consent_confirmed: boolean;
+  }) =>
+    roleFetch<{ auth_id: string; access_code: string; permissions: string[]; expires_at: string }>(
+      '/api/patient/caregivers',
+      { method: 'POST', body: JSON.stringify(payload) }
+    ),
+  revokeCaregiverAccess: (authId: string) =>
+    roleFetch<{ ok: boolean }>(`/api/patient/caregivers/${encodeURIComponent(authId)}/revoke`, {
+      method: 'PATCH',
+    }),
+  verifyCaregiverView: (payload: { caregiver_email: string; access_code: string }) =>
+    roleFetch<{
+      caregiver_name: string;
+      relationship: string;
+      patient_name: string;
+      granted_permissions: string[];
+      appointments?: Array<Record<string, unknown>>;
+      care_instructions?: Array<Record<string, unknown>>;
+    }>('/api/caregiver/verify-view', { method: 'POST', body: JSON.stringify(payload) }),
+  getHospitalEvents: (status?: 'Upcoming' | 'Completed') =>
+    roleFetch<{ events: HospitalEventItem[] }>(
+      `/api/public/events${status ? `?status=${encodeURIComponent(status)}` : ''}`
+    ),
+  registerForEvent: (
+    eventId: string,
+    payload: { participant_name: string; email: string; phone: string; reminder_enabled: boolean; patient_id?: string | null }
+  ) =>
+    roleFetch<{ registration_id: string; status: string }>(`/api/public/events/${encodeURIComponent(eventId)}/register`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  cancelEventRegistration: (regId: string, email: string) =>
+    roleFetch<{ ok: boolean }>(`/api/public/events/registrations/${encodeURIComponent(regId)}/cancel`, {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+  getPatientEventRegistrations: () =>
+    roleFetch<{ registrations: Array<Record<string, unknown>> }>('/api/patient/event-registrations'),
+  getGallery: () => roleFetch<{ items: HospitalGalleryItem[] }>('/api/public/gallery'),
+  getArticles: () => roleFetch<{ articles: HealthArticleItem[] }>('/api/public/articles'),
+  submitContactEnquiry: (payload: {
+    enquiry_type: string;
+    full_name: string;
+    email: string;
+    phone: string;
+    department_id?: string;
+    subject: string;
+    message: string;
+  }) =>
+    roleFetch<{ enquiry_id: string; status: string }>('/api/public/enquiries', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getCareers: () => roleFetch<{ vacancies: JobVacancyItem[] }>('/api/public/careers'),
+  applyForJob: (
+    vacancyId: string,
+    payload: {
+      applicant_name: string;
+      email: string;
+      phone: string;
+      qualification_summary: string;
+      experience_years: number;
+      cover_note: string;
+      resume_filename: string;
+      resume_mime: string;
+      resume_base64: string;
+    }
+  ) =>
+    roleFetch<{ application_id: string; status: string }>(
+      `/api/public/careers/${encodeURIComponent(vacancyId)}/apply`,
+      { method: 'POST', body: JSON.stringify(payload) }
+    ),
+  checkJobApplicationStatus: (application_id: string, email: string) =>
+    roleFetch<{ application: Record<string, unknown> }>('/api/public/careers/status', {
+      method: 'POST',
+      body: JSON.stringify({ application_id, email }),
+    }),
+
+  // Admin Enhancement Management Endpoints
+  adminAddLocation: (payload: Record<string, unknown>) =>
+    roleFetch<{ location_id: string }>('/api/admin/navigation-locations', { method: 'POST', body: JSON.stringify(payload) }),
+  adminDeleteLocation: (id: string) =>
+    roleFetch<{ ok: boolean }>(`/api/admin/navigation-locations/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  adminAddPricing: (payload: Record<string, unknown>) =>
+    roleFetch<{ pricing_id: string }>('/api/admin/treatment-pricing', { method: 'POST', body: JSON.stringify(payload) }),
+  adminDeletePricing: (id: string) =>
+    roleFetch<{ ok: boolean }>(`/api/admin/treatment-pricing/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  adminAddInsurance: (payload: Record<string, unknown>) =>
+    roleFetch<{ provider_id: string }>('/api/admin/insurance', { method: 'POST', body: JSON.stringify(payload) }),
+  adminDeleteInsurance: (id: string) =>
+    roleFetch<{ ok: boolean }>(`/api/admin/insurance/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  adminGetInsuranceEnquiries: () =>
+    roleFetch<{ enquiries: Array<Record<string, unknown>> }>('/api/admin/insurance-enquiries'),
+  adminUpdateInsuranceEnquiry: (id: string, payload: { status: string; admin_notes?: string }) =>
+    roleFetch<{ ok: boolean }>(`/api/admin/insurance-enquiries/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  adminGetReviews: () => roleFetch<{ reviews: VerifiedReviewItem[] }>('/api/admin/reviews'),
+  adminModerateReview: (id: string, payload: { status?: string; admin_reply?: string; issue_category?: string }) =>
+    roleFetch<{ ok: boolean }>(`/api/admin/reviews/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  adminAddPrepGuide: (payload: Record<string, unknown>) =>
+    roleFetch<{ guide_id: string }>('/api/admin/preparation-guides', { method: 'POST', body: JSON.stringify(payload) }),
+  adminDeletePrepGuide: (id: string) =>
+    roleFetch<{ ok: boolean }>(`/api/admin/preparation-guides/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  adminAddTransparency: (payload: Record<string, unknown>) =>
+    roleFetch<{ item_id: string }>('/api/admin/transparency', { method: 'POST', body: JSON.stringify(payload) }),
+  adminDeleteTransparency: (id: string) =>
+    roleFetch<{ ok: boolean }>(`/api/admin/transparency/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  adminGetCaregivers: () =>
+    roleFetch<{ authorizations: CaregiverAuthorizationItem[]; logs: Array<Record<string, unknown>> }>('/api/admin/caregivers'),
+  adminAddEvent: (payload: Record<string, unknown>) =>
+    roleFetch<{ event_id: string }>('/api/admin/events', { method: 'POST', body: JSON.stringify(payload) }),
+  adminDeleteEvent: (id: string) =>
+    roleFetch<{ ok: boolean }>(`/api/admin/events/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  adminAddGallery: (payload: Record<string, unknown>) =>
+    roleFetch<{ media_id: string }>('/api/admin/gallery', { method: 'POST', body: JSON.stringify(payload) }),
+  adminDeleteGallery: (id: string) =>
+    roleFetch<{ ok: boolean }>(`/api/admin/gallery/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  adminAddArticle: (payload: Record<string, unknown>) =>
+    roleFetch<{ article_id: string }>('/api/admin/articles', { method: 'POST', body: JSON.stringify(payload) }),
+  adminDeleteArticle: (id: string) =>
+    roleFetch<{ ok: boolean }>(`/api/admin/articles/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  adminGetEnquiries: () => roleFetch<{ enquiries: ContactEnquiryItem[] }>('/api/admin/enquiries'),
+  adminUpdateEnquiry: (id: string, payload: { status: string; admin_response: string }) =>
+    roleFetch<{ ok: boolean }>(`/api/admin/enquiries/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  adminGetCareersOverview: () =>
+    roleFetch<{ vacancies: JobVacancyItem[]; applications: Array<Record<string, unknown>> }>('/api/admin/careers/overview'),
+  adminAddVacancy: (payload: Record<string, unknown>) =>
+    roleFetch<{ vacancy_id: string }>('/api/admin/careers/vacancies', { method: 'POST', body: JSON.stringify(payload) }),
+  adminDeleteVacancy: (id: string) =>
+    roleFetch<{ ok: boolean }>(`/api/admin/careers/vacancies/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  adminUpdateJobApplication: (id: string, payload: { status: string; reviewer_notes?: string }) =>
+    roleFetch<{ ok: boolean }>(`/api/admin/careers/applications/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  adminGetAuditLogs: () => roleFetch<{ logs: Array<Record<string, unknown>> }>('/api/admin/audit-logs'),
 };
+

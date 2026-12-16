@@ -13,6 +13,7 @@ import {
   Cpu,
   ExternalLink,
   KeyRound,
+  Layers,
   LayoutDashboard,
   Loader2,
   LogOut,
@@ -38,7 +39,9 @@ import type {
   RoleDoctorItem,
   RoleEmergencyItem,
 } from '../types/roleHospital';
+import { AdminEnhancementPanels } from './AdminEnhancementPanels';
 import { CrowdCharts } from './CrowdCharts';
+import { LifePulseLogo } from './LifePulseLogo';
 import { MlInsightsPanel } from './MlInsightsPanel';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -51,7 +54,8 @@ type AdminTab =
   | 'emergencies'
   | 'reports'
   | 'notifications'
-  | 'ml_model';
+  | 'ml_model'
+  | 'operations';
 
 interface AdminPortalDashboardProps {
   onNotify: (kind: 'info' | 'error' | 'success', text: string) => void;
@@ -499,6 +503,7 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
     { id: 'reports', label: 'Reports & Analytics', icon: BarChart3 },
     { id: 'notifications', label: 'Notifications', icon: Bell, badge: unreadCount },
     { id: 'ml_model', label: 'ML Crowd Model', icon: Cpu },
+    { id: 'operations', label: 'Smart Campus & Content', icon: Layers },
   ];
 
   const activeNav = navItems.find((n) => n.id === activeTab) ?? navItems[0];
@@ -511,59 +516,52 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
   }, [overview, reportWindow]);
 
   return (
-    <div className="relative isolate flex min-h-screen bg-[#F4FAFD] text-[#183247] transition-colors dark:bg-slate-950 dark:text-slate-100">
+    <div className="relative isolate flex min-h-screen bg-[#F0FDF4] text-[#064E3B] transition-colors dark:bg-slate-950 dark:text-slate-100">
       <img
-        src="/src/assets/images/clinical_command_suite_1797067686325.jpg"
+        src="/src/assets/images/lifepulse_diagnostic_ambient_1797424223566.jpg"
         alt=""
         aria-hidden="true"
         referrerPolicy="no-referrer"
-        className="pointer-events-none fixed inset-0 -z-20 h-full w-full object-cover opacity-20 dark:opacity-15"
+        className="pointer-events-none fixed inset-0 -z-20 h-full w-full object-cover opacity-15 dark:opacity-12"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 -z-10 bg-[#F4FAFD]/84 backdrop-blur-[1px] dark:bg-slate-950/90"
+        className="pointer-events-none fixed inset-0 -z-10 bg-[#F0FDF4]/88 backdrop-blur-[1px] dark:bg-slate-950/90"
       />
       {mobileNavOpen && (
         <div
-          className="fixed inset-0 z-30 bg-[#183247]/45 backdrop-blur-[1px] dark:bg-black/60 lg:hidden"
+          className="fixed inset-0 z-30 bg-[#064E3B]/45 backdrop-blur-[1px] dark:bg-black/60 lg:hidden"
           onClick={() => setMobileNavOpen(false)}
         />
       )}
 
       {/* Head-Coordinator Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-gradient-to-b from-[#075B8E] via-[#064B76] to-[#0A5A63] text-white transition-transform duration-200 dark:from-slate-900 dark:via-slate-900 dark:to-slate-950 dark:border-r dark:border-slate-800 lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-gradient-to-b from-[#064E3B] via-[#14532D] to-[#15803D] text-white transition-transform duration-200 dark:from-slate-900 dark:via-slate-900 dark:to-slate-950 dark:border-r dark:border-slate-800 lg:static lg:translate-x-0 ${
           mobileNavOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="flex h-16 items-center justify-between border-b border-white/10 px-5">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-[#12B8A6] to-[#38BDF8] text-white">
-              <Activity className="h-4 w-4" />
-            </div>
-            <span className="font-display text-base font-bold tracking-tight text-white whitespace-nowrap">
-              LifePulse Coordinator
-            </span>
-          </div>
+        <div className="flex h-16 items-center justify-between border-b border-white/15 px-4">
+          <LifePulseLogo size="sm" inverted showTagline tagline="Coordinator Console" />
           <button
             type="button"
             onClick={() => setMobileNavOpen(false)}
             aria-label="Close sidebar"
-            className="rounded-lg p-1 text-sky-200 hover:text-white lg:hidden"
+            className="rounded-lg p-1 text-emerald-200 hover:text-white lg:hidden"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="border-b border-white/10 px-5 py-3.5">
-          <div className="flex items-center gap-2 text-xs font-medium text-[#7EF0DF]">
+        <div className="border-b border-white/15 px-5 py-3.5">
+          <div className="flex items-center gap-2 text-xs font-medium text-[#FCE7F3]">
             <ShieldCheck className="h-3.5 w-3.5" />
             Head-Coordinator
           </div>
           <div className="mt-0.5 truncate text-sm font-semibold text-white">
             {sessionUser?.fullName || 'Head-Coordinator'}
           </div>
-          <div className="truncate text-[11px] text-sky-200/90">{sessionUser?.email}</div>
+          <div className="truncate text-[11px] text-emerald-100/90">{sessionUser?.email}</div>
         </div>
 
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
@@ -580,8 +578,8 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
                 }}
                 className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-all whitespace-nowrap ${
                   isActive
-                    ? 'bg-gradient-to-r from-[#12B8A6] to-[#0E9F90] text-white shadow-xs'
-                    : 'text-sky-100/90 hover:bg-white/10 hover:text-white'
+                    ? 'bg-[#FDF2F8] text-[#831843] shadow-xs font-semibold'
+                    : 'text-emerald-50/90 hover:bg-white/10 hover:text-white'
                 }`}
               >
                 <span className="flex items-center gap-2.5">
@@ -591,7 +589,13 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
                 {typeof item.badge === 'number' && item.badge > 0 && (
                   <span
                     className={`font-mono text-xs font-semibold tabular-nums ${
-                      item.id === 'emergencies' ? 'text-red-200' : 'text-[#7EF0DF]'
+                      item.id === 'emergencies'
+                        ? isActive
+                          ? 'text-red-700'
+                          : 'text-red-200'
+                        : isActive
+                          ? 'text-[#831843]'
+                          : 'text-[#FCE7F3]'
                     }`}
                   >
                     {item.badge}
@@ -602,13 +606,13 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
           })}
         </nav>
 
-        <div className="border-t border-white/10 p-4">
+        <div className="border-t border-white/15 p-4">
           <button
             type="button"
             onClick={() => void logout()}
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-sky-100 hover:bg-white/10"
+            className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-xs font-medium text-emerald-50 hover:bg-white/15"
           >
-            <LogOut className="h-3.5 w-3.5 text-[#7EF0DF]" />
+            <LogOut className="h-3.5 w-3.5 text-[#FCE7F3]" />
             Logout
           </button>
         </div>
@@ -616,21 +620,21 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-[#D5ECF7] bg-white/95 backdrop-blur-xs px-5 dark:border-slate-800 dark:bg-slate-900/95 lg:px-8">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-[#BBF7D0] bg-white/95 backdrop-blur-xs px-5 dark:border-slate-800 dark:bg-slate-900/95 lg:px-8">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
               aria-label="Open menu"
-              className="rounded-lg border border-[#D5ECF7] p-2 text-[#183247] hover:bg-[#E8F6FC] dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 lg:hidden"
+              className="rounded-lg border border-[#BBF7D0] p-2 text-[#064E3B] hover:bg-[#DCFCE7] dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 lg:hidden"
             >
               <Menu className="h-4 w-4" />
             </button>
             <div className="truncate">
-              <div className="text-xs font-medium text-[#075B8E] dark:text-sky-400">
+              <div className="text-xs font-medium text-[#15803D] dark:text-emerald-400">
                 Head-Coordinator Command
               </div>
-              <h1 className="font-display text-base font-bold text-[#183247] truncate dark:text-white">
+              <h1 className="font-display text-base font-bold text-[#064E3B] truncate dark:text-white">
                 {activeNav.label}
               </h1>
             </div>
@@ -640,7 +644,7 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
             <button
               type="button"
               onClick={() => setSecurityModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#CBE6F5] bg-[#F4FAFD] px-3 py-2 text-xs font-semibold text-[#075B8E] hover:bg-[#E8F6FC] whitespace-nowrap shrink-0 dark:border-slate-700 dark:bg-slate-800 dark:text-sky-300 dark:hover:bg-slate-700"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#BBF7D0] bg-[#ECFDF5] px-3 py-2 text-xs font-semibold text-[#064E3B] hover:bg-[#DCFCE7] whitespace-nowrap shrink-0 dark:border-slate-700 dark:bg-slate-800 dark:text-emerald-300 dark:hover:bg-slate-700"
             >
               <KeyRound className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Change Password</span>
@@ -649,7 +653,7 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
             <button
               type="button"
               onClick={() => fetchOverview()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#D5ECF7] px-3 py-2 text-xs font-medium text-[#183247] hover:bg-[#E8F6FC] whitespace-nowrap shrink-0 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#BBF7D0] px-3 py-2 text-xs font-medium text-[#064E3B] hover:bg-[#DCFCE7] whitespace-nowrap shrink-0 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Refresh</span>
@@ -657,7 +661,7 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
             <button
               type="button"
               onClick={() => void logout()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#12B8A6]/30 bg-[#DDF7EF] px-3 py-2 text-xs font-semibold text-[#0A6B61] hover:bg-[#CBEFE4] whitespace-nowrap shrink-0 dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300 dark:hover:bg-teal-900/60"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#FBCFE8] bg-[#FDF2F8] px-3 py-2 text-xs font-semibold text-[#831843] hover:bg-[#FCE7F3] whitespace-nowrap shrink-0 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200 dark:hover:bg-rose-900/60"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Logout</span>
@@ -667,7 +671,7 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
 
         <main className="flex-1 p-5 lg:p-8">
           {loading || !overview ? (
-            <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+            <div className="rounded-xl border border-[#BBF7D0] bg-white p-8 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
               Loading hospital-wide telemetry, crowd reports, and directory...
             </div>
           ) : (
@@ -698,43 +702,43 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
                   )}
 
                   {/* Clinical Command Visual Hero Banner */}
-                  <div className="grid grid-cols-1 overflow-hidden rounded-2xl border border-[#CBE6F5] bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900 lg:grid-cols-12">
-                    <div className="flex flex-col justify-between bg-gradient-to-br from-[#075B8E] via-[#064B76] to-[#0A5A63] p-6 text-white dark:from-slate-900 dark:via-[#073B5E] dark:to-[#0A4650] lg:col-span-7">
+                  <div className="grid grid-cols-1 overflow-hidden rounded-2xl border border-[#BBF7D0] bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900 lg:grid-cols-12">
+                    <div className="flex flex-col justify-between bg-gradient-to-br from-[#064E3B] via-[#14532D] to-[#15803D] p-6 text-white dark:from-slate-900 dark:via-[#064E3B] dark:to-[#14532D] lg:col-span-7">
                       <div>
-                        <p className="text-xs font-semibold tracking-wide text-[#7EF0DF]">
+                        <p className="text-xs font-semibold tracking-wide text-[#FCE7F3]">
                           Hospital Operations Command · Real-Time Clinical Oversight
                         </p>
                         <h2 className="mt-1.5 font-display text-2xl font-bold tracking-tight text-white">
-                          Centralized Patient Flow, Doctor Provisioning &amp; Crowd Control
+                          Centralized Patient Flow, Doctor Provisioning &amp; Smart Campus Control
                         </h2>
-                        <p className="mt-2 max-w-2xl text-xs leading-relaxed text-sky-100/90">
-                          Monitor real-time department occupancy, verify emergency triage priority, manage authorized Gmail physician accounts, and forecast peak arrival windows.
+                        <p className="mt-2 max-w-2xl text-xs leading-relaxed text-emerald-50/90">
+                          Monitor real-time department occupancy, verify emergency triage priority, manage authorized Gmail physician accounts, and oversee floor navigation, pricing, reviews, and recruitment.
                         </p>
                       </div>
                       <div className="mt-5 flex flex-wrap gap-2.5">
                         <button
                           type="button"
                           onClick={() => setActiveTab('doctors')}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#12B8A6] to-[#0E9F90] px-4 py-2 text-xs font-semibold text-white shadow-xs transition-all hover:from-[#15CBB7] hover:to-[#10B2A1]"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#FDF2F8] px-4 py-2 text-xs font-semibold text-[#831843] shadow-xs transition-all hover:bg-[#FCE7F3]"
                         >
                           <Stethoscope className="h-3.5 w-3.5" />
                           Manage Doctors
                         </button>
                         <button
                           type="button"
-                          onClick={() => setActiveTab('crowd')}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-white/20"
+                          onClick={() => setActiveTab('operations')}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-white/15 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-white/25"
                         >
-                          <Activity className="h-3.5 w-3.5 text-[#7EF0DF]" />
-                          Live Crowd Monitor
+                          <Layers className="h-3.5 w-3.5 text-[#FCE7F3]" />
+                          Smart Campus &amp; Content
                         </button>
                         <button
                           type="button"
-                          onClick={() => setActiveTab('ml_model')}
+                          onClick={() => setActiveTab('crowd')}
                           className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-white/20"
                         >
-                          <Cpu className="h-3.5 w-3.5 text-sky-200" />
-                          ML Crowd Forecast
+                          <Activity className="h-3.5 w-3.5 text-emerald-200" />
+                          Live Crowd Monitor
                         </button>
                       </div>
                     </div>
@@ -745,7 +749,7 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
                         referrerPolicy="no-referrer"
                         className="h-full w-full object-cover"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-r from-[#075B8E]/35 via-transparent to-transparent dark:from-slate-900/60" />
+                      <div className="absolute inset-0 bg-gradient-to-r from-[#064E3B]/35 via-transparent to-transparent dark:from-slate-900/60" />
                     </div>
                   </div>
 
@@ -1957,6 +1961,8 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
                   }}
                 />
               )}
+
+              {activeTab === 'operations' && <AdminEnhancementPanels onNotify={onNotify} />}
             </div>
           )}
         </main>

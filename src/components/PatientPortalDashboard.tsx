@@ -9,8 +9,10 @@ import {
   Clock,
   ExternalLink,
   FileText,
+  HeartHandshake,
   KeyRound,
   LayoutDashboard,
+  ListOrdered,
   Loader2,
   LogOut,
   Mail,
@@ -18,9 +20,12 @@ import {
   Menu,
   Phone,
   RefreshCw,
+  ShieldCheck,
   Siren,
   Sparkles,
+  Star,
   Stethoscope,
+  Trash2,
   UserCheck,
   UserCog,
   X,
@@ -28,11 +33,15 @@ import {
 import { useRoleAuth } from '../context/RoleAuthContext';
 import { roleHospitalApi } from '../lib/roleApi';
 import type {
+  CaregiverAuthorizationItem,
+  HealthAssessmentItem,
   PatientOverviewResponse,
+  RoleAppointmentItem,
   RoleDoctorItem,
   SlotStatus,
 } from '../types/roleHospital';
 import { CriticalSymptomAiPanel } from './CriticalSymptomAiPanel';
+import { LifePulseLogo } from './LifePulseLogo';
 import { ThemeToggle } from './ThemeToggle';
 
 type PatientTab =
@@ -40,9 +49,11 @@ type PatientTab =
   | 'doctors'
   | 'book'
   | 'appointments'
+  | 'queue_tracker'
   | 'ai_assistant'
   | 'emergency'
   | 'records'
+  | 'wellness'
   | 'notifications'
   | 'profile';
 
@@ -89,6 +100,7 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
   // Booking state
   const [selectedDoctorId, setSelectedDoctorId] = useState('');
   const [selectedDate, setSelectedDate] = useState(getTodayDateString());
+  const [consultationMode, setConsultationMode] = useState<'Offline' | 'Online'>('Offline');
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [isDayAvailable, setIsDayAvailable] = useState(true);
   const [slotList, setSlotList] = useState<SlotStatus[]>([]);
@@ -102,6 +114,64 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
     date: string;
     slot: string;
   } | null>(null);
+
+  // Live Queue Tracker state
+  const [liveQueueItems, setLiveQueueItems] = useState<
+    Array<{
+      appointment_id: string;
+      queue_number: string;
+      appointment_date: string;
+      time_slot: string;
+      status: string;
+      queue_stage: string;
+      consultation_mode: string;
+      delay_minutes: number;
+      delay_reason: string;
+      doctor_name: string;
+      department_name: string;
+      current_token_serving: string | null;
+      patients_ahead: number;
+      estimated_wait_minutes: number;
+    }>
+  >([]);
+  const [liveQueueLoading, setLiveQueueLoading] = useState(false);
+  const [liveQueueRefreshed, setLiveQueueRefreshed] = useState('');
+
+  // Verified Review Modal state
+  const [reviewTargetAppt, setReviewTargetAppt] = useState<RoleAppointmentItem | null>(null);
+  const [reviewOverall, setReviewOverall] = useState(5);
+  const [reviewDoctorRating, setReviewDoctorRating] = useState(5);
+  const [reviewWaitRating, setReviewWaitRating] = useState(4);
+  const [reviewComment, setReviewComment] = useState('');
+  const [reviewAnonymous, setReviewAnonymous] = useState(false);
+  const [reviewedApptIds, setReviewedApptIds] = useState<Set<string>>(() => new Set());
+
+  // Wellness, Caregivers & Health Camps state
+  const [assessments, setAssessments] = useState<HealthAssessmentItem[]>([]);
+  const [hraSleep, setHraSleep] = useState(7);
+  const [hraExercise, setHraExercise] = useState(120);
+  const [hraHydration, setHraHydration] = useState(2);
+  const [hraDiet, setHraDiet] = useState(4);
+  const [hraStress, setHraStress] = useState(3);
+  const [hraSmoking, setHraSmoking] = useState<'Never' | 'Former' | 'Current'>('Never');
+  const [hraCheckup, setHraCheckup] = useState(true);
+
+  const [caregivers, setCaregivers] = useState<CaregiverAuthorizationItem[]>([]);
+  const [caregiverLogs, setCaregiverLogs] = useState<
+    Array<{ log_id: string; caregiver_email: string; action: string; accessed_sections: string; created_at: string }>
+  >([]);
+  const [cgName, setCgName] = useState('');
+  const [cgRelationship, setCgRelationship] = useState('Spouse / Family');
+  const [cgEmail, setCgEmail] = useState('');
+  const [cgPhone, setCgPhone] = useState('');
+  const [cgPermissions, setCgPermissions] = useState<string[]>([
+    'appointment_updates',
+    'follow_up_schedules',
+    'care_instructions',
+  ]);
+  const [cgConsent, setCgConsent] = useState(false);
+  const [issuedCaregiverCode, setIssuedCaregiverCode] = useState<{ code: string; email: string } | null>(null);
+  const [eventRegistrations, setEventRegistrations] = useState<Array<Record<string, unknown>>>([]);
 
   // Emergency Modal/Form state
   const [emergencyModalOpen, setEmergencyModalOpen] = useState(false);
@@ -165,12 +235,14 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
               date?: string;
               slot?: string;
               symptoms?: string;
+              mode?: 'Online' | 'Offline';
             };
             if (parsed.doctorId && data.doctors.some((d) => d.doctor_id === parsed.doctorId)) {
               setSelectedDoctorId(parsed.doctorId);
               if (parsed.date) setSelectedDate(parsed.date);
               if (parsed.slot) pendingSlotRef.current = parsed.slot;
               if (parsed.symptoms) setSymptoms(parsed.symptoms);
+              if (parsed.mode === 'Online' || parsed.mode === 'Offline') setConsultationMode(parsed.mode);
               setActiveTab('book');
               return;
             }
@@ -274,6 +346,43 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
     [overview]
   );
 
+  const loadLiveQueue = useCallback(async () => {
+    setLiveQueueLoading(true);
+    try {
+      const res = await roleHospitalApi.getPatientLiveQueue();
+      setLiveQueueItems(res.items);
+      setLiveQueueRefreshed(res.refreshed_at);
+    } catch {
+      // ignore background error
+    } finally {
+      setLiveQueueLoading(false);
+    }
+  }, []);
+
+  const loadWellnessAndCaregivers = useCallback(async () => {
+    try {
+      const [assRes, cgRes, evtRes] = await Promise.all([
+        roleHospitalApi.getPatientAssessments(),
+        roleHospitalApi.getCaregivers(),
+        roleHospitalApi.getPatientEventRegistrations(),
+      ]);
+      setAssessments(assRes.items);
+      setCaregivers(cgRes.authorizations);
+      setCaregiverLogs(cgRes.access_logs);
+      setEventRegistrations(evtRes.registrations);
+    } catch {
+      // non-fatal
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeTab === 'queue_tracker') {
+      void loadLiveQueue();
+    } else if (activeTab === 'wellness') {
+      void loadWellnessAndCaregivers();
+    }
+  }, [activeTab, loadLiveQueue, loadWellnessAndCaregivers]);
+
   async function handleBookAppointment(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedDoctorId || !selectedDate || !selectedSlot) {
@@ -287,6 +396,7 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
         appointment_date: selectedDate,
         time_slot: selectedSlot,
         symptoms: symptoms.trim() || 'Routine clinical consultation',
+        consultation_mode: consultationMode,
       });
       setBookingConfirmation({
         ...res,
@@ -295,11 +405,114 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
       });
       setSymptoms('');
       setSelectedSlot('');
-      onNotify('success', `Appointment confirmed (${res.appointment_id} · Queue ${res.queue_number}).`);
+      onNotify('success', `Appointment confirmed (${res.appointment_id} · Queue ${res.queue_number} · ${consultationMode}).`);
       await Promise.all([fetchOverview(), loadDoctorSlots(selectedDoctorId, selectedDate)]);
     } catch (err) {
       onNotify('error', err instanceof Error ? err.message : 'Unable to book slot.');
       await loadDoctorSlots(selectedDoctorId, selectedDate);
+    } finally {
+      setBusyAction(false);
+    }
+  }
+
+  async function handleReviewSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!reviewTargetAppt) return;
+    if (reviewComment.trim().length < 5) {
+      onNotify('error', 'Please enter at least 5 characters for your experience review.');
+      return;
+    }
+    setBusyAction(true);
+    try {
+      await roleHospitalApi.submitVerifiedReview({
+        appointment_id: reviewTargetAppt.appointment_id,
+        overall_rating: reviewOverall,
+        doctor_rating: reviewDoctorRating,
+        wait_rating: reviewWaitRating,
+        comment: reviewComment.trim(),
+        is_anonymous: reviewAnonymous,
+      });
+      setReviewedApptIds((prev) => new Set(prev).add(reviewTargetAppt.appointment_id));
+      onNotify('success', `Thank you! Verified review submitted for ${reviewTargetAppt.doctor_name}.`);
+      setReviewTargetAppt(null);
+      setReviewComment('');
+    } catch (err) {
+      onNotify('error', err instanceof Error ? err.message : 'Unable to submit review.');
+    } finally {
+      setBusyAction(false);
+    }
+  }
+
+  async function handleSaveAssessment(e: React.FormEvent) {
+    e.preventDefault();
+    setBusyAction(true);
+    try {
+      const res = await roleHospitalApi.savePatientAssessment({
+        sleep_hours: hraSleep,
+        exercise_minutes_week: hraExercise,
+        hydration_liters: hraHydration,
+        balanced_diet_score: hraDiet,
+        stress_score: hraStress,
+        smoking_status: hraSmoking,
+        preventive_checkup_recent: hraCheckup,
+      });
+      onNotify('success', `Wellness assessment saved (${res.wellness_score}/100 · ${res.risk_band}).`);
+      await loadWellnessAndCaregivers();
+    } catch (err) {
+      onNotify('error', err instanceof Error ? err.message : 'Unable to save wellness assessment.');
+    } finally {
+      setBusyAction(false);
+    }
+  }
+
+  async function handleDeleteAssessment(id: string) {
+    try {
+      await roleHospitalApi.deletePatientAssessment(id);
+      onNotify('info', 'Assessment entry deleted.');
+      await loadWellnessAndCaregivers();
+    } catch (err) {
+      onNotify('error', err instanceof Error ? err.message : 'Unable to delete entry.');
+    }
+  }
+
+  async function handleGrantCaregiver(e: React.FormEvent) {
+    e.preventDefault();
+    if (!cgConsent) {
+      onNotify('error', 'Please confirm explicit patient consent before issuing caregiver access.');
+      return;
+    }
+    setBusyAction(true);
+    try {
+      const res = await roleHospitalApi.grantCaregiverAccess({
+        caregiver_name: cgName.trim(),
+        relationship: cgRelationship,
+        caregiver_email: cgEmail.trim(),
+        caregiver_phone: cgPhone.trim(),
+        permissions: cgPermissions,
+        consent_confirmed: cgConsent,
+      });
+      setIssuedCaregiverCode({ code: res.access_code, email: cgEmail.trim() });
+      setCgName('');
+      setCgEmail('');
+      setCgPhone('');
+      setCgConsent(false);
+      onNotify('success', `Caregiver access granted (${res.access_code}).`);
+      await loadWellnessAndCaregivers();
+    } catch (err) {
+      onNotify('error', err instanceof Error ? err.message : 'Unable to grant caregiver access.');
+    } finally {
+      setBusyAction(false);
+    }
+  }
+
+  async function handleRevokeCaregiver(authId: string) {
+    setBusyAction(true);
+    try {
+      await roleHospitalApi.revokeCaregiverAccess(authId);
+      onNotify('info', 'Caregiver access revoked immediately.');
+      await loadWellnessAndCaregivers();
+    } catch (err) {
+      onNotify('error', err instanceof Error ? err.message : 'Unable to revoke access.');
     } finally {
       setBusyAction(false);
     }
@@ -461,6 +674,7 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
       icon: CalendarCheck2,
       count: upcomingAppointments.length,
     },
+    { id: 'queue_tracker', label: 'Live Queue Tracker', icon: ListOrdered },
     { id: 'ai_assistant', label: 'AI Health Assistant', icon: Sparkles },
     {
       id: 'emergency',
@@ -469,6 +683,7 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
       count: activeEmergencies.length,
     },
     { id: 'records', label: 'Medical Records', icon: FileText },
+    { id: 'wellness', label: 'Wellness & Caregivers', icon: HeartHandshake },
     {
       id: 'notifications',
       label: 'Notifications',
@@ -481,59 +696,52 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
   const activeNav = navItems.find((n) => n.id === activeTab) ?? navItems[0];
 
   return (
-    <div className="relative isolate flex min-h-screen bg-[#F4FAFD] text-[#183247] transition-colors dark:bg-slate-950 dark:text-slate-100">
+    <div className="relative isolate flex min-h-screen bg-[#F0FDF4] text-[#064E3B] transition-colors dark:bg-slate-950 dark:text-slate-100">
       <img
-        src="/src/assets/images/clinical_portal_backdrop_1797337970683.jpg"
+        src="/src/assets/images/lifepulse_portal_sanctuary_1797424223756.jpg"
         alt=""
         aria-hidden="true"
         referrerPolicy="no-referrer"
-        className="pointer-events-none fixed inset-0 -z-20 h-full w-full object-cover opacity-20 dark:opacity-15"
+        className="pointer-events-none fixed inset-0 -z-20 h-full w-full object-cover opacity-18 dark:opacity-15"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 -z-10 bg-[#F4FAFD]/84 backdrop-blur-[1px] dark:bg-slate-950/90"
+        className="pointer-events-none fixed inset-0 -z-10 bg-[#F0FDF4]/88 backdrop-blur-[1px] dark:bg-slate-950/90"
       />
       {mobileNavOpen && (
         <div
-          className="fixed inset-0 z-30 bg-[#183247]/45 backdrop-blur-[1px] lg:hidden"
+          className="fixed inset-0 z-30 bg-[#064E3B]/45 backdrop-blur-[1px] lg:hidden"
           onClick={() => setMobileNavOpen(false)}
         />
       )}
 
       {/* Patient Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-gradient-to-b from-[#075B8E] via-[#064B76] to-[#0A5A63] text-white transition-transform duration-200 lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-gradient-to-b from-[#064E3B] via-[#14532D] to-[#15803D] text-white transition-transform duration-200 lg:static lg:translate-x-0 ${
           mobileNavOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="flex h-16 items-center justify-between border-b border-white/10 px-5">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-[#12B8A6] to-[#38BDF8] text-white">
-              <Activity className="h-4 w-4" />
-            </div>
-            <span className="font-display text-base font-bold tracking-tight text-white whitespace-nowrap">
-              LifePulse Patient
-            </span>
-          </div>
+        <div className="flex h-16 items-center justify-between border-b border-white/10 px-4">
+          <LifePulseLogo size="sm" inverted showTagline tagline="Patient Portal" />
           <button
             type="button"
             onClick={() => setMobileNavOpen(false)}
             aria-label="Close sidebar"
-            className="rounded-lg p-1 text-sky-200 hover:text-white lg:hidden"
+            className="rounded-lg p-1 text-[#BBF7D0] hover:text-white lg:hidden"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         <div className="border-b border-white/10 px-5 py-3.5">
-          <div className="flex items-center gap-2 text-xs font-medium text-[#7EF0DF]">
+          <div className="flex items-center gap-2 text-xs font-medium text-[#F9A8D4]">
             <UserCheck className="h-3.5 w-3.5" />
             Patient Portal
           </div>
           <div className="mt-0.5 truncate text-sm font-semibold text-white">
             {overview?.patient.full_name || sessionUser?.fullName}
           </div>
-          <div className="truncate font-mono text-[11px] text-sky-200/90">
+          <div className="truncate font-mono text-[11px] text-[#DCFCE7]/90">
             {overview?.patient.patient_id || sessionUser?.patientId}
           </div>
         </div>
@@ -552,8 +760,8 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
                 }}
                 className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-all whitespace-nowrap ${
                   isActive
-                    ? 'bg-gradient-to-r from-[#12B8A6] to-[#0E9F90] text-white shadow-xs'
-                    : 'text-sky-100/90 hover:bg-white/10 hover:text-white'
+                    ? 'bg-[#FDF2F8] text-[#831843] font-semibold shadow-xs'
+                    : 'text-[#ECFDF5]/90 hover:bg-white/10 hover:text-white'
                 }`}
               >
                 <span className="flex items-center gap-2.5">
@@ -563,7 +771,7 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
                 {typeof item.count === 'number' && item.count > 0 && (
                   <span
                     className={`font-mono text-xs font-semibold tabular-nums ${
-                      item.id === 'emergency' ? 'text-red-200' : 'text-[#7EF0DF]'
+                      item.id === 'emergency' ? 'text-red-200' : isActive ? 'text-[#BE185D]' : 'text-[#BBF7D0]'
                     }`}
                   >
                     {item.count}
@@ -575,12 +783,12 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
         </nav>
 
         <div className="border-t border-white/10 p-4 space-y-2">
-          <div className="rounded-lg bg-white/10 px-3 py-2 text-[11px] text-sky-100">
+          <div className="rounded-lg bg-white/10 px-3 py-2 text-[11px] text-[#ECFDF5]">
             <div className="flex items-center gap-1.5 font-semibold text-white">
-              <Phone className="h-3 w-3 text-[#7EF0DF]" />
+              <Phone className="h-3 w-3 text-[#F9A8D4]" />
               24/7 Emergency Desk
             </div>
-            <div className="mt-0.5 font-mono text-sky-100">108 · +91-80-2699-0911</div>
+            <div className="mt-0.5 font-mono text-[#DCFCE7]">112 · 108 · +91-80-2699-0911</div>
           </div>
           <button
             type="button"
@@ -593,9 +801,9 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
           <button
             type="button"
             onClick={() => void logout()}
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-sky-100 transition-colors hover:bg-white/10"
+            className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-[#ECFDF5] transition-colors hover:bg-white/10"
           >
-            <LogOut className="h-3.5 w-3.5 text-[#7EF0DF]" />
+            <LogOut className="h-3.5 w-3.5 text-[#BBF7D0]" />
             Logout
           </button>
         </div>
@@ -603,19 +811,19 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-[#D5ECF7] bg-white/95 backdrop-blur-xs px-5 lg:px-8 dark:border-slate-800 dark:bg-slate-900/95">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-[#DCFCE7] bg-white/95 backdrop-blur-xs px-5 lg:px-8 dark:border-slate-800 dark:bg-slate-900/95">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
               aria-label="Open menu"
-              className="rounded-lg border border-[#D5ECF7] p-2 text-[#183247] hover:bg-[#E8F6FC] lg:hidden dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="rounded-lg border border-[#DCFCE7] p-2 text-[#064E3B] hover:bg-[#ECFDF5] lg:hidden dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               <Menu className="h-4 w-4" />
             </button>
             <div className="truncate">
-              <div className="text-xs font-medium text-[#075B8E] dark:text-sky-400">Patient Health Portal</div>
-              <h1 className="font-display text-base font-bold text-[#183247] truncate dark:text-white">{activeNav.label}</h1>
+              <div className="text-xs font-medium text-[#15803D] dark:text-emerald-400">Patient Health Portal</div>
+              <h1 className="font-display text-base font-bold text-[#064E3B] truncate dark:text-white">{activeNav.label}</h1>
             </div>
           </div>
 
@@ -623,7 +831,7 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
             <button
               type="button"
               onClick={() => setActiveTab('ai_assistant')}
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-[#12B8A6]/35 bg-[#DDF7EF] px-3 py-2 text-xs font-semibold text-[#0A6B61] hover:bg-[#CBEFE4] whitespace-nowrap dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300 dark:hover:bg-teal-900/60"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-[#FBCFE8] bg-[#FDF2F8] px-3 py-2 text-xs font-semibold text-[#831843] hover:bg-[#FCE7F3] whitespace-nowrap dark:border-pink-800 dark:bg-pink-950/50 dark:text-pink-300"
             >
               <Sparkles className="h-3.5 w-3.5" />
               AI Assistant
@@ -640,7 +848,7 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
             <button
               type="button"
               onClick={() => fetchOverview()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#D5ECF7] px-3 py-2 text-xs font-medium text-[#183247] hover:bg-[#E8F6FC] dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCFCE7] px-3 py-2 text-xs font-medium text-[#064E3B] hover:bg-[#ECFDF5] dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Refresh</span>
@@ -648,7 +856,7 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
             <button
               type="button"
               onClick={() => void logout()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#12B8A6]/30 bg-[#DDF7EF] px-3 py-2 text-xs font-semibold text-[#0A6B61] transition-colors hover:bg-[#CBEFE4] dark:border-teal-800 dark:bg-teal-950/50 dark:text-teal-300 dark:hover:bg-teal-900/50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#BBF7D0] bg-[#ECFDF5] px-3 py-2 text-xs font-semibold text-[#14532D] transition-colors hover:bg-[#DCFCE7] dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Logout</span>
@@ -1199,6 +1407,28 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
 
                     <div>
                       <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                        Consultation Mode
+                      </label>
+                      <div className="mt-1.5 grid grid-cols-2 gap-2.5 sm:max-w-sm">
+                        {(['Offline', 'Online'] as const).map((m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            onClick={() => setConsultationMode(m)}
+                            className={`rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
+                              consultationMode === m
+                                ? 'border-[#14532D] bg-[#14532D] text-white'
+                                : 'border-[#DCFCE7] bg-[#F0FDF4] text-[#064E3B] hover:bg-[#ECFDF5] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                            }`}
+                          >
+                            {m === 'Offline' ? 'In-Clinic (Offline)' : 'Video Consult (Online)'}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                         Symptoms / Visit Reason
                       </label>
                       <textarea
@@ -1206,14 +1436,14 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
                         value={symptoms}
                         onChange={(e) => setSymptoms(e.target.value)}
                         placeholder="Describe symptoms or consultation purpose..."
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-sky-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#14532D] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                       />
                     </div>
 
                     <button
                       type="submit"
                       disabled={busyAction || !selectedSlot}
-                      className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-sky-600 to-teal-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-all hover:from-sky-700 hover:to-teal-700 disabled:opacity-50"
+                      className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-[#14532D] to-[#15803D] px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-all hover:brightness-105 disabled:opacity-50"
                     >
                       {busyAction ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
@@ -1440,6 +1670,28 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
                                     >
                                       Cancel
                                     </button>
+                                  ) : appt.status === 'Completed' ? (
+                                    reviewedApptIds.has(appt.appointment_id) ? (
+                                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#15803D] dark:text-emerald-400">
+                                        <CheckCircle2 className="h-3.5 w-3.5" />
+                                        Reviewed
+                                      </span>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setReviewTargetAppt(appt);
+                                          setReviewOverall(5);
+                                          setReviewDoctorRating(5);
+                                          setReviewWaitRating(4);
+                                          setReviewComment('');
+                                        }}
+                                        className="inline-flex items-center gap-1 rounded-lg border border-[#FBCFE8] bg-[#FDF2F8] px-2.5 py-1 text-xs font-semibold text-[#831843] hover:bg-[#FCE7F3] dark:border-pink-800 dark:bg-pink-950/40 dark:text-pink-300"
+                                      >
+                                        <Star className="h-3 w-3" />
+                                        Write Review
+                                      </button>
+                                    )
                                   ) : (
                                     <span className="text-slate-400">—</span>
                                   )}
@@ -1451,6 +1703,105 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
                       </tbody>
                     </table>
                   </div>
+                </div>
+              )}
+
+              {activeTab === 'queue_tracker' && (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#DCFCE7] bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                    <div>
+                      <h2 className="font-display text-base font-bold text-[#064E3B] dark:text-white">
+                        Live Appointment &amp; Consultation Queue Tracker
+                      </h2>
+                      <p className="text-xs text-[#166534] dark:text-slate-400">
+                        Real-time consultation token progress, active waiting count, and physician delay notices.
+                        {liveQueueRefreshed ? ` · Updated ${liveQueueRefreshed.slice(11, 19)}` : ''}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void loadLiveQueue()}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCFCE7] bg-[#F0FDF4] px-3.5 py-2 text-xs font-semibold text-[#14532D] hover:bg-[#ECFDF5] dark:border-slate-700 dark:bg-slate-800 dark:text-emerald-300"
+                    >
+                      {liveQueueLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                      Refresh Live Queue
+                    </button>
+                  </div>
+
+                  {liveQueueItems.length === 0 ? (
+                    <div className="rounded-2xl border border-[#DCFCE7] bg-white p-8 text-center text-xs text-[#166534] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+                      You have no active queued appointments today. Book a slot to receive a live consultation token.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                      {liveQueueItems.map((item) => {
+                        const stages = ['Booked', 'Checked In', 'In Consultation', 'Completed'];
+                        const activeIdx = Math.max(
+                          0,
+                          stages.findIndex((s) => s.toLowerCase() === (item.queue_stage || 'Booked').toLowerCase())
+                        );
+                        return (
+                          <div key={item.appointment_id} className="rounded-2xl border border-[#DCFCE7] bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                            <div className="flex items-start justify-between gap-3">
+                              <div>
+                                <div className="text-xs font-semibold text-[#15803D] dark:text-emerald-400">
+                                  {item.department_name} · {item.consultation_mode || 'Offline'}
+                                </div>
+                                <h3 className="font-display text-base font-bold text-[#064E3B] dark:text-white">
+                                  {item.doctor_name}
+                                </h3>
+                                <div className="mt-0.5 font-mono text-xs text-slate-500">
+                                  {item.appointment_date} · {item.time_slot}
+                                </div>
+                              </div>
+                              <div className="rounded-xl border border-[#FBCFE8] bg-[#FDF2F8] px-3 py-1.5 text-center dark:border-pink-800 dark:bg-pink-950/40">
+                                <div className="text-[10px] font-semibold text-[#9D174D]">YOUR TOKEN</div>
+                                <div className="font-mono text-base font-bold text-[#831843] dark:text-pink-300">{item.queue_number}</div>
+                              </div>
+                            </div>
+
+                            <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-[#F0FDF4] p-3 text-xs tabular-nums dark:bg-slate-800/70">
+                              <div>
+                                <div className="text-slate-500">Now Serving</div>
+                                <div className="font-mono font-bold text-[#064E3B] dark:text-white">
+                                  {item.current_token_serving || 'Opening'}
+                                </div>
+                              </div>
+                              <div>
+                                <div className="text-slate-500">Ahead</div>
+                                <div className="font-mono font-bold text-[#064E3B] dark:text-white">{item.patients_ahead}</div>
+                              </div>
+                              <div>
+                                <div className="text-slate-500">Est. Wait</div>
+                                <div className="font-mono font-bold text-[#14532D] dark:text-emerald-400">{item.estimated_wait_minutes} min</div>
+                              </div>
+                            </div>
+
+                            {item.delay_minutes > 0 && (
+                              <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                                Schedule Delay Notice: +{item.delay_minutes} min ({item.delay_reason || 'Extended prior clinical consultation'})
+                              </div>
+                            )}
+
+                            <div className="mt-4 flex items-center justify-between gap-1 text-[11px]">
+                              {stages.map((st, idx) => (
+                                <div
+                                  key={st}
+                                  className={`flex-1 rounded-lg px-2 py-1.5 text-center font-semibold ${
+                                    idx <= activeIdx
+                                      ? 'bg-[#14532D] text-white'
+                                      : 'bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500'
+                                  }`}
+                                >
+                                  {st}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -1635,6 +1986,229 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
                         </div>
                       ))
                     )}
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'wellness' && (
+                <div className="space-y-6">
+                  {/* Preventive Health Risk Assessment History */}
+                  <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                    <form
+                      onSubmit={handleSaveAssessment}
+                      className="rounded-2xl border border-[#DCFCE7] bg-white p-5 shadow-xs space-y-4 lg:col-span-6 dark:border-slate-800 dark:bg-slate-900"
+                    >
+                      <div>
+                        <h2 className="font-display text-base font-bold text-[#064E3B] dark:text-white">
+                          Preventive Health Risk Survey (Non-Diagnostic)
+                        </h2>
+                        <p className="mt-0.5 text-xs text-[#166534] dark:text-slate-400">
+                          Track lifestyle habits over time. For symptoms or emergency warning signs, contact a physician or call 112 / 108.
+                        </p>
+                      </div>
+                      <div className="grid grid-cols-2 gap-3 text-xs">
+                        <div>
+                          <label className="font-semibold text-[#064E3B] dark:text-slate-200">Sleep (hrs/night)</label>
+                          <input type="number" min={2} max={14} value={hraSleep} onChange={(e) => setHraSleep(Number(e.target.value))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-800" />
+                        </div>
+                        <div>
+                          <label className="font-semibold text-[#064E3B] dark:text-slate-200">Activity (min/week)</label>
+                          <input type="number" min={0} max={1200} value={hraExercise} onChange={(e) => setHraExercise(Number(e.target.value))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-800" />
+                        </div>
+                        <div>
+                          <label className="font-semibold text-[#064E3B] dark:text-slate-200">Hydration (L/day)</label>
+                          <input type="number" step="0.5" min={0.5} max={6} value={hraHydration} onChange={(e) => setHraHydration(Number(e.target.value))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-800" />
+                        </div>
+                        <div>
+                          <label className="font-semibold text-[#064E3B] dark:text-slate-200">Smoking Status</label>
+                          <select value={hraSmoking} onChange={(e) => setHraSmoking(e.target.value as 'Never' | 'Former' | 'Current')} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-800">
+                            <option value="Never">Never</option>
+                            <option value="Former">Former</option>
+                            <option value="Current">Current</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="font-semibold text-[#064E3B] dark:text-slate-200">Balanced Diet (1-5)</label>
+                          <input type="number" min={1} max={5} value={hraDiet} onChange={(e) => setHraDiet(Number(e.target.value))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-800" />
+                        </div>
+                        <div>
+                          <label className="font-semibold text-[#064E3B] dark:text-slate-200">Stress Level (1-5)</label>
+                          <input type="number" min={1} max={5} value={hraStress} onChange={(e) => setHraStress(Number(e.target.value))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-800" />
+                        </div>
+                      </div>
+                      <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
+                        <input type="checkbox" checked={hraCheckup} onChange={(e) => setHraCheckup(e.target.checked)} className="accent-[#14532D]" />
+                        Completed a routine preventive checkup in the past 12 months
+                      </label>
+                      <button type="submit" disabled={busyAction} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#14532D] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#064E3B] disabled:opacity-50">
+                        Save Wellness Score to My History
+                      </button>
+                    </form>
+
+                    <div className="rounded-2xl border border-[#DCFCE7] bg-white p-5 shadow-xs lg:col-span-6 dark:border-slate-800 dark:bg-slate-900">
+                      <h3 className="font-display text-base font-bold text-[#064E3B] dark:text-white">
+                        Saved Assessment History ({assessments.length})
+                      </h3>
+                      <div className="mt-3 max-h-72 space-y-2.5 overflow-y-auto">
+                        {assessments.length === 0 ? (
+                          <p className="py-6 text-center text-xs text-slate-500">No saved wellness assessments yet.</p>
+                        ) : (
+                          assessments.map((a) => (
+                            <div key={a.assessment_id} className="rounded-xl border border-[#DCFCE7] bg-[#F0FDF4] p-3 text-xs dark:border-slate-800 dark:bg-slate-800/70">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-bold text-[#14532D] dark:text-emerald-300">
+                                  Score {a.wellness_score}/100 · {a.risk_band}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleDeleteAssessment(a.assessment_id)}
+                                  className="inline-flex items-center gap-1 rounded-md border border-red-200 px-2 py-0.5 text-[11px] font-semibold text-red-700 hover:bg-red-50"
+                                >
+                                  <Trash2 className="h-3 w-3" />
+                                  Delete
+                                </button>
+                              </div>
+                              <p className="mt-1 text-slate-600 dark:text-slate-300">{a.guidance_summary}</p>
+                              <div className="mt-1 font-mono text-[10px] text-slate-400">{a.created_at.slice(0, 10)}</div>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Caregiver & Family Consent Manager */}
+                  <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                    <form
+                      onSubmit={handleGrantCaregiver}
+                      className="rounded-2xl border border-[#FBCFE8] bg-[#FDF2F8]/55 p-5 shadow-xs space-y-3 lg:col-span-5 dark:border-slate-800 dark:bg-slate-900"
+                    >
+                      <div className="flex items-center gap-2 text-[#831843] dark:text-pink-300">
+                        <ShieldCheck className="h-4 w-4" />
+                        <h3 className="font-display text-base font-bold">Authorize Family / Caregiver Access</h3>
+                      </div>
+                      <p className="text-xs text-slate-600 dark:text-slate-400">
+                        Grant consent-scoped read access with instant revocation anytime.
+                      </p>
+                      <input type="text" required value={cgName} onChange={(e) => setCgName(e.target.value)} placeholder="Caregiver full name" className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
+                      <div className="grid grid-cols-2 gap-2">
+                        <input type="text" required value={cgRelationship} onChange={(e) => setCgRelationship(e.target.value)} placeholder="Relationship" className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
+                        <input type="tel" required value={cgPhone} onChange={(e) => setCgPhone(e.target.value)} placeholder="Phone" className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
+                      </div>
+                      <input type="email" required value={cgEmail} onChange={(e) => setCgEmail(e.target.value)} placeholder="Caregiver email address" className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
+                      <div className="space-y-1.5 text-xs">
+                        <div className="font-semibold text-[#064E3B] dark:text-slate-200">Permissions to Share:</div>
+                        {[
+                          { id: 'appointment_updates', label: 'Appointment updates' },
+                          { id: 'follow_up_schedules', label: 'Follow-up schedules' },
+                          { id: 'care_instructions', label: 'Care instructions' },
+                          { id: 'selected_documents', label: 'Prescriptions & selected notes' },
+                        ].map((perm) => (
+                          <label key={perm.id} className="flex items-center gap-2">
+                            <input
+                              type="checkbox"
+                              checked={cgPermissions.includes(perm.id)}
+                              onChange={(e) =>
+                                setCgPermissions((prev) =>
+                                  e.target.checked ? [...prev, perm.id] : prev.filter((x) => x !== perm.id)
+                                )
+                              }
+                              className="accent-[#14532D]"
+                            />
+                            {perm.label}
+                          </label>
+                        ))}
+                      </div>
+                      <label className="flex items-start gap-2 rounded-lg bg-white p-2.5 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                        <input type="checkbox" checked={cgConsent} onChange={(e) => setCgConsent(e.target.checked)} className="mt-0.5 accent-[#14532D]" />
+                        <span>I explicitly consent to share only the selected medical updates above with this caregiver.</span>
+                      </label>
+                      <button type="submit" disabled={busyAction} className="w-full rounded-xl bg-[#14532D] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#064E3B]">
+                        Generate Caregiver Access Code
+                      </button>
+                      {issuedCaregiverCode && (
+                        <div className="rounded-xl border border-[#BBF7D0] bg-[#ECFDF5] p-3 text-xs text-[#064E3B]">
+                          Share code <span className="font-mono font-bold">{issuedCaregiverCode.code}</span> with {issuedCaregiverCode.email}.
+                        </div>
+                      )}
+                    </form>
+
+                    <div className="rounded-2xl border border-[#DCFCE7] bg-white p-5 shadow-xs space-y-4 lg:col-span-7 dark:border-slate-800 dark:bg-slate-900">
+                      <h3 className="font-display text-base font-bold text-[#064E3B] dark:text-white">
+                        Active &amp; Revoked Caregivers ({caregivers.length})
+                      </h3>
+                      <div className="space-y-2.5 text-xs">
+                        {caregivers.length === 0 ? (
+                          <p className="py-4 text-center text-slate-500">No caregivers authorized yet.</p>
+                        ) : (
+                          caregivers.map((cg) => (
+                            <div key={cg.auth_id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DCFCE7] bg-[#F0FDF4]/60 p-3 dark:border-slate-800 dark:bg-slate-800/60">
+                              <div>
+                                <div className="font-semibold text-[#064E3B] dark:text-white">
+                                  {cg.caregiver_name} ({cg.relationship})
+                                </div>
+                                <div className="text-slate-500">
+                                  {cg.caregiver_email} · Code <span className="font-mono font-bold">{cg.access_code}</span>
+                                </div>
+                                <div className="mt-0.5 text-[11px] text-[#15803D]">
+                                  Scope: {(cg.permissions || []).join(', ')}
+                                </div>
+                              </div>
+                              {cg.is_revoked ? (
+                                <span className="font-semibold text-slate-400">Revoked</span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={busyAction}
+                                  onClick={() => void handleRevokeCaregiver(cg.auth_id)}
+                                  className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
+                                >
+                                  Revoke Access
+                                </button>
+                              )}
+                            </div>
+                          ))
+                        )}
+                      </div>
+
+                      {caregiverLogs.length > 0 && (
+                        <div className="border-t border-slate-100 pt-3 dark:border-slate-800">
+                          <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">Recent Access Audit Log</div>
+                          <div className="mt-2 max-h-36 space-y-1.5 overflow-y-auto text-[11px] text-slate-500">
+                            {caregiverLogs.slice(0, 8).map((l) => (
+                              <div key={l.log_id} className="flex justify-between gap-2">
+                                <span>{l.action} · {l.caregiver_email}</span>
+                                <span className="font-mono">{l.created_at.slice(0, 16).replace('T', ' ')}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Event Registrations */}
+                  <div className="rounded-2xl border border-[#DCFCE7] bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                    <h3 className="font-display text-base font-bold text-[#064E3B] dark:text-white">
+                      My Registered Health Camps &amp; Workshops ({eventRegistrations.length})
+                    </h3>
+                    <div className="mt-3 space-y-2 text-xs">
+                      {eventRegistrations.length === 0 ? (
+                        <p className="py-4 text-center text-slate-500">No camp registrations found for your account.</p>
+                      ) : (
+                        eventRegistrations.map((reg) => (
+                          <div key={String(reg.registration_id)} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+                            <div>
+                              <div className="font-semibold text-[#064E3B] dark:text-white">{String(reg.event_title)}</div>
+                              <div className="text-slate-500">
+                                {String(reg.event_date)} · {String(reg.start_time)} · {String(reg.venue)} · Reg ID {String(reg.registration_id)}
+                              </div>
+                            </div>
+                            <span className="font-semibold text-[#15803D]">{String(reg.status)}</span>
+                          </div>
+                        ))
+                      )}
+                    </div>
                   </div>
                 </div>
               )}
@@ -1978,6 +2552,67 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
               </div>
             </form>
           </div>
+        </div>
+      )}
+      {/* Verified Patient Review Modal */}
+      {reviewTargetAppt && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-xs">
+          <form
+            onSubmit={handleReviewSubmit}
+            className="w-full max-w-md rounded-2xl border border-[#DCFCE7] bg-white p-6 shadow-xl space-y-4 dark:border-slate-700 dark:bg-slate-900"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+              <div>
+                <h3 className="font-display text-base font-bold text-[#064E3B] dark:text-white">
+                  Submit Verified Experience Review
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  {reviewTargetAppt.doctor_name} · Completed Visit {reviewTargetAppt.appointment_id}
+                </p>
+              </div>
+              <button type="button" onClick={() => setReviewTargetAppt(null)} className="rounded-lg p-1 text-slate-400 hover:text-slate-700">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-xs">
+              <div>
+                <label className="font-semibold text-[#064E3B] dark:text-slate-200">Overall (1-5)</label>
+                <input type="number" min={1} max={5} value={reviewOverall} onChange={(e) => setReviewOverall(Number(e.target.value))} className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 dark:border-slate-700 dark:bg-slate-800" />
+              </div>
+              <div>
+                <label className="font-semibold text-[#064E3B] dark:text-slate-200">Doctor Care</label>
+                <input type="number" min={1} max={5} value={reviewDoctorRating} onChange={(e) => setReviewDoctorRating(Number(e.target.value))} className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 dark:border-slate-700 dark:bg-slate-800" />
+              </div>
+              <div>
+                <label className="font-semibold text-[#064E3B] dark:text-slate-200">Wait Time</label>
+                <input type="number" min={1} max={5} value={reviewWaitRating} onChange={(e) => setReviewWaitRating(Number(e.target.value))} className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 dark:border-slate-700 dark:bg-slate-800" />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#064E3B] dark:text-slate-200">Your Experience</label>
+              <textarea
+                rows={3}
+                required
+                minLength={5}
+                value={reviewComment}
+                onChange={(e) => setReviewComment(e.target.value)}
+                placeholder="Share helpful feedback about your consultation and care experience..."
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800"
+              />
+            </div>
+            <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
+              <input type="checkbox" checked={reviewAnonymous} onChange={(e) => setReviewAnonymous(e.target.checked)} className="accent-[#14532D]" />
+              Display my review anonymously (&ldquo;Verified Patient&rdquo;)
+            </label>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setReviewTargetAppt(null)} className="rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-700">
+                Close
+              </button>
+              <button type="submit" disabled={busyAction} className="rounded-lg bg-[#14532D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#064E3B] disabled:opacity-50">
+                Publish Verified Review
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

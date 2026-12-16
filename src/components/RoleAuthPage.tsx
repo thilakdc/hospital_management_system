@@ -1,17 +1,20 @@
-import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Activity,
   ArrowLeft,
   ArrowRight,
   Bot,
+  Calculator,
   Calendar,
   CalendarPlus,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Clock,
+  Compass,
   Eye,
   EyeOff,
+  FileCheck2,
+  HeartHandshake,
   KeyRound,
   Loader2,
   Lock,
@@ -26,6 +29,7 @@ import {
   X,
 } from 'lucide-react';
 import { getRememberedLoginDefaults, useRoleAuth } from '../context/RoleAuthContext';
+import { useAccessibilityLanguage } from '../context/AccessibilityLanguageContext';
 import { roleHospitalApi } from '../lib/roleApi';
 import type {
   DoctorInvitationDetails,
@@ -33,16 +37,16 @@ import type {
   SlotStatus,
   UserRole,
 } from '../types/roleHospital';
+import { AccessibilityBar } from './AccessibilityBar';
+import { EmergencyHelpCenter } from './HospitalEngagementPortals';
 import {
   HospitalLandingSections,
   LifePulseFooter,
   type PublicPageSection,
 } from './HospitalLandingSections';
+import { CriticalSymptomAiPanel } from './CriticalSymptomAiPanel';
+import { LifePulseLogo } from './LifePulseLogo';
 import { ThemeToggle } from './ThemeToggle';
-
-const LazyCriticalSymptomAiPanel = React.lazy(() =>
-  import('./CriticalSymptomAiPanel').then((m) => ({ default: m.CriticalSymptomAiPanel }))
-);
 
 interface RoleAuthPageProps {
   onNotify: (kind: 'info' | 'error' | 'success', text: string) => void;
@@ -61,6 +65,7 @@ function getTodayDateString(offsetDays = 0): string {
 
 export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadPortal }) => {
   const { authBusy, authError, clearAuthError, loginWithRole, registerPatient } = useRoleAuth();
+  const { t } = useAccessibilityLanguage();
   const rememberedRef = useRef<{ email: string; role: UserRole } | null>(null);
   if (!rememberedRef.current) {
     rememberedRef.current = getRememberedLoginDefaults();
@@ -234,7 +239,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
   const featuredDoctors = useMemo(() => {
     const list = catalog?.doctors ?? [];
     if (list.length === 0) return [];
-    const priorityIds = ['DOC-609', 'DOC-610'];
+    const priorityIds = ['DOC-609', 'DOC-610', 'DOC-611'];
     const prioritized = priorityIds
       .map((id) => list.find((d) => d.doctor_id === id))
       .filter((d): d is NonNullable<typeof d> => Boolean(d));
@@ -288,18 +293,25 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
   );
 
   const handleBookDoctor = useCallback(
-    (doctorId: string, date?: string, slot?: string, symptomsText?: string) => {
+    (
+      doctorId: string,
+      date?: string,
+      slot?: string,
+      symptomsText?: string,
+      mode?: 'Online' | 'Offline'
+    ) => {
       const doc = catalog?.doctors.find((d) => d.doctor_id === doctorId);
       const draft = {
         doctorId,
         date: date || previewDate || getTodayDateString(),
         slot: slot || '',
         symptoms: symptomsText || '',
+        mode: mode || 'Offline',
       };
       sessionStorage.setItem(PENDING_BOOKING_KEY, JSON.stringify(draft));
       setPendingBookingNotice(
         doc
-          ? `Selected ${doc.full_name} (${doc.department_name}) on ${draft.date}${draft.slot ? ` at ${draft.slot}` : ''}. Sign in or register below to confirm your appointment.`
+          ? `Selected ${doc.full_name} (${doc.department_name} · ${draft.mode}) on ${draft.date}${draft.slot ? ` at ${draft.slot}` : ''}. Sign in or register below to confirm your appointment.`
           : 'Sign in or register below to complete your appointment booking.'
       );
       handleOpenPortalRole('patient', 'login');
@@ -402,37 +414,34 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
   }
 
   const navItems: Array<{ id: PublicPageSection; label: string }> = [
-    { id: 'home', label: 'Home' },
-    { id: 'about', label: 'About' },
-    { id: 'services', label: 'Services' },
-    { id: 'doctors', label: 'Doctors' },
-    { id: 'appointments', label: 'Appointments' },
-    { id: 'contact', label: 'Contact' },
+    { id: 'home', label: t('nav_home') },
+    { id: 'doctors', label: t('nav_doctors') },
+    { id: 'services', label: 'Costs & Insurance' },
+    { id: 'campus', label: 'Map & Prep' },
+    { id: 'community', label: 'Camps & Gallery' },
+    { id: 'about', label: 'Quality' },
+    { id: 'contact', label: t('nav_contact') },
   ];
 
   const openFloatingSlots = previewSlots.filter((s) => s.available);
 
   return (
-    <div className="flex min-h-screen flex-col bg-white text-[#183247] transition-colors dark:bg-slate-950 dark:text-slate-100">
+    <div className="flex min-h-screen flex-col bg-white text-[#064E3B] transition-colors dark:bg-slate-950 dark:text-slate-100">
+      <AccessibilityBar />
       {/* Top Navigation Bar (Strict 3-zone header, click-to-view sections) */}
-      <header className="sticky top-0 z-30 border-b border-[#E8F6FC] bg-white/95 shadow-xs backdrop-blur-md transition-colors dark:border-slate-800 dark:bg-slate-950/90">
+      <header className="sticky top-0 z-30 border-b border-[#BBF7D0] bg-white/95 shadow-xs backdrop-blur-md transition-colors dark:border-slate-800 dark:bg-slate-950/90">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-6 py-3.5">
           {/* Zone 1: Single-line brand lockup */}
           <button
             type="button"
             onClick={() => handleNavigateSection('home')}
-            className="flex items-center gap-2.5 whitespace-nowrap shrink-0 text-left"
+            className="flex items-center whitespace-nowrap shrink-0 text-left"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#075B8E] via-[#0EA5E9] to-[#12B8A6] text-white shadow-sm">
-              <Activity className="h-5 w-5" />
-            </div>
-            <span className="font-display text-lg font-bold tracking-tight text-[#183247] dark:text-white">
-              Life<span className="text-[#12B8A6]">Pulse</span>
-            </span>
+            <LifePulseLogo size="md" />
           </button>
 
           {/* Zone 2: Concise single-line section navigation */}
-          <nav className="hidden items-center gap-6 text-sm font-medium lg:flex">
+          <nav className="hidden items-center gap-4 text-xs font-semibold xl:gap-5 xl:text-sm lg:flex">
             {navItems.map((item) => {
               const isActive = activeSection === item.id;
               return (
@@ -442,13 +451,13 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                   onClick={() => handleNavigateSection(item.id)}
                   className={`relative py-1 whitespace-nowrap shrink-0 transition-colors ${
                     isActive
-                      ? 'font-semibold text-[#075B8E] dark:text-sky-400'
-                      : 'text-[#183247]/75 hover:text-[#075B8E] dark:text-slate-300 dark:hover:text-sky-400'
+                      ? 'font-bold text-[#14532D] dark:text-emerald-300'
+                      : 'text-[#3F6251] hover:text-[#14532D] dark:text-slate-300 dark:hover:text-emerald-300'
                   }`}
                 >
                   {item.label}
                   {isActive && (
-                    <span className="absolute inset-x-0 -bottom-1 h-0.5 rounded-full bg-gradient-to-r from-[#075B8E] to-[#12B8A6]" />
+                    <span className="absolute inset-x-0 -bottom-1 h-0.5 rounded-full bg-[#BE185D]" />
                   )}
                 </button>
               );
@@ -462,7 +471,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
               type="button"
               onMouseEnter={() => onPreloadPortal?.('patient')}
               onClick={() => handleOpenPortalRole('patient', 'register')}
-              className="rounded-xl border border-[#CBE6F5] bg-[#F4FAFD] px-3.5 py-2 text-xs font-semibold text-[#075B8E] transition-colors hover:bg-[#E8F6FC] whitespace-nowrap shrink-0 dark:border-slate-700 dark:bg-slate-900 dark:text-sky-300 dark:hover:bg-slate-800"
+              className="rounded-xl border border-[#FBCFE8] bg-[#FDF2F8] px-3.5 py-2 text-xs font-semibold text-[#BE185D] transition-colors hover:bg-[#FCE7F3] whitespace-nowrap shrink-0 dark:border-pink-900 dark:bg-pink-950/30 dark:text-pink-300"
             >
               Sign Up
             </button>
@@ -470,7 +479,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
               type="button"
               onMouseEnter={() => onPreloadPortal?.(role)}
               onClick={() => handleOpenPortalRole(role, 'login')}
-              className="rounded-xl bg-gradient-to-r from-[#075B8E] via-[#0284C7] to-[#12B8A6] px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all hover:brightness-105 whitespace-nowrap shrink-0"
+              className="rounded-xl bg-[#14532D] px-4 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#064E3B] whitespace-nowrap shrink-0"
             >
               Portal Sign In
             </button>
@@ -482,7 +491,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label="Toggle navigation menu"
-              className="rounded-xl border border-[#E8F6FC] p-2 text-[#183247] hover:bg-[#F4FAFD] dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="rounded-xl border border-[#BBF7D0] p-2 text-[#064E3B] hover:bg-[#F0FDF4] dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
@@ -491,8 +500,8 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
 
         {/* Mobile Drawer */}
         {mobileMenuOpen && (
-          <div className="border-t border-[#E8F6FC] bg-white px-6 py-4 dark:border-slate-800 dark:bg-slate-900 lg:hidden">
-            <div className="flex flex-col gap-2 text-sm font-medium text-[#183247] dark:text-slate-200">
+          <div className="border-t border-[#BBF7D0] bg-white px-6 py-4 dark:border-slate-800 dark:bg-slate-900 lg:hidden">
+            <div className="flex flex-col gap-2 text-sm font-medium text-[#064E3B] dark:text-slate-200">
               {navItems.map((item) => {
                 const isActive = activeSection === item.id;
                 return (
@@ -502,26 +511,26 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                     onClick={() => handleNavigateSection(item.id)}
                     className={`rounded-xl px-3 py-2 text-left transition-colors ${
                       isActive
-                        ? 'bg-[#E8F6FC] font-semibold text-[#075B8E] dark:bg-slate-800 dark:text-sky-400'
-                        : 'hover:bg-[#F4FAFD] hover:text-[#075B8E] dark:hover:bg-slate-800 dark:hover:text-sky-400'
+                        ? 'bg-[#ECFDF5] font-semibold text-[#14532D] dark:bg-slate-800 dark:text-emerald-300'
+                        : 'hover:bg-[#F0FDF4] hover:text-[#14532D] dark:hover:bg-slate-800 dark:hover:text-emerald-300'
                     }`}
                   >
                     {item.label}
                   </button>
                 );
               })}
-              <div className="mt-2 grid grid-cols-2 gap-2 border-t border-[#E8F6FC] pt-3 dark:border-slate-800">
+              <div className="mt-2 grid grid-cols-2 gap-2 border-t border-[#DCFCE7] pt-3 dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => handleOpenPortalRole('patient', 'register')}
-                  className="rounded-xl border border-[#CBE6F5] bg-[#F4FAFD] px-3 py-2.5 text-xs font-semibold text-[#075B8E] dark:border-slate-700 dark:bg-slate-800 dark:text-sky-300"
+                  className="rounded-xl border border-[#FBCFE8] bg-[#FDF2F8] px-3 py-2.5 text-xs font-semibold text-[#BE185D] dark:border-pink-900 dark:bg-pink-950/30 dark:text-pink-300"
                 >
                   Sign Up
                 </button>
                 <button
                   type="button"
                   onClick={() => handleOpenPortalRole(role, 'login')}
-                  className="rounded-xl bg-gradient-to-r from-[#075B8E] to-[#12B8A6] px-3 py-2.5 text-xs font-semibold text-white"
+                  className="rounded-xl bg-[#14532D] px-3 py-2.5 text-xs font-semibold text-white"
                 >
                   Portal Sign In
                 </button>
@@ -534,66 +543,52 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
       {/* HOME VIEW ONLY: Full-Bleed Colorful Background Hero + Quick Finder + Role Sign-In */}
       {activeSection === 'home' ? (
         <main className="flex-1">
-          {/* Vibrant Full-Bleed Photographic Hero Section */}
-          <section id="home" className="relative overflow-hidden bg-[#053D63] text-white">
-            {/* Full-bleed background photography */}
+          {/* Photographic Dark-Green Hospital Hero Section */}
+          <section id="home" className="relative overflow-hidden bg-[#064E3B] text-white">
             <img
-              src="/src/assets/images/lifepulse_hero_backdrop_1797069765116.jpg"
+              src="/src/assets/images/lifepulse_atrium_hero_1797424223786.jpg"
               alt="Sunlit LifePulse modern medical hospital glass atrium"
               referrerPolicy="no-referrer"
-              className="absolute inset-0 h-full w-full object-cover object-center"
-            />
-            {/* High-contrast multi-stop healthcare color gradient overlay */}
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-r from-[#053D63]/92 via-[#075B8E]/80 to-[#0D9488]/72"
+              className="absolute inset-0 h-full w-full object-cover object-center opacity-35"
             />
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute -top-24 -right-24 h-96 w-96 rounded-full bg-[#38BDF8]/25 blur-3xl"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -bottom-24 left-1/4 h-80 w-80 rounded-full bg-[#12B8A6]/30 blur-3xl"
+              className="absolute inset-0 bg-gradient-to-r from-[#064E3B]/95 via-[#14532D]/88 to-[#15803D]/78"
             />
 
-            <div className="relative mx-auto max-w-7xl px-6 pt-12 pb-16 lg:pt-16 lg:pb-24">
+            <div className="relative mx-auto max-w-7xl px-6 pt-12 pb-14 lg:pt-14 lg:pb-18">
               <div className="grid grid-cols-1 items-stretch gap-10 lg:grid-cols-12">
                 {/* Left Hero Copy */}
-                <div className="animate-fade-up flex flex-col justify-center space-y-6 lg:col-span-6">
-                  <div className="inline-flex items-center gap-2.5 text-xs font-semibold tracking-wide text-[#A7F3D0]">
-                    <span className="h-px w-6 bg-[#5EEAD4]" aria-hidden="true" />
-                    <span>LifePulse Smart Hospital Scheduling &amp; Triage</span>
+                <div className="animate-fade-up flex flex-col justify-center space-y-5 lg:col-span-6">
+                  <div className="inline-flex items-center gap-2.5 text-xs font-semibold tracking-wide text-[#FBCFE8]">
+                    <span className="h-px w-6 bg-[#F472B6]" aria-hidden="true" />
+                    <span>Smart Hospital Platform · White, Green &amp; Rose Clinical Design</span>
                   </div>
 
-                  <h1 className="font-display text-balance text-4xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-[52px] lg:leading-[1.08]">
-                    Your Health,{' '}
-                    <span className="bg-gradient-to-r from-[#67E8F9] via-[#5EEAD4] to-[#A7F3D0] bg-clip-text text-transparent">
-                      Our Priority.
-                    </span>
+                  <h1 className="font-display text-balance text-4xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-[48px] lg:leading-[1.1]">
+                    {t('hero_title')}
                   </h1>
 
-                  <p className="max-w-xl text-base leading-relaxed text-[#E8F6FC]/95 sm:text-lg">
-                    Experience calm, coordinated care at LifePulse—verified specialists, transparent real-time queue estimates, and conversational symptom triage in one campus.
+                  <p className="max-w-xl text-base leading-relaxed text-[#DCFCE7] sm:text-lg">
+                    {t('hero_subtitle')}
                   </p>
 
-                  <div className="flex flex-wrap items-center gap-3.5 pt-1">
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
                     <button
                       type="button"
                       onClick={() => handleNavigateSection('appointments')}
-                      className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-xl bg-gradient-to-r from-[#12B8A6] via-[#06B6D4] to-[#38BDF8] px-6 py-3.5 text-sm font-semibold text-white shadow-lg transition-all hover:-translate-y-0.5 hover:brightness-105"
+                      className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-xl bg-white px-5 py-3 text-sm font-bold text-[#064E3B] shadow-md transition-colors hover:bg-[#ECFDF5]"
                     >
-                      <CalendarPlus className="h-4 w-4" />
-                      Book an Appointment
+                      <CalendarPlus className="h-4 w-4 text-[#15803D]" />
+                      {t('cta_book')}
                     </button>
                     <button
                       type="button"
-                      onMouseEnter={() => onPreloadPortal?.(role)}
-                      onClick={() => handleOpenPortalRole(role, 'login')}
-                      className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-xl border border-white/40 bg-white/15 px-5 py-3.5 text-sm font-semibold text-white backdrop-blur-sm transition-all hover:bg-white/25"
+                      onClick={() => handleNavigateSection('doctors')}
+                      className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-xl border border-[#86EFAC]/50 bg-[#14532D]/85 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#15803D]"
                     >
-                      <UserCheck className="h-4 w-4 text-[#67E8F9]" />
-                      Fast Portal Sign In
+                      <Stethoscope className="h-4 w-4 text-[#86EFAC]" />
+                      Smart Doctor Finder
                     </button>
                     <button
                       type="button"
@@ -601,54 +596,46 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                         setQuickAiPrompt(null);
                         setAiTriageOpen(true);
                       }}
-                      className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-xl border border-[#5EEAD4]/60 bg-[#053D63]/75 px-5 py-3.5 text-sm font-semibold text-[#DDF7EF] backdrop-blur-sm transition-colors hover:bg-[#075B8E]"
+                      className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-xl border border-[#FBCFE8]/60 bg-[#BE185D] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#9D174D]"
                     >
-                      <Bot className="h-4 w-4 text-[#5EEAD4]" />
-                      Symptom AI (Voice)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleNavigateSection('services')}
-                      className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 py-2 text-sm font-semibold text-white/95 underline-offset-4 transition-colors hover:text-[#67E8F9] hover:underline"
-                    >
-                      Explore Specialties
-                      <ArrowRight className="h-4 w-4" />
+                      <Bot className="h-4 w-4" />
+                      Symptom &amp; Campus AI
                     </button>
                   </div>
 
                   {/* Trust & Emergency Strip */}
-                  <div className="grid grid-cols-1 gap-4 border-t border-white/20 pt-6 sm:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-4 border-t border-white/20 pt-5 sm:grid-cols-3">
                     <div className="flex items-center gap-2.5 text-xs">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15 text-[#67E8F9] backdrop-blur-xs">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15 text-[#86EFAC]">
                         <Stethoscope className="h-4 w-4" />
                       </div>
                       <div>
                         <div className="font-semibold text-white tabular-nums">
-                          {catalog?.stats.active_doctors ?? 19} Verified Doctors
+                          {catalog?.stats.active_doctors ?? 3} Verified Doctors
                         </div>
-                        <div className="text-[#E8F6FC]/80">Admin-authorized faculty</div>
+                        <div className="text-[#DCFCE7]/85">Live slot inventory</div>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-2.5 text-xs">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15 text-[#5EEAD4] backdrop-blur-xs">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15 text-[#86EFAC]">
                         <ShieldCheck className="h-4 w-4" />
                       </div>
                       <div>
                         <div className="font-semibold text-white tabular-nums">
                           {catalog?.stats.departments_count ?? 14} Specialties
                         </div>
-                        <div className="text-[#E8F6FC]/80">Live queue wait times</div>
+                        <div className="text-[#DCFCE7]/85">Real-time queue stages</div>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-2.5 text-xs">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-500/30 text-rose-200 backdrop-blur-xs">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#BE185D] text-white">
                         <PhoneCall className="h-4 w-4" />
                       </div>
                       <div>
                         <div className="font-semibold text-white">24/7 Emergency</div>
-                        <div className="font-mono text-[#A7F3D0] tabular-nums">108 / 2699-0911</div>
+                        <div className="font-mono text-[#FBCFE8] tabular-nums">108 / 112 · 2699-0911</div>
                       </div>
                     </div>
                   </div>
@@ -656,22 +643,22 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
 
                 {/* Right Quick Appointment Finder Card over Hero */}
                 <div className="relative flex flex-col justify-center lg:col-span-6">
-                  <div className="overflow-hidden rounded-2xl border border-white/25 bg-white/95 p-6 text-[#183247] shadow-2xl backdrop-blur-md dark:border-slate-700/80 dark:bg-slate-900/95 dark:text-slate-100">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E8F6FC] pb-4 dark:border-slate-800">
+                  <div className="overflow-hidden rounded-2xl border border-[#BBF7D0] bg-white p-6 text-[#064E3B] shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DCFCE7] pb-4 dark:border-slate-800">
                       <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#075B8E] to-[#12B8A6] text-white shadow-sm">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#14532D] text-white shadow-sm">
                           <Calendar className="h-5 w-5" />
                         </div>
                         <div>
-                          <h2 className="font-display text-base font-bold text-[#183247] dark:text-white">
+                          <h2 className="font-display text-base font-bold text-[#064E3B] dark:text-white">
                             Quick Appointment Finder
                           </h2>
-                          <p className="text-xs text-[#183247]/65 dark:text-slate-400">
+                          <p className="text-xs text-[#3F6251] dark:text-slate-400">
                             Live doctor schedule &amp; open queue slots
                           </p>
                         </div>
                       </div>
-                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0D9488] tabular-nums dark:text-teal-300">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#15803D] tabular-nums dark:text-emerald-300">
                         <Clock className="h-3.5 w-3.5" />
                         {slotsLoading
                           ? 'Checking...'
@@ -683,13 +670,13 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
 
                     <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
                       <div>
-                        <label className="block text-xs font-semibold text-[#183247]/80 dark:text-slate-300">
+                        <label className="block text-xs font-semibold text-[#064E3B] dark:text-slate-300">
                           Specialty
                         </label>
                         <select
                           value={previewDeptId}
                           onChange={(e) => setPreviewDeptId(e.target.value)}
-                          className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F4FAFD] px-3 py-2.5 text-xs font-medium text-[#183247] focus:border-[#075B8E] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                          className="mt-1.5 w-full rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-2.5 text-xs font-medium text-[#064E3B] focus:border-[#15803D] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                         >
                           <option value="ALL">All Specialties</option>
                           {(catalog?.departments ?? []).map((d) => (
@@ -701,13 +688,13 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                       </div>
 
                       <div>
-                        <label className="block text-xs font-semibold text-[#183247]/80 dark:text-slate-300">
+                        <label className="block text-xs font-semibold text-[#064E3B] dark:text-slate-300">
                           Doctor
                         </label>
                         <select
                           value={previewDoctorId}
                           onChange={(e) => setPreviewDoctorId(e.target.value)}
-                          className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F4FAFD] px-3 py-2.5 text-xs font-medium text-[#183247] focus:border-[#075B8E] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                          className="mt-1.5 w-full rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-2.5 text-xs font-medium text-[#064E3B] focus:border-[#15803D] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                         >
                           {floatingDoctors.map((doc) => (
                             <option key={doc.doctor_id} value={doc.doctor_id}>
@@ -718,7 +705,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                       </div>
 
                       <div>
-                        <label className="block text-xs font-semibold text-[#183247]/80 dark:text-slate-300">
+                        <label className="block text-xs font-semibold text-[#064E3B] dark:text-slate-300">
                           Date
                         </label>
                         <input
@@ -726,12 +713,12 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                           value={previewDate}
                           min={getTodayDateString()}
                           onChange={(e) => setPreviewDate(e.target.value)}
-                          className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F4FAFD] px-3 py-2.5 text-xs font-medium text-[#183247] tabular-nums focus:border-[#075B8E] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                          className="mt-1.5 w-full rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-2.5 text-xs font-medium text-[#064E3B] tabular-nums focus:border-[#15803D] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                         />
                       </div>
                     </div>
 
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#E8F6FC] pt-4 dark:border-slate-800">
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#DCFCE7] pt-4 dark:border-slate-800">
                       <div className="flex flex-wrap items-center gap-2">
                         {openFloatingSlots.length > 0 ? (
                           openFloatingSlots.slice(0, 4).map((s) => (
@@ -739,7 +726,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                               key={s.time}
                               type="button"
                               onClick={() => previewDoctorId && handleBookDoctor(previewDoctorId, previewDate, s.time)}
-                              className="rounded-lg border border-[#12B8A6]/40 bg-[#DDF7EF]/75 px-2.5 py-1.5 font-mono text-xs font-semibold text-[#075B8E] transition-colors hover:bg-[#12B8A6] hover:text-white dark:border-teal-700/60 dark:bg-teal-950/50 dark:text-teal-300 dark:hover:bg-teal-600 dark:hover:text-white"
+                              className="rounded-lg border border-[#BBF7D0] bg-[#ECFDF5] px-2.5 py-1.5 font-mono text-xs font-semibold text-[#064E3B] transition-colors hover:bg-[#14532D] hover:text-white dark:border-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
                             >
                               {s.time}
                             </button>
@@ -748,7 +735,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                           <button
                             type="button"
                             onClick={() => setPreviewDate(getTodayDateString(1))}
-                            className="rounded-lg border border-amber-300/70 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+                            className="rounded-lg border border-[#FBCFE8] bg-[#FDF2F8] px-3 py-1.5 text-xs font-semibold text-[#BE185D] transition-colors hover:bg-[#FCE7F3]"
                           >
                             No open slots left today · View Tomorrow →
                           </button>
@@ -761,7 +748,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                             ? handleBookDoctor(previewDoctorId, previewDate, openFloatingSlots[0]?.time)
                             : handleOpenPortalRole('patient', 'login')
                         }
-                        className="rounded-xl bg-gradient-to-r from-[#075B8E] to-[#12B8A6] px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition-all hover:brightness-105 whitespace-nowrap"
+                        className="rounded-xl bg-[#14532D] px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#064E3B] whitespace-nowrap"
                       >
                         Continue to Book →
                       </button>
@@ -772,53 +759,134 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
             </div>
           </section>
 
-          {/* Featured Specialists & Symptom Care Shortcuts */}
+          {/* Smart Hospital Quick Module Explorer + No-Login Emergency Help Center */}
+          <section className="border-b border-[#BBF7D0] bg-[#F0FDF4] py-10 dark:border-slate-800 dark:bg-slate-900/60">
+            <div className="mx-auto max-w-7xl space-y-6 px-6">
+              <EmergencyHelpCenter onOpenMap={() => handleNavigateSection('campus')} />
+
+              <div>
+                <div className="flex flex-wrap items-end justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-semibold uppercase tracking-wide text-[#BE185D]">
+                      Smart Campus Services
+                    </div>
+                    <h2 className="mt-1 font-display text-2xl font-bold text-[#064E3B] dark:text-white">
+                      Direct Patient &amp; Visitor Tools
+                    </h2>
+                  </div>
+                  <p className="text-xs text-[#3F6251] dark:text-slate-400">
+                    Click any service module to explore live schedules, campus directions, cost estimates, or family tools
+                  </p>
+                </div>
+
+                <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                  {[
+                    {
+                      section: 'doctors' as PublicPageSection,
+                      icon: Stethoscope,
+                      title: 'Smart Doctor Finder',
+                      sub: 'Filter mode, fee & slots',
+                      rose: false,
+                    },
+                    {
+                      section: 'campus' as PublicPageSection,
+                      icon: Compass,
+                      title: 'Floor Map & Routes',
+                      sub: 'Accessible navigation',
+                      rose: true,
+                    },
+                    {
+                      section: 'doctors' as PublicPageSection,
+                      icon: Clock,
+                      title: 'Live Queue Tracker',
+                      sub: 'Wait & stage updates',
+                      rose: false,
+                    },
+                    {
+                      section: 'services' as PublicPageSection,
+                      icon: Calculator,
+                      title: 'Cost & Insurance',
+                      sub: 'Estimates & cashless TPA',
+                      rose: true,
+                    },
+                    {
+                      section: 'campus' as PublicPageSection,
+                      icon: FileCheck2,
+                      title: 'Before You Visit',
+                      sub: '9-category prep & risk',
+                      rose: false,
+                    },
+                    {
+                      section: 'community' as PublicPageSection,
+                      icon: HeartHandshake,
+                      title: 'Camps & Careers',
+                      sub: 'Health events & jobs',
+                      rose: true,
+                    },
+                  ].map((card) => {
+                    const Icon = card.icon;
+                    return (
+                      <button
+                        key={card.title}
+                        type="button"
+                        onClick={() => handleNavigateSection(card.section)}
+                        className={`rounded-2xl border p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-sm ${
+                          card.rose
+                            ? 'border-[#FBCFE8] bg-[#FDF2F8] hover:border-[#BE185D] dark:border-pink-900/50 dark:bg-pink-950/20'
+                            : 'border-[#BBF7D0] bg-white hover:border-[#15803D] dark:border-slate-800 dark:bg-slate-900'
+                        }`}
+                      >
+                        <Icon
+                          className={`h-5 w-5 ${card.rose ? 'text-[#BE185D]' : 'text-[#14532D] dark:text-emerald-400'}`}
+                        />
+                        <div className="mt-2.5 font-display text-sm font-bold text-[#064E3B] dark:text-white">
+                          {card.title}
+                        </div>
+                        <div className="mt-0.5 text-[11px] text-[#3F6251] dark:text-slate-400">{card.sub}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Featured Specialists & Highlighted Doctor Availability Table */}
           {featuredDoctors.length > 0 && (
-            <section className="relative overflow-hidden border-b border-[#E8F6FC] bg-white py-14 lg:py-16 dark:border-slate-800 dark:bg-slate-950">
-              <img
-                src="/src/assets/images/hospital_login_atrium_1797067065354.jpg"
-                alt=""
-                aria-hidden="true"
-                referrerPolicy="no-referrer"
-                className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-15 dark:opacity-10"
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/95 via-white/88 to-[#F4FAFD]/95 dark:from-slate-950/95 dark:via-slate-950/90 dark:to-slate-950/95"
-              />
+            <section className="relative overflow-hidden border-b border-[#BBF7D0] bg-white py-14 dark:border-slate-800 dark:bg-slate-950">
               <div className="relative mx-auto max-w-7xl px-6">
                 <div className="flex flex-wrap items-end justify-between gap-4">
                   <div>
-                    <div className="text-xs font-semibold tracking-wide text-[#0D9488] dark:text-teal-400">
+                    <div className="text-xs font-semibold uppercase tracking-wide text-[#BE185D] dark:text-pink-300">
                       Verified Clinical Faculty · Real-Time Slots
                     </div>
-                    <h2 className="mt-2 font-display text-balance text-2xl font-bold tracking-tight text-[#183247] sm:text-3xl dark:text-white">
-                      Featured LifePulse Specialists Ready Today
+                    <h2 className="mt-2 font-display text-balance text-2xl font-bold tracking-tight text-[#064E3B] sm:text-3xl dark:text-white">
+                      Active LifePulse Physicians &amp; Live Consultation Table
                     </h2>
                   </div>
 
                   <button
                     type="button"
                     onClick={() => handleNavigateSection('doctors')}
-                    className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-xl border border-[#CBE6F5] bg-[#F4FAFD] px-4 py-2 text-xs font-semibold text-[#075B8E] transition-colors hover:bg-[#E8F6FC] dark:border-slate-700 dark:bg-slate-900 dark:text-sky-300 dark:hover:bg-slate-800"
+                    className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-xl border border-[#BBF7D0] bg-[#ECFDF5] px-4 py-2 text-xs font-semibold text-[#14532D] transition-colors hover:bg-[#DCFCE7] dark:border-slate-700 dark:bg-slate-900 dark:text-emerald-300"
                   >
-                    View All {catalog?.stats.active_doctors ?? featuredDoctors.length} Specialists
+                    Smart Doctor Finder ({catalog?.stats.active_doctors ?? featuredDoctors.length})
                     <ArrowRight className="h-3.5 w-3.5" />
                   </button>
                 </div>
 
                 {/* Common Health Topics Bar into Clinical AI */}
-                <div className="mt-6 flex flex-wrap items-center gap-2 border-y border-[#E8F6FC] py-4 dark:border-slate-800">
-                  <span className="mr-2 text-xs font-semibold text-[#4E6980] dark:text-slate-400">
-                    Ask Clinical AI:
+                <div className="mt-6 flex flex-wrap items-center gap-2 border-y border-[#DCFCE7] py-4 dark:border-slate-800">
+                  <span className="mr-2 text-xs font-semibold text-[#3F6251] dark:text-slate-400">
+                    Ask Smart Hospital AI:
                   </span>
                   {[
                     { label: 'Fever & Viral Care', prompt: 'What are the symptoms of viral fever?' },
                     { label: 'Cold & Sinus', prompt: 'What are the symptoms of common cold?' },
-                    { label: 'Orthopedics & Sciatica', prompt: 'What are the symptoms of sciatica?' },
+                    { label: 'Where is Pharmacy?', prompt: 'Where is pharmacy located?' },
+                    { label: 'MRI Cost Estimate', prompt: 'How much does MRI or consultation cost?' },
                     { label: 'Check Dr. Shashi Kiran', prompt: 'Is Dr. Shashi Kiran available?' },
                     { label: 'Check Dr. Vineeth', prompt: 'Is Dr. Vineeth available?' },
-                    { label: 'Vertigo & Dizziness', prompt: 'What are the symptoms of vertigo?' },
                   ].map((item) => (
                     <button
                       key={item.label}
@@ -827,23 +895,122 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                         setQuickAiPrompt(item.prompt);
                         setAiTriageOpen(true);
                       }}
-                      className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-[#CBE6F5] bg-[#F4FAFD] px-3 py-1.5 text-xs font-medium text-[#075B8E] transition-colors hover:border-[#12B8A6] hover:bg-[#DDF7EF]/70 dark:border-slate-700 dark:bg-slate-900 dark:text-sky-300 dark:hover:bg-slate-800"
+                      className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-1.5 text-xs font-medium text-[#064E3B] transition-colors hover:border-[#BE185D] hover:bg-[#FDF2F8] dark:border-slate-700 dark:bg-slate-900 dark:text-emerald-300"
                     >
-                      <Sparkles className="h-3 w-3 text-[#12B8A6]" />
+                      <Sparkles className="h-3 w-3 text-[#BE185D]" />
                       {item.label}
                     </button>
                   ))}
                 </div>
 
-                <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                {/* Highlighted Live Doctor Directory Table */}
+                <div className="mt-8 overflow-hidden rounded-2xl border-2 border-[#15803D]/35 bg-white shadow-md dark:border-emerald-700/60 dark:bg-slate-900">
+                  <div className="flex flex-wrap items-center justify-between gap-3 bg-[#064E3B] px-5 py-3 text-white">
+                    <div className="flex items-center gap-2 text-xs font-bold">
+                      <Stethoscope className="h-4 w-4 text-[#86EFAC]" />
+                      <span>Highlighted Doctor Schedule — Instant Slot Reservation</span>
+                    </div>
+                    <span className="rounded-lg bg-white/15 px-2.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums">
+                      {featuredDoctors.length} Active Physicians
+                    </span>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-[#BBF7D0] bg-[#ECFDF5] text-[11px] font-bold uppercase tracking-wide text-[#064E3B] dark:border-slate-800 dark:bg-slate-800/90 dark:text-emerald-300">
+                          <th className="px-4 py-2.5">Physician</th>
+                          <th className="px-4 py-2.5">Specialty &amp; Department</th>
+                          <th className="px-4 py-2.5">Status</th>
+                          <th className="px-4 py-2.5 text-right">Experience</th>
+                          <th className="px-4 py-2.5 text-right">Fee</th>
+                          <th className="px-4 py-2.5">Next Open Slots</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#DCFCE7] dark:divide-slate-800">
+                        {featuredDoctors.map((doc) => (
+                          <tr
+                            key={`home-table-${doc.doctor_id}`}
+                            className="transition-colors hover:bg-[#F0FDF4] dark:hover:bg-slate-800/50"
+                          >
+                            <td className="px-4 py-3 align-middle">
+                              <div className="flex items-center gap-3">
+                                <img
+                                  src={doc.photo_url}
+                                  alt={doc.full_name}
+                                  referrerPolicy="no-referrer"
+                                  className="h-9 w-9 shrink-0 rounded-xl border border-[#BBF7D0] object-cover object-top dark:border-slate-700"
+                                />
+                                <div>
+                                  <div className="font-display font-bold text-[#064E3B] dark:text-white whitespace-nowrap">
+                                    {doc.full_name}
+                                  </div>
+                                  <div className="text-[11px] text-[#3F6251] dark:text-slate-400">
+                                    {doc.qualifications || 'MD'}
+                                  </div>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 align-middle">
+                              <div className="font-semibold text-[#14532D] dark:text-emerald-400">{doc.specialty}</div>
+                              <div className="text-[11px] text-[#3F6251] dark:text-slate-400">{doc.department_name}</div>
+                            </td>
+                            <td className="px-4 py-3 align-middle">
+                              <span
+                                className={`whitespace-nowrap font-semibold ${
+                                  doc.status === 'Available'
+                                    ? 'text-[#15803D] dark:text-emerald-400'
+                                    : 'text-[#BE185D] dark:text-pink-400'
+                                }`}
+                              >
+                                {doc.status}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 text-right align-middle font-mono font-semibold text-[#064E3B] tabular-nums dark:text-slate-200 whitespace-nowrap">
+                              {doc.experience_years} yrs
+                            </td>
+                            <td className="px-4 py-3 text-right align-middle font-mono font-bold text-[#14532D] tabular-nums dark:text-emerald-300">
+                              ${doc.consultation_fee}
+                            </td>
+                            <td className="px-4 py-3 align-middle">
+                              {doc.available_slots.length > 0 ? (
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {doc.available_slots.slice(0, 3).map((slot) => (
+                                    <button
+                                      key={slot}
+                                      type="button"
+                                      onClick={() => handleBookDoctor(doc.doctor_id, doc.available_date, slot)}
+                                      className="whitespace-nowrap rounded-lg border border-[#BBF7D0] bg-[#ECFDF5] px-2.5 py-1 font-mono text-[11px] font-bold text-[#064E3B] tabular-nums transition-colors hover:bg-[#14532D] hover:text-white dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                                    >
+                                      {slot}
+                                    </button>
+                                  ))}
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleBookDoctor(doc.doctor_id, doc.available_date)}
+                                  className="rounded-lg bg-[#14532D] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#064E3B]"
+                                >
+                                  View Dates
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
                   {featuredDoctors.map((doc) => (
                     <article
                       key={doc.doctor_id}
-                      className="flex flex-col justify-between rounded-2xl border border-[#E8F6FC] bg-[#F4FAFD]/55 p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#12B8A6]/60 hover:bg-white hover:shadow-md dark:border-slate-800 dark:bg-slate-900/80 dark:hover:bg-slate-900"
+                      className="flex flex-col justify-between rounded-2xl border border-[#BBF7D0] bg-[#F0FDF4]/60 p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#15803D] hover:bg-white hover:shadow-md dark:border-slate-800 dark:bg-slate-900/80 dark:hover:bg-slate-900"
                     >
                       <div>
                         <div className="flex items-start gap-4">
-                          <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-[#CBE6F5] bg-gradient-to-br from-[#075B8E] to-[#12B8A6] dark:border-slate-700">
+                          <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-[#BBF7D0] bg-[#ECFDF5] dark:border-slate-700">
                             <img
                               src={doc.photo_url}
                               alt={doc.full_name}
@@ -856,31 +1023,31 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                               <span
                                 className={`text-[11px] font-semibold ${
                                   doc.status === 'Available'
-                                    ? 'text-[#0D9488] dark:text-teal-400'
-                                    : 'text-amber-700 dark:text-amber-400'
+                                    ? 'text-[#15803D] dark:text-emerald-400'
+                                    : 'text-[#BE185D] dark:text-pink-400'
                                 }`}
                               >
                                 {doc.status}
                               </span>
-                              <span className="font-mono text-xs font-semibold text-[#075B8E] tabular-nums dark:text-sky-400">
+                              <span className="font-mono text-xs font-semibold text-[#14532D] tabular-nums dark:text-emerald-300">
                                 ${doc.consultation_fee}
                               </span>
                             </div>
-                            <h3 className="mt-0.5 truncate font-display text-base font-bold text-[#183247] dark:text-white">
+                            <h3 className="mt-0.5 truncate font-display text-base font-bold text-[#064E3B] dark:text-white">
                               {doc.full_name}
                             </h3>
-                            <p className="truncate text-xs font-medium text-[#075B8E] dark:text-sky-400">
+                            <p className="truncate text-xs font-medium text-[#15803D] dark:text-emerald-400">
                               {doc.specialty}
                             </p>
                           </div>
                         </div>
 
-                        <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[#4E6980] tabular-nums dark:text-slate-400">
+                        <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[#3F6251] tabular-nums dark:text-slate-400">
                           <span>{doc.department_name}</span>
                           <span aria-hidden="true">·</span>
                           <span>{doc.experience_years} yrs exp</span>
                           <span aria-hidden="true">·</span>
-                          <span className="font-medium text-[#0D9488] dark:text-teal-400">
+                          <span className="font-medium text-[#15803D] dark:text-emerald-400">
                             {doc.available_slots.length} open slots
                           </span>
                         </div>
@@ -892,7 +1059,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                                 key={slot}
                                 type="button"
                                 onClick={() => handleBookDoctor(doc.doctor_id, doc.available_date, slot)}
-                                className="whitespace-nowrap shrink-0 rounded-lg border border-[#12B8A6]/35 bg-white px-2.5 py-1 font-mono text-[11px] font-semibold text-[#075B8E] tabular-nums transition-colors hover:bg-[#12B8A6] hover:text-white dark:border-teal-800/70 dark:bg-slate-800 dark:text-teal-300 dark:hover:bg-teal-600 dark:hover:text-white"
+                                className="whitespace-nowrap shrink-0 rounded-lg border border-[#BBF7D0] bg-white px-2.5 py-1 font-mono text-[11px] font-semibold text-[#064E3B] tabular-nums transition-colors hover:bg-[#14532D] hover:text-white dark:border-emerald-800/70 dark:bg-slate-800 dark:text-emerald-300"
                               >
                                 {slot}
                               </button>
@@ -901,11 +1068,11 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                         )}
                       </div>
 
-                      <div className="mt-4 border-t border-[#E8F6FC] pt-3.5 dark:border-slate-800">
+                      <div className="mt-4 border-t border-[#DCFCE7] pt-3.5 dark:border-slate-800">
                         <button
                           type="button"
                           onClick={() => handleBookDoctor(doc.doctor_id, doc.available_date)}
-                          className="inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-xl bg-gradient-to-r from-[#075B8E] to-[#12B8A6] px-4 py-2 text-xs font-semibold text-white transition-all hover:brightness-105"
+                          className="inline-flex w-full items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-xl bg-[#14532D] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#064E3B]"
                         >
                           <CalendarPlus className="h-3.5 w-3.5" />
                           Book Consultation
@@ -924,7 +1091,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
             className="relative overflow-hidden py-14 lg:py-16"
           >
             <img
-              src="/src/assets/images/lifepulse_login_sanctuary_1797339978176.jpg"
+              src="/src/assets/images/lifepulse_portal_sanctuary_1797424223756.jpg"
               alt=""
               aria-hidden="true"
               referrerPolicy="no-referrer"
@@ -932,56 +1099,56 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
             />
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#F4FAFD]/88 via-white/82 to-[#E8F6FC]/90 dark:from-slate-950/92 dark:via-slate-950/86 dark:to-slate-900/92"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#F0FDF4]/92 via-white/85 to-[#FDF2F8]/92 dark:from-slate-950/92 dark:via-slate-950/86 dark:to-slate-900/92"
             />
             <div className="relative mx-auto max-w-7xl px-6">
               <div className="grid w-full grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
                 {/* Left Portal Guide Card with Sanctuary Architectural Backdrop */}
-                <div className="relative flex flex-col justify-between overflow-hidden rounded-2xl bg-[#075B8E] p-8 text-white shadow-lg lg:col-span-5">
+                <div className="relative flex flex-col justify-between overflow-hidden rounded-2xl bg-[#064E3B] p-8 text-white shadow-lg lg:col-span-5">
                   <img
-                    src="/src/assets/images/lifepulse_login_sanctuary_1797339978176.jpg"
+                    src="/src/assets/images/lifepulse_portal_sanctuary_1797424223756.jpg"
                     alt="LifePulse sunlit medical wellness sanctuary"
                     referrerPolicy="no-referrer"
                     className="absolute inset-0 h-full w-full object-cover"
                   />
                   <div
                     aria-hidden="true"
-                    className="absolute inset-0 bg-gradient-to-br from-[#053D63]/92 via-[#075B8E]/84 to-[#0D9488]/84"
+                    className="absolute inset-0 bg-[#064E3B]/88"
                   />
 
                   <div className="relative">
-                    <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-[#A7F3D0]">
-                      <ShieldCheck className="h-4 w-4 text-[#5EEAD4]" />
+                    <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-[#BBF7D0]">
+                      <ShieldCheck className="h-4 w-4 text-[#F9A8D4]" />
                       <span>LifePulse Role-Secured Portals</span>
                     </div>
                     <h2 className="mt-4 font-display text-balance text-2xl font-bold sm:text-3xl">
                       Sign In to Manage Appointments, Clinical Queues &amp; Care
                     </h2>
-                    <p className="mt-2.5 text-sm leading-relaxed text-[#E8F6FC]/95">
-                      Select your role portal on the right. Patients can register in seconds or book appointments; doctors sign in using Gmail credentials authorized by the Head-Coordinator.
+                    <p className="mt-2.5 text-sm leading-relaxed text-[#ECFDF5]/95">
+                      Select your role portal on the right. Patients can register in seconds; physicians and the Head-Coordinator sign in with Gmail credentials under hardened session cookies.
                     </p>
 
                     {pendingBookingNotice && (
-                      <div className="mt-5 rounded-2xl border border-white/30 bg-white/15 p-4 text-xs text-white backdrop-blur-sm">
-                        <div className="font-semibold">Pending Appointment Selected</div>
-                        <p className="mt-1 text-[#E8F6FC]">{pendingBookingNotice}</p>
+                      <div className="mt-5 rounded-2xl border border-[#FBCFE8]/50 bg-[#FDF2F8]/15 p-4 text-xs text-white backdrop-blur-sm">
+                        <div className="font-semibold text-[#F9A8D4]">Pending Appointment Selected</div>
+                        <p className="mt-1 text-[#ECFDF5]">{pendingBookingNotice}</p>
                       </div>
                     )}
                   </div>
 
                   <div className="relative mt-8 space-y-3 border-t border-white/20 pt-5 text-xs">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[#E8F6FC]">Patient Portal</span>
+                      <span className="text-[#DCFCE7]">Patient Portal</span>
                       <span className="font-semibold text-right">
-                        Fast 4-Field Sign Up · Slot Booking · AI Care Guide
+                        Fast 4-Field Sign Up · Slot Booking · Voice AI
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[#E8F6FC]">Doctor Portal</span>
-                      <span className="font-semibold text-right">Head-Coordinator Gmail Access</span>
+                      <span className="text-[#DCFCE7]">Doctor &amp; Admin Access</span>
+                      <span className="font-semibold text-right">Head-Coordinator Dual Role Verified</span>
                     </div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[#E8F6FC]">Need Doctor Account Activation?</span>
+                      <span className="text-[#DCFCE7]">Need Doctor Account Activation?</span>
                       <button
                         type="button"
                         onClick={() => {
@@ -997,19 +1164,19 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                 </div>
 
                 {/* Right Role Authentication Card */}
-                <div className="flex flex-col justify-between rounded-3xl border border-[#E8F6FC] bg-white/95 p-6 shadow-md backdrop-blur-sm sm:p-8 lg:col-span-7 dark:border-slate-800 dark:bg-slate-900/95">
+                <div className="flex flex-col justify-between rounded-3xl border border-[#DCFCE7] bg-white/95 p-6 shadow-md backdrop-blur-sm sm:p-8 lg:col-span-7 dark:border-slate-800 dark:bg-slate-900/95">
                   <div>
                     {/* Role Selector */}
-                    <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-[#E8F6FC] p-1 dark:bg-slate-800">
+                    <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-[#ECFDF5] p-1 dark:bg-slate-800">
                       <button
                         type="button"
                         onMouseEnter={() => onPreloadPortal?.('patient')}
                         onFocus={() => onPreloadPortal?.('patient')}
                         onClick={() => handleSelectRole('patient')}
-                        className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition-all whitespace-nowrap ${
+                        className={`flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-xs font-semibold transition-all whitespace-nowrap ${
                           role === 'patient'
-                            ? 'bg-gradient-to-r from-[#075B8E] to-[#12B8A6] text-white shadow-xs'
-                            : 'text-[#183247]/75 hover:text-[#183247] dark:text-slate-300 dark:hover:text-white'
+                            ? 'bg-[#14532D] text-white shadow-xs'
+                            : 'text-[#064E3B]/75 hover:text-[#064E3B] dark:text-slate-300 dark:hover:text-white'
                         }`}
                       >
                         <UserCheck className="h-4 w-4 shrink-0" />
@@ -1020,10 +1187,10 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                         onMouseEnter={() => onPreloadPortal?.('doctor')}
                         onFocus={() => onPreloadPortal?.('doctor')}
                         onClick={() => handleSelectRole('doctor')}
-                        className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition-all whitespace-nowrap ${
+                        className={`flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2.5 text-xs font-semibold transition-all whitespace-nowrap ${
                           role === 'doctor'
-                            ? 'bg-gradient-to-r from-[#075B8E] to-[#12B8A6] text-white shadow-xs'
-                            : 'text-[#183247]/75 hover:text-[#183247] dark:text-slate-300 dark:hover:text-white'
+                            ? 'bg-[#14532D] text-white shadow-xs'
+                            : 'text-[#064E3B]/75 hover:text-[#064E3B] dark:text-slate-300 dark:hover:text-white'
                         }`}
                       >
                         <Stethoscope className="h-4 w-4 shrink-0" />
@@ -1034,21 +1201,27 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                         onMouseEnter={() => onPreloadPortal?.('admin')}
                         onFocus={() => onPreloadPortal?.('admin')}
                         onClick={() => handleSelectRole('admin')}
-                        className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-semibold transition-all whitespace-nowrap ${
+                        className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-[11px] font-semibold transition-all whitespace-nowrap sm:text-xs ${
                           role === 'admin'
-                            ? 'bg-gradient-to-r from-[#075B8E] to-[#12B8A6] text-white shadow-xs'
-                            : 'text-[#183247]/75 hover:text-[#183247] dark:text-slate-300 dark:hover:text-white'
+                            ? 'bg-[#14532D] text-white shadow-xs'
+                            : 'text-[#064E3B]/75 hover:text-[#064E3B] dark:text-slate-300 dark:hover:text-white'
                         }`}
                       >
-                        <ShieldCheck className="h-4 w-4 shrink-0" />
-                        Head-Coordinator
+                        <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">Head-Coordinator (Admin)</span>
                       </button>
                     </div>
 
+                    {(role === 'doctor' || role === 'admin') && !recoveryMode && (
+                      <div className="mt-3 rounded-xl border border-[#FBCFE8] bg-[#FDF2F8] px-3.5 py-2 text-[11px] text-[#831843] dark:border-slate-700 dark:bg-slate-800/80 dark:text-pink-200">
+                        <strong>Head-Coordinator Dual Access:</strong> The Head-Coordinator is also registered as an active physician and can sign in to either <strong>Doctor</strong> or <strong>Head-Coordinator (Admin)</strong> with the same credentials.
+                      </div>
+                    )}
+
                     {/* Card Header */}
-                    <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-b border-[#E8F6FC] pb-4 dark:border-slate-800">
+                    <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#ECFDF5] pb-4 dark:border-slate-800">
                       <div>
-                        <h3 className="font-display text-xl font-bold text-[#183247] dark:text-white">
+                        <h3 className="font-display text-xl font-bold text-[#064E3B] dark:text-white">
                           {recoveryMode === 'activate'
                             ? inviteInfo?.purpose === 'reset_password'
                               ? 'Reset Account Password'
@@ -1057,7 +1230,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                               ? role === 'doctor'
                                 ? 'Doctor Password Recovery'
                                 : role === 'admin'
-                                  ? 'Head-Coordinator Recovery'
+                                  ? 'Head-Coordinator (Admin) Recovery'
                                   : 'Patient Password Recovery'
                               : role === 'patient'
                                 ? patientMode === 'login'
@@ -1065,9 +1238,9 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                                   : 'Quick Patient Sign Up'
                                 : role === 'doctor'
                                   ? 'Authorized Doctor Sign In'
-                                  : 'Head-Coordinator Sign In'}
+                                  : 'Head-Coordinator (Administrator) Sign In'}
                         </h3>
-                        <p className="mt-0.5 text-xs text-[#183247]/70 dark:text-slate-400">
+                        <p className="mt-0.5 text-xs text-[#064E3B]/70 dark:text-slate-400">
                           {recoveryMode === 'activate'
                             ? 'Verify your Gmail reset/invitation link token and set a secure new password.'
                             : recoveryMode === 'forgot'
@@ -1077,13 +1250,13 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                                   ? 'Access your LifePulse appointments, queue position, AI guide, and records.'
                                   : 'Register in seconds with just 4 essentials and optionally add medical details.'
                                 : role === 'doctor'
-                                  ? 'Sign in using the Gmail address authorized by the Head-Coordinator.'
-                                  : 'Restricted exclusively to the authorized Head-Coordinator.'}
+                                  ? 'Sign in using the Gmail address authorized for verified physicians or the Head-Coordinator.'
+                                  : 'Administrator console login restricted exclusively to the authorized Head-Coordinator.'}
                         </p>
                       </div>
 
                       {role === 'patient' && !recoveryMode && (
-                        <div className="flex items-center gap-1 rounded-xl bg-[#E8F6FC] p-1 dark:bg-slate-800">
+                        <div className="flex items-center gap-1 rounded-xl bg-[#ECFDF5] p-1 dark:bg-slate-800">
                           <button
                             type="button"
                             onClick={() => {
@@ -1092,8 +1265,8 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                             }}
                             className={`rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
                               patientMode === 'login'
-                                ? 'bg-white text-[#075B8E] shadow-xs dark:bg-slate-900 dark:text-sky-300'
-                                : 'text-[#183247]/75 hover:text-[#183247] dark:text-slate-300 dark:hover:text-white'
+                                ? 'bg-white text-[#14532D] shadow-xs dark:bg-slate-900 dark:text-sky-300'
+                                : 'text-[#064E3B]/75 hover:text-[#064E3B] dark:text-slate-300 dark:hover:text-white'
                             }`}
                           >
                             Sign In
@@ -1106,8 +1279,8 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                             }}
                             className={`rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
                               patientMode === 'register'
-                                ? 'bg-white text-[#12B8A6] shadow-xs dark:bg-slate-900 dark:text-teal-300'
-                                : 'text-[#183247]/75 hover:text-[#183247] dark:text-slate-300 dark:hover:text-white'
+                                ? 'bg-white text-[#15803D] shadow-xs dark:bg-slate-900 dark:text-teal-300'
+                                : 'text-[#064E3B]/75 hover:text-[#064E3B] dark:text-slate-300 dark:hover:text-white'
                             }`}
                           >
                             Register
@@ -1128,9 +1301,9 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                       </div>
                     )}
                     {recoverySuccess && (
-                      <div className="mt-4 rounded-xl border border-[#12B8A6]/40 bg-[#DDF7EF] px-4 py-3 text-xs font-medium text-[#183247] dark:border-teal-800/60 dark:bg-teal-950/40 dark:text-teal-200">
+                      <div className="mt-4 rounded-xl border border-[#15803D]/40 bg-[#ECFDF5] px-4 py-3 text-xs font-medium text-[#064E3B] dark:border-teal-800/60 dark:bg-teal-950/40 dark:text-teal-200">
                         <div className="flex items-start gap-2">
-                          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#075B8E] dark:text-teal-400" />
+                          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#14532D] dark:text-teal-400" />
                           <div className="space-y-2">
                             <div>{recoverySuccess}</div>
                             {forgotSubmitted && (
@@ -1139,7 +1312,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                                   href="https://mail.google.com"
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#075B8E] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#053D63]"
+                                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#14532D] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#064E3B]"
                                 >
                                   <Mail className="h-3.5 w-3.5" />
                                   Open Gmail Inbox
@@ -1155,7 +1328,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                     {recoveryMode === 'forgot' ? (
                       <form onSubmit={handleForgotSubmit} className="mt-5 space-y-4">
                         <div>
-                          <label className="block text-xs font-semibold text-[#183247] dark:text-slate-200">
+                          <label className="block text-xs font-semibold text-[#064E3B] dark:text-slate-200">
                             {role === 'doctor' ? 'Registered Gmail Address' : role === 'admin' ? 'Head-Coordinator Gmail Address' : 'Registered Email'}
                           </label>
                           <div className="relative mt-1.5">
@@ -1168,7 +1341,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                               value={recoveryEmail}
                               onChange={(e) => setRecoveryEmail(e.target.value)}
                               placeholder={role === 'doctor' ? 'doctor@gmail.com' : 'email@gmail.com'}
-                              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 focus:border-[#075B8E] focus:outline-none focus:ring-2 focus:ring-[#075B8E]/15 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 focus:border-[#14532D] focus:outline-none focus:ring-2 focus:ring-[#14532D]/15 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                             />
                           </div>
                         </div>
@@ -1181,7 +1354,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                               setRecoveryError(null);
                               setForgotSubmitted(false);
                             }}
-                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#183247]/75 hover:text-[#183247] dark:text-slate-300 dark:hover:text-white"
+                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#064E3B]/75 hover:text-[#064E3B] dark:text-slate-300 dark:hover:text-white"
                           >
                             <ArrowLeft className="h-3.5 w-3.5" />
                             Back to Sign In
@@ -1193,7 +1366,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                                 setRecoveryMode('activate');
                                 setRecoveryError(null);
                               }}
-                              className="text-xs font-semibold text-[#075B8E] hover:underline dark:text-sky-400"
+                              className="text-xs font-semibold text-[#14532D] hover:underline dark:text-sky-400"
                             >
                               Already have an activation token?
                             </button>
@@ -1203,7 +1376,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                         <button
                           type="submit"
                           disabled={recoveryBusy}
-                          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#075B8E] to-[#12B8A6] px-4 py-2.5 text-sm font-semibold text-white transition-all hover:brightness-105 disabled:opacity-60"
+                          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#14532D] to-[#15803D] px-4 py-2.5 text-sm font-semibold text-white transition-all hover:brightness-105 disabled:opacity-60"
                         >
                           {recoveryBusy && <Loader2 className="h-4 w-4 animate-spin" />}
                           Send Verification Link to Gmail
@@ -1212,9 +1385,9 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                     ) : recoveryMode === 'activate' ? (
                       <form onSubmit={handleActivateOrResetSubmit} className="mt-5 space-y-4">
                         {inviteInfo && (
-                          <div className="rounded-xl border border-[#E8F6FC] bg-[#F4FAFD] p-3.5 text-xs text-[#183247] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                          <div className="rounded-xl border border-[#ECFDF5] bg-[#F0FDF4] p-3.5 text-xs text-[#064E3B] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
                             <div className="font-semibold">{inviteInfo.fullName}</div>
-                            <div className="mt-0.5 text-[#075B8E] dark:text-sky-400">
+                            <div className="mt-0.5 text-[#14532D] dark:text-sky-400">
                               {inviteInfo.specialty || (role === 'admin' ? 'Head-Coordinator Account' : 'Verified Portal Account')}
                               {inviteInfo.departmentName ? ` · ${inviteInfo.departmentName}` : ''}
                             </div>
@@ -1222,7 +1395,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                         )}
 
                         <div>
-                          <label className="block text-xs font-semibold text-[#183247] dark:text-slate-200">
+                          <label className="block text-xs font-semibold text-[#064E3B] dark:text-slate-200">
                             Account Gmail Address
                           </label>
                           <input
@@ -1233,12 +1406,12 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                             value={recoveryEmail}
                             onChange={(e) => setRecoveryEmail(e.target.value)}
                             placeholder="account@gmail.com"
-                            className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-[#075B8E] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                            className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-[#14532D] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                           />
                         </div>
 
                         <div>
-                          <label className="block text-xs font-semibold text-[#183247] dark:text-slate-200">
+                          <label className="block text-xs font-semibold text-[#064E3B] dark:text-slate-200">
                             Verification Token
                           </label>
                           <div className="relative mt-1">
@@ -1249,14 +1422,14 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                               value={recoveryToken}
                               onChange={(e) => setRecoveryToken(e.target.value)}
                               placeholder="Paste token from your Gmail link"
-                              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 font-mono text-xs text-slate-900 focus:border-[#075B8E] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 font-mono text-xs text-slate-900 focus:border-[#14532D] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                             />
                           </div>
                         </div>
 
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                           <div>
-                            <label className="block text-xs font-semibold text-[#183247] dark:text-slate-200">
+                            <label className="block text-xs font-semibold text-[#064E3B] dark:text-slate-200">
                               New Password
                             </label>
                             <input
@@ -1268,11 +1441,11 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                               value={newPassword}
                               onChange={(e) => setNewPassword(e.target.value)}
                               placeholder="8+ chars, letters & numbers"
-                              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-[#075B8E] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-[#14532D] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                             />
                           </div>
                           <div>
-                            <label className="block text-xs font-semibold text-[#183247] dark:text-slate-200">
+                            <label className="block text-xs font-semibold text-[#064E3B] dark:text-slate-200">
                               Confirm Password
                             </label>
                             <input
@@ -1284,7 +1457,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                               value={confirmPassword}
                               onChange={(e) => setConfirmPassword(e.target.value)}
                               placeholder="Repeat password"
-                              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-[#075B8E] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-[#14532D] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                             />
                           </div>
                         </div>
@@ -1296,7 +1469,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                               setRecoveryMode(null);
                               setRecoveryError(null);
                             }}
-                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#183247]/75 hover:text-[#183247] dark:text-slate-300 dark:hover:text-white"
+                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#064E3B]/75 hover:text-[#064E3B] dark:text-slate-300 dark:hover:text-white"
                           >
                             <ArrowLeft className="h-3.5 w-3.5" />
                             Back to Sign In
@@ -1306,7 +1479,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                         <button
                           type="submit"
                           disabled={recoveryBusy}
-                          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#075B8E] to-[#12B8A6] px-4 py-2.5 text-sm font-semibold text-white transition-all hover:brightness-105 disabled:opacity-60"
+                          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#14532D] to-[#15803D] px-4 py-2.5 text-sm font-semibold text-white transition-all hover:brightness-105 disabled:opacity-60"
                         >
                           {recoveryBusy && <Loader2 className="h-4 w-4 animate-spin" />}
                           Save New Password
@@ -1316,7 +1489,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                       /* STRICT DOCTOR LOGIN FORM: ONLY Gmail address, Password, Login button, Forgot Password */
                       <form onSubmit={handleLoginSubmit} className="mt-5 space-y-4">
                         <div>
-                          <label className="block text-xs font-semibold text-[#183247] dark:text-slate-200">
+                          <label className="block text-xs font-semibold text-[#064E3B] dark:text-slate-200">
                             Gmail Address
                           </label>
                           <div className="relative mt-1.5">
@@ -1329,13 +1502,13 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                               value={email}
                               onChange={(e) => setEmail(e.target.value)}
                               placeholder="doctor@gmail.com"
-                              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 focus:border-[#075B8E] focus:outline-none focus:ring-2 focus:ring-[#075B8E]/15 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 focus:border-[#14532D] focus:outline-none focus:ring-2 focus:ring-[#14532D]/15 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                             />
                           </div>
                         </div>
 
                         <div>
-                          <label className="block text-xs font-semibold text-[#183247] dark:text-slate-200">Password</label>
+                          <label className="block text-xs font-semibold text-[#064E3B] dark:text-slate-200">Password</label>
                           <div className="relative mt-1.5">
                             <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
                             <input
@@ -1346,7 +1519,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                               value={password}
                               onChange={(e) => setPassword(e.target.value)}
                               placeholder="Enter your password"
-                              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-10 text-sm text-slate-900 focus:border-[#075B8E] focus:outline-none focus:ring-2 focus:ring-[#075B8E]/15 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-10 text-sm text-slate-900 focus:border-[#14532D] focus:outline-none focus:ring-2 focus:ring-[#14532D]/15 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                             />
                             <button
                               type="button"
@@ -1368,7 +1541,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                               setRecoveryError(null);
                               setRecoverySuccess(null);
                             }}
-                            className="text-xs font-semibold text-[#075B8E] hover:underline dark:text-sky-400"
+                            className="text-xs font-semibold text-[#14532D] hover:underline dark:text-sky-400"
                           >
                             Forgot Password?
                           </button>
@@ -1377,7 +1550,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                         <button
                           type="submit"
                           disabled={authBusy}
-                          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#075B8E] to-[#12B8A6] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-all hover:brightness-105 disabled:opacity-60"
+                          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#14532D] to-[#15803D] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-all hover:brightness-105 disabled:opacity-60"
                         >
                           {authBusy && <Loader2 className="h-4 w-4 animate-spin" />}
                           {authBusy ? 'Authenticating...' : 'Login to Doctor Dashboard'}
@@ -1387,7 +1560,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                       /* HEAD-COORDINATOR LOGIN FORM */
                       <form onSubmit={handleLoginSubmit} className="mt-5 space-y-4">
                         <div>
-                          <label className="block text-xs font-semibold text-[#183247] dark:text-slate-200">
+                          <label className="block text-xs font-semibold text-[#064E3B] dark:text-slate-200">
                             Head-Coordinator Email
                           </label>
                           <div className="relative mt-1.5">
@@ -1400,13 +1573,13 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                               value={email}
                               onChange={(e) => setEmail(e.target.value)}
                               placeholder="Head-Coordinator email"
-                              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 focus:border-[#075B8E] focus:outline-none focus:ring-2 focus:ring-[#075B8E]/15 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 focus:border-[#14532D] focus:outline-none focus:ring-2 focus:ring-[#14532D]/15 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                             />
                           </div>
                         </div>
 
                         <div>
-                          <label className="block text-xs font-semibold text-[#183247] dark:text-slate-200">Password</label>
+                          <label className="block text-xs font-semibold text-[#064E3B] dark:text-slate-200">Password</label>
                           <div className="relative mt-1.5">
                             <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
                             <input
@@ -1417,7 +1590,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                               value={password}
                               onChange={(e) => setPassword(e.target.value)}
                               placeholder="Enter Head-Coordinator password"
-                              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-10 text-sm text-slate-900 focus:border-[#075B8E] focus:outline-none focus:ring-2 focus:ring-[#075B8E]/15 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-10 text-sm text-slate-900 focus:border-[#14532D] focus:outline-none focus:ring-2 focus:ring-[#14532D]/15 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                             />
                             <button
                               type="button"
@@ -1440,7 +1613,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                               setRecoverySuccess(null);
                               setForgotSubmitted(false);
                             }}
-                            className="text-xs font-semibold text-[#075B8E] hover:underline dark:text-sky-400"
+                            className="text-xs font-semibold text-[#14532D] hover:underline dark:text-sky-400"
                           >
                             Forgot Password?
                           </button>
@@ -1449,7 +1622,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                         <button
                           type="submit"
                           disabled={authBusy}
-                          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#075B8E] to-[#12B8A6] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-all hover:brightness-105 disabled:opacity-60"
+                          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#14532D] to-[#15803D] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-all hover:brightness-105 disabled:opacity-60"
                         >
                           {authBusy && <Loader2 className="h-4 w-4 animate-spin" />}
                           {authBusy ? 'Verifying Access...' : 'Sign In to Head-Coordinator Console'}
@@ -1459,7 +1632,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                       /* PATIENT SIGN IN FORM */
                       <form onSubmit={handleLoginSubmit} className="mt-5 space-y-4">
                         <div>
-                          <label className="block text-xs font-semibold text-[#183247] dark:text-slate-200">
+                          <label className="block text-xs font-semibold text-[#064E3B] dark:text-slate-200">
                             Registered Email Address
                           </label>
                           <div className="relative mt-1.5">
@@ -1472,13 +1645,13 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                               value={email}
                               onChange={(e) => setEmail(e.target.value)}
                               placeholder="patient@example.com"
-                              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 focus:border-[#075B8E] focus:outline-none focus:ring-2 focus:ring-[#075B8E]/15 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 focus:border-[#14532D] focus:outline-none focus:ring-2 focus:ring-[#14532D]/15 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                             />
                           </div>
                         </div>
 
                         <div>
-                          <label className="block text-xs font-semibold text-[#183247] dark:text-slate-200">Password</label>
+                          <label className="block text-xs font-semibold text-[#064E3B] dark:text-slate-200">Password</label>
                           <div className="relative mt-1.5">
                             <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
                             <input
@@ -1489,7 +1662,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                               value={password}
                               onChange={(e) => setPassword(e.target.value)}
                               placeholder="Enter your password"
-                              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-10 text-sm text-slate-900 focus:border-[#075B8E] focus:outline-none focus:ring-2 focus:ring-[#075B8E]/15 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-10 text-sm text-slate-900 focus:border-[#14532D] focus:outline-none focus:ring-2 focus:ring-[#14532D]/15 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                             />
                             <button
                               type="button"
@@ -1510,7 +1683,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                               setRecoveryEmail(email);
                               setRecoveryError(null);
                             }}
-                            className="text-xs font-semibold text-[#075B8E] hover:underline dark:text-sky-400"
+                            className="text-xs font-semibold text-[#14532D] hover:underline dark:text-sky-400"
                           >
                             Forgot Password?
                           </button>
@@ -1519,7 +1692,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                         <button
                           type="submit"
                           disabled={authBusy}
-                          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#075B8E] to-[#12B8A6] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-all hover:brightness-105 disabled:opacity-60"
+                          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#14532D] to-[#15803D] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-all hover:brightness-105 disabled:opacity-60"
                         >
                           {authBusy && <Loader2 className="h-4 w-4 animate-spin" />}
                           {authBusy ? 'Signing In...' : 'Sign In to Patient Dashboard'}
@@ -1532,7 +1705,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                         className="mt-5 grid grid-cols-1 gap-3.5 sm:grid-cols-2"
                       >
                         <div className="sm:col-span-2">
-                          <label className="block text-xs font-semibold text-[#183247] dark:text-slate-200">Full Name</label>
+                          <label className="block text-xs font-semibold text-[#064E3B] dark:text-slate-200">Full Name</label>
                           <input
                             type="text"
                             name="name"
@@ -1543,12 +1716,12 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                             value={fullName}
                             onChange={(e) => setFullName(e.target.value)}
                             placeholder="e.g., Ananya Rao"
-                            className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#075B8E] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                            className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#14532D] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                           />
                         </div>
 
                         <div>
-                          <label className="block text-xs font-semibold text-[#183247] dark:text-slate-200">Email</label>
+                          <label className="block text-xs font-semibold text-[#064E3B] dark:text-slate-200">Email</label>
                           <input
                             type="email"
                             name="email"
@@ -1557,12 +1730,12 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
                             placeholder="patient@example.com"
-                            className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#075B8E] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                            className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#14532D] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                           />
                         </div>
 
                         <div>
-                          <label className="block text-xs font-semibold text-[#183247] dark:text-slate-200">
+                          <label className="block text-xs font-semibold text-[#064E3B] dark:text-slate-200">
                             Phone Number
                           </label>
                           <input
@@ -1574,12 +1747,12 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                             value={phone}
                             onChange={(e) => setPhone(e.target.value)}
                             placeholder="+91 98765 43210"
-                            className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#075B8E] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                            className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#14532D] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                           />
                         </div>
 
                         <div className="sm:col-span-2">
-                          <label className="block text-xs font-semibold text-[#183247] dark:text-slate-200">Password</label>
+                          <label className="block text-xs font-semibold text-[#064E3B] dark:text-slate-200">Password</label>
                           <div className="relative mt-1">
                             <input
                               type={showPassword ? 'text' : 'password'}
@@ -1590,7 +1763,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                               value={password}
                               onChange={(e) => setPassword(e.target.value)}
                               placeholder="Min 6 characters"
-                              className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-3 pr-10 text-sm text-slate-900 focus:border-[#075B8E] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                              className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-3 pr-10 text-sm text-slate-900 focus:border-[#14532D] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                             />
                             <button
                               type="button"
@@ -1607,7 +1780,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                           <button
                             type="button"
                             onClick={() => setShowOptionalRegFields((v) => !v)}
-                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#075B8E] hover:underline dark:text-sky-400"
+                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#14532D] hover:underline dark:text-sky-400"
                           >
                             {showOptionalRegFields ? (
                               <ChevronUp className="h-3.5 w-3.5" />
@@ -1621,23 +1794,23 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                         {showOptionalRegFields && (
                           <>
                             <div>
-                              <label className="block text-xs font-semibold text-[#183247] dark:text-slate-200">Age</label>
+                              <label className="block text-xs font-semibold text-[#064E3B] dark:text-slate-200">Age</label>
                               <input
                                 type="number"
                                 min={0}
                                 max={130}
                                 value={age}
                                 onChange={(e) => setAge(Number(e.target.value))}
-                                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm tabular-nums text-slate-900 focus:border-[#075B8E] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm tabular-nums text-slate-900 focus:border-[#14532D] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                               />
                             </div>
 
                             <div>
-                              <label className="block text-xs font-semibold text-[#183247] dark:text-slate-200">Gender</label>
+                              <label className="block text-xs font-semibold text-[#064E3B] dark:text-slate-200">Gender</label>
                               <select
                                 value={gender}
                                 onChange={(e) => setGender(e.target.value as 'Female' | 'Male' | 'Other')}
-                                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#075B8E] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#14532D] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                               >
                                 <option value="Female">Female</option>
                                 <option value="Male">Male</option>
@@ -1646,13 +1819,13 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                             </div>
 
                             <div>
-                              <label className="block text-xs font-semibold text-[#183247] dark:text-slate-200">
+                              <label className="block text-xs font-semibold text-[#064E3B] dark:text-slate-200">
                                 Blood Group
                               </label>
                               <select
                                 value={bloodGroup}
                                 onChange={(e) => setBloodGroup(e.target.value)}
-                                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#075B8E] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#14532D] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                               >
                                 {['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'].map((bg) => (
                                   <option key={bg} value={bg}>
@@ -1663,7 +1836,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                             </div>
 
                             <div>
-                              <label className="block text-xs font-semibold text-[#183247] dark:text-slate-200">
+                              <label className="block text-xs font-semibold text-[#064E3B] dark:text-slate-200">
                                 Medical History / Allergies
                               </label>
                               <input
@@ -1671,7 +1844,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                                 value={medicalHistory}
                                 onChange={(e) => setMedicalHistory(e.target.value)}
                                 placeholder="e.g., Mild asthma, penicillin allergy"
-                                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#075B8E] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#14532D] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                               />
                             </div>
                           </>
@@ -1681,7 +1854,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                           <button
                             type="submit"
                             disabled={authBusy}
-                            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#075B8E] to-[#12B8A6] px-4 py-2.5 text-sm font-semibold text-white transition-all hover:brightness-105 disabled:opacity-60"
+                            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#14532D] to-[#15803D] px-4 py-2.5 text-sm font-semibold text-white transition-all hover:brightness-105 disabled:opacity-60"
                           >
                             {authBusy ? (
                               <Loader2 className="h-4 w-4 animate-spin" />
@@ -1695,7 +1868,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                     )}
                   </div>
 
-                  <div className="mt-6 border-t border-[#E8F6FC] pt-4 text-[11px] text-[#183247]/65 dark:border-slate-800 dark:text-slate-400">
+                  <div className="mt-6 border-t border-[#ECFDF5] pt-4 text-[11px] text-[#064E3B]/65 dark:border-slate-800 dark:text-slate-400">
                     {role === 'doctor'
                       ? 'Doctor accounts are provisioned exclusively by the Head-Coordinator using verified Gmail invitations.'
                       : role === 'admin'
@@ -1730,7 +1903,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
       {/* Quick Portal Sign-In & Sign-Up Modal (Instant access from header/hero without scrolling) */}
       {quickAuthOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#053D63]/70 p-3 backdrop-blur-sm sm:p-6 dark:bg-slate-950/85"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#064E3B]/70 p-3 backdrop-blur-sm sm:p-6 dark:bg-slate-950/85"
           role="dialog"
           aria-modal="true"
           aria-label="LifePulse Quick Portal Sign In"
@@ -1738,45 +1911,45 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
             if (e.target === e.currentTarget) setQuickAuthOpen(false);
           }}
         >
-          <div className="relative flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-[#CBE6F5] bg-white shadow-2xl lg:grid lg:grid-cols-12 dark:border-slate-800 dark:bg-slate-900">
+          <div className="relative flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-[#DCFCE7] bg-white shadow-2xl lg:grid lg:grid-cols-12 dark:border-slate-800 dark:bg-slate-900">
             {/* Left Sanctuary Image Column */}
-            <div className="relative hidden flex-col justify-between overflow-hidden bg-[#053D63] p-7 text-white lg:col-span-5 lg:flex">
+            <div className="relative hidden flex-col justify-between overflow-hidden bg-[#064E3B] p-7 text-white lg:col-span-5 lg:flex">
               <img
-                src="/src/assets/images/lifepulse_login_sanctuary_1797339978176.jpg"
+                src="/src/assets/images/lifepulse_portal_sanctuary_1797424223756.jpg"
                 alt="LifePulse luminous healthcare sanctuary"
                 referrerPolicy="no-referrer"
                 className="absolute inset-0 h-full w-full object-cover"
               />
               <div
                 aria-hidden="true"
-                className="absolute inset-0 bg-gradient-to-br from-[#053D63]/90 via-[#075B8E]/82 to-[#0D9488]/84"
+                className="absolute inset-0 bg-gradient-to-br from-[#064E3B]/92 via-[#14532D]/82 to-[#15803D]/84"
               />
               <div className="relative">
-                <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-[#A7F3D0]">
-                  <ShieldCheck className="h-4 w-4 text-[#5EEAD4]" />
+                <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-[#BBF7D0]">
+                  <ShieldCheck className="h-4 w-4 text-[#F9A8D4]" />
                   <span>Instant Portal Access</span>
                 </div>
                 <h2 className="mt-3 font-display text-2xl font-bold leading-snug">
                   Enter Your LifePulse Workspace
                 </h2>
-                <p className="mt-2 text-xs leading-relaxed text-[#E8F6FC]/95">
-                  Single-step sign in with immediate dashboard hydration and zero extra loading screens.
+                <p className="mt-2 text-xs leading-relaxed text-[#ECFDF5]/95">
+                  Single-step sign in protected by signed HttpOnly session cookies and immediate dashboard hydration.
                 </p>
                 {pendingBookingNotice && (
                   <div className="mt-4 rounded-xl border border-white/25 bg-white/15 p-3 text-xs text-white backdrop-blur-xs">
                     <div className="font-semibold">Selected Appointment Ready</div>
-                    <p className="mt-1 text-[#E8F6FC]">{pendingBookingNotice}</p>
+                    <p className="mt-1 text-[#ECFDF5]">{pendingBookingNotice}</p>
                   </div>
                 )}
               </div>
-              <div className="relative space-y-2 border-t border-white/20 pt-4 text-xs text-[#E8F6FC]">
+              <div className="relative space-y-2 border-t border-white/20 pt-4 text-xs text-[#ECFDF5]">
                 <div className="flex justify-between">
                   <span>Patient Sign Up</span>
                   <span className="font-semibold text-white">4-Field Express</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Doctor &amp; Coordinator</span>
-                  <span className="font-semibold text-white">Gmail Verified</span>
+                  <span className="font-semibold text-white">Dual-Role Verified</span>
                 </div>
               </div>
             </div>
@@ -1784,28 +1957,26 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
             {/* Right Quick Auth Form */}
             <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-6 sm:p-7 lg:col-span-7">
               <div className="flex items-center justify-between gap-2 pb-3">
-                <span className="font-display text-lg font-bold text-[#183247] dark:text-white">
-                  LifePulse Portal Access
-                </span>
+                <LifePulseLogo size="sm" />
                 <button
                   type="button"
                   onClick={() => setQuickAuthOpen(false)}
                   aria-label="Close portal sign in dialog"
-                  className="rounded-xl border border-[#CBE6F5] bg-[#F4FAFD] p-1.5 text-[#183247] hover:bg-[#E8F6FC] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                  className="rounded-xl border border-[#DCFCE7] bg-[#F0FDF4] p-1.5 text-[#064E3B] hover:bg-[#ECFDF5] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
 
-              <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-[#E8F6FC] p-1 dark:bg-slate-800">
+              <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-[#ECFDF5] p-1 dark:bg-slate-800">
                 <button
                   type="button"
                   onMouseEnter={() => onPreloadPortal?.('patient')}
                   onClick={() => handleSelectRole('patient')}
-                  className={`flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold transition-all whitespace-nowrap ${
+                  className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-semibold transition-all whitespace-nowrap ${
                     role === 'patient'
-                      ? 'bg-gradient-to-r from-[#075B8E] to-[#12B8A6] text-white shadow-xs'
-                      : 'text-[#183247]/75 hover:text-[#183247] dark:text-slate-300 dark:hover:text-white'
+                      ? 'bg-gradient-to-r from-[#064E3B] via-[#14532D] to-[#15803D] text-white shadow-xs'
+                      : 'text-[#064E3B]/75 hover:text-[#064E3B] dark:text-slate-300 dark:hover:text-white'
                   }`}
                 >
                   <UserCheck className="h-3.5 w-3.5 shrink-0" />
@@ -1815,10 +1986,10 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                   type="button"
                   onMouseEnter={() => onPreloadPortal?.('doctor')}
                   onClick={() => handleSelectRole('doctor')}
-                  className={`flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold transition-all whitespace-nowrap ${
+                  className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-semibold transition-all whitespace-nowrap ${
                     role === 'doctor'
-                      ? 'bg-gradient-to-r from-[#075B8E] to-[#12B8A6] text-white shadow-xs'
-                      : 'text-[#183247]/75 hover:text-[#183247] dark:text-slate-300 dark:hover:text-white'
+                      ? 'bg-gradient-to-r from-[#064E3B] via-[#14532D] to-[#15803D] text-white shadow-xs'
+                      : 'text-[#064E3B]/75 hover:text-[#064E3B] dark:text-slate-300 dark:hover:text-white'
                   }`}
                 >
                   <Stethoscope className="h-3.5 w-3.5 shrink-0" />
@@ -1828,19 +1999,19 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                   type="button"
                   onMouseEnter={() => onPreloadPortal?.('admin')}
                   onClick={() => handleSelectRole('admin')}
-                  className={`flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-semibold transition-all whitespace-nowrap ${
+                  className={`flex items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-[11px] font-semibold transition-all whitespace-nowrap ${
                     role === 'admin'
-                      ? 'bg-gradient-to-r from-[#075B8E] to-[#12B8A6] text-white shadow-xs'
-                      : 'text-[#183247]/75 hover:text-[#183247] dark:text-slate-300 dark:hover:text-white'
+                      ? 'bg-gradient-to-r from-[#064E3B] via-[#14532D] to-[#15803D] text-white shadow-xs'
+                      : 'text-[#064E3B]/75 hover:text-[#064E3B] dark:text-slate-300 dark:hover:text-white'
                   }`}
                 >
                   <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-                  Coordinator
+                  <span className="truncate">Head-Coord (Admin)</span>
                 </button>
               </div>
 
               {role === 'patient' && (
-                <div className="mt-3 flex items-center gap-1 rounded-xl bg-[#F4FAFD] p-1 dark:bg-slate-800/70">
+                <div className="mt-3 flex items-center gap-1 rounded-xl bg-[#F0FDF4] p-1 dark:bg-slate-800/70">
                   <button
                     type="button"
                     onClick={() => {
@@ -1849,8 +2020,8 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                     }}
                     className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition-colors ${
                       patientMode === 'login'
-                        ? 'bg-white text-[#075B8E] shadow-xs dark:bg-slate-900 dark:text-sky-300'
-                        : 'text-[#183247]/75 dark:text-slate-300'
+                        ? 'bg-white text-[#14532D] shadow-xs dark:bg-slate-900 dark:text-sky-300'
+                        : 'text-[#064E3B]/75 dark:text-slate-300'
                     }`}
                   >
                     Sign In
@@ -1863,8 +2034,8 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                     }}
                     className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition-colors ${
                       patientMode === 'register'
-                        ? 'bg-white text-[#12B8A6] shadow-xs dark:bg-slate-900 dark:text-teal-300'
-                        : 'text-[#183247]/75 dark:text-slate-300'
+                        ? 'bg-white text-[#15803D] shadow-xs dark:bg-slate-900 dark:text-teal-300'
+                        : 'text-[#064E3B]/75 dark:text-slate-300'
                     }`}
                   >
                     Quick Sign Up
@@ -1881,7 +2052,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
               {role === 'patient' && patientMode === 'register' ? (
                 <form onSubmit={handleRegisterSubmit} className="mt-4 space-y-3">
                   <div>
-                    <label className="block text-xs font-semibold text-[#183247] dark:text-slate-200">Full Name</label>
+                    <label className="block text-xs font-semibold text-[#064E3B] dark:text-slate-200">Full Name</label>
                     <input
                       type="text"
                       name="name"
@@ -1893,12 +2064,12 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       placeholder="e.g., Ananya Rao"
-                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#075B8E] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#14532D] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                     />
                   </div>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
-                      <label className="block text-xs font-semibold text-[#183247] dark:text-slate-200">Email</label>
+                      <label className="block text-xs font-semibold text-[#064E3B] dark:text-slate-200">Email</label>
                       <input
                         type="email"
                         name="email"
@@ -1907,11 +2078,11 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="patient@example.com"
-                        className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#075B8E] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#14532D] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-[#183247] dark:text-slate-200">Phone</label>
+                      <label className="block text-xs font-semibold text-[#064E3B] dark:text-slate-200">Phone</label>
                       <input
                         type="tel"
                         name="tel"
@@ -1921,12 +2092,12 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
                         placeholder="+91 98765 43210"
-                        className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#075B8E] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#14532D] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                       />
                     </div>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#183247] dark:text-slate-200">Password</label>
+                    <label className="block text-xs font-semibold text-[#064E3B] dark:text-slate-200">Password</label>
                     <input
                       type={showPassword ? 'text' : 'password'}
                       name="new-password"
@@ -1936,13 +2107,13 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Min 6 characters"
-                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#075B8E] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#14532D] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                     />
                   </div>
                   <button
                     type="submit"
                     disabled={authBusy}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#075B8E] to-[#12B8A6] px-4 py-2.5 text-sm font-semibold text-white transition-all hover:brightness-105 disabled:opacity-60"
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#14532D] to-[#15803D] px-4 py-2.5 text-sm font-semibold text-white transition-all hover:brightness-105 disabled:opacity-60"
                   >
                     {authBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}
                     {authBusy ? 'Creating Account...' : 'Create Account & Enter Portal'}
@@ -1951,7 +2122,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
               ) : (
                 <form onSubmit={handleLoginSubmit} className="mt-4 space-y-3.5">
                   <div>
-                    <label className="block text-xs font-semibold text-[#183247] dark:text-slate-200">
+                    <label className="block text-xs font-semibold text-[#064E3B] dark:text-slate-200">
                       {role === 'doctor'
                         ? 'Authorized Doctor Gmail'
                         : role === 'admin'
@@ -1969,12 +2140,12 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder={role === 'doctor' ? 'doctor@gmail.com' : 'you@example.com'}
-                        className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 focus:border-[#075B8E] focus:outline-none focus:ring-2 focus:ring-[#075B8E]/15 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 focus:border-[#14532D] focus:outline-none focus:ring-2 focus:ring-[#14532D]/15 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                       />
                     </div>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#183247] dark:text-slate-200">Password</label>
+                    <label className="block text-xs font-semibold text-[#064E3B] dark:text-slate-200">Password</label>
                     <div className="relative mt-1">
                       <Lock className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
                       <input
@@ -1985,7 +2156,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="Enter password"
-                        className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-10 text-sm text-slate-900 focus:border-[#075B8E] focus:outline-none focus:ring-2 focus:ring-[#075B8E]/15 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-10 text-sm text-slate-900 focus:border-[#14532D] focus:outline-none focus:ring-2 focus:ring-[#14532D]/15 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                       />
                       <button
                         type="button"
@@ -2010,7 +2181,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                           document.getElementById('portal-login')?.scrollIntoView({ behavior: 'smooth' });
                         }, 60);
                       }}
-                      className="font-semibold text-[#075B8E] hover:underline dark:text-sky-400"
+                      className="font-semibold text-[#14532D] hover:underline dark:text-sky-400"
                     >
                       Forgot Password?
                     </button>
@@ -2025,7 +2196,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                             document.getElementById('portal-login')?.scrollIntoView({ behavior: 'smooth' });
                           }, 60);
                         }}
-                        className="font-semibold text-[#0D9488] hover:underline dark:text-teal-400"
+                        className="font-semibold text-[#15803D] hover:underline dark:text-teal-400"
                       >
                         Have Activation Token?
                       </button>
@@ -2035,7 +2206,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                   <button
                     type="submit"
                     disabled={authBusy}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#075B8E] to-[#12B8A6] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-all hover:brightness-105 disabled:opacity-60"
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#14532D] to-[#15803D] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-all hover:brightness-105 disabled:opacity-60"
                   >
                     {authBusy && <Loader2 className="h-4 w-4 animate-spin" />}
                     {authBusy
@@ -2056,18 +2227,18 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
       {/* Critical Symptom AI & English Voice Assistant Modal */}
       {aiTriageOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#053D63]/65 p-3 backdrop-blur-xs sm:p-6 dark:bg-slate-950/80"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#064E3B]/65 p-3 backdrop-blur-xs sm:p-6 dark:bg-slate-950/80"
           role="dialog"
           aria-modal="true"
           aria-label="LifePulse Critical Symptom AI Assistant"
         >
-          <div className="flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-3xl border border-[#CBE6F5] bg-[#F4FAFD] p-4 shadow-2xl sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-3xl border border-[#DCFCE7] bg-[#F0FDF4] p-4 shadow-2xl sm:p-6 dark:border-slate-800 dark:bg-slate-900">
             <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
               <div>
-                <h2 className="font-display text-lg font-bold text-[#183247] dark:text-white">
+                <h2 className="font-display text-lg font-bold text-[#064E3B] dark:text-white">
                   Critical Symptom &amp; Live Doctor Finder (English Voice Enabled)
                 </h2>
-                <p className="text-xs text-[#4E6980] dark:text-slate-400">
+                <p className="text-xs text-[#166534] dark:text-slate-400">
                   Check symptoms immediately, listen to guidance in English, and pick an available LifePulse doctor or emergency triage.
                 </p>
               </div>
@@ -2075,43 +2246,34 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                 type="button"
                 onClick={() => setAiTriageOpen(false)}
                 aria-label="Close symptom AI assistant"
-                className="rounded-xl border border-[#CBE6F5] bg-white p-2 text-[#183247] hover:bg-[#E8F6FC] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                className="rounded-xl border border-[#DCFCE7] bg-white p-2 text-[#064E3B] hover:bg-[#ECFDF5] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-              <Suspense
-                fallback={
-                  <div className="flex h-64 items-center justify-center gap-2 text-sm font-medium text-[#075B8E] dark:text-sky-300">
-                    <Loader2 className="h-5 w-5 animate-spin" />
-                    Loading Clinical AI Triage...
-                  </div>
-                }
-              >
-                <LazyCriticalSymptomAiPanel
-                  mode="public"
-                  initialPrompt={quickAiPrompt}
-                  onInitialPromptConsumed={() => setQuickAiPrompt(null)}
-                  onSelectDoctorSlot={(doctorId, date, slot, symptomsText) => {
-                    setAiTriageOpen(false);
-                    handleBookDoctor(doctorId, date, slot, symptomsText);
-                  }}
-                  onTriggerEmergency={(symptomsText) => {
-                    setAiTriageOpen(false);
-                    setPendingBookingNotice(
-                      `URGENT SYMPTOMS NOTED ("${symptomsText.slice(0, 80)}"). For immediate life-threatening emergencies call 108 / 2699-0911 right away, or sign in below to dispatch an Emergency Care triage request.`
-                    );
-                    onNotify(
-                      'info',
-                      'For immediate emergencies call 108 or sign in to submit an Emergency Care request.'
-                    );
-                    handleOpenPortalRole('patient', 'login');
-                  }}
-                  onNotify={onNotify}
-                />
-              </Suspense>
+              <CriticalSymptomAiPanel
+                mode="public"
+                initialPrompt={quickAiPrompt}
+                onInitialPromptConsumed={() => setQuickAiPrompt(null)}
+                onSelectDoctorSlot={(doctorId, date, slot, symptomsText) => {
+                  setAiTriageOpen(false);
+                  handleBookDoctor(doctorId, date, slot, symptomsText);
+                }}
+                onTriggerEmergency={(symptomsText) => {
+                  setAiTriageOpen(false);
+                  setPendingBookingNotice(
+                    `URGENT SYMPTOMS NOTED ("${symptomsText.slice(0, 80)}"). For immediate life-threatening emergencies call 108 / 2699-0911 right away, or sign in below to dispatch an Emergency Care triage request.`
+                  );
+                  onNotify(
+                    'info',
+                    'For immediate emergencies call 108 or sign in to submit an Emergency Care request.'
+                  );
+                  handleOpenPortalRole('patient', 'login');
+                }}
+                onNotify={onNotify}
+              />
             </div>
           </div>
         </div>

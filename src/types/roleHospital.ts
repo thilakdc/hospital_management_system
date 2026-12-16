@@ -33,6 +33,9 @@ export interface RoleDoctorItem {
   bio?: string;
   qualifications?: string;
   languages?: string;
+  consultation_modes?: string;
+  avg_rating?: number | null;
+  review_count?: number;
   is_active: number;
   activation_status?: 'Active' | 'Pending Activation';
   available_date?: string;
@@ -78,6 +81,10 @@ export interface RoleAppointmentItem {
   cancel_reason: string;
   queue_number: string;
   estimated_wait_minutes: number;
+  consultation_mode?: 'Online' | 'Offline';
+  queue_stage?: string;
+  delay_minutes?: number;
+  delay_reason?: string;
   created_at: string;
 }
 
@@ -291,6 +298,9 @@ export interface PublicDoctorCard {
   bio?: string;
   qualifications?: string;
   languages?: string;
+  consultation_modes?: string;
+  avg_rating?: number | null;
+  review_count?: number;
   available_date: string;
   available_days: string[];
   available_slots: string[];
@@ -449,3 +459,217 @@ export interface PatientAiAssistantResponse {
   powered_by: 'gemini' | 'trained-clinical-model';
   disclaimer: string;
 }
+
+// ---------------------------------------------------------------------------
+// Smart Hospital Enhancement Types (Features 1-12 & Sections A-E)
+// ---------------------------------------------------------------------------
+export interface HospitalFloorItem {
+  floor_number: number;
+  floor_name: string;
+  subtitle: string;
+  emergency_exit_note: string;
+  accessibility_note: string;
+}
+
+export interface HospitalLocationNode {
+  location_id: string;
+  name: string;
+  category: string;
+  floor_number: number;
+  wing: string;
+  room_code: string;
+  coord_x: number;
+  coord_y: number;
+  wheelchair_accessible: number;
+  is_emergency_exit: number;
+  directions_note: string;
+  hours: string;
+  contact_ext: string;
+}
+
+export interface PublicQueueBoardItem {
+  doctor_id: string;
+  doctor_name: string;
+  specialty: string;
+  department_id: string;
+  department_name: string;
+  doctor_status: string;
+  current_token_serving: string | null;
+  waiting_count: number;
+  avg_consult_minutes: number;
+  active_delay_minutes: number;
+  estimated_wait_minutes: number;
+}
+
+export interface TreatmentPricingItem {
+  pricing_id: string;
+  category: 'Consultation' | 'Room Category' | 'Diagnostics' | 'Procedure' | 'Additional Service';
+  specialty_department_id: string | null;
+  title: string;
+  consultation_mode: string;
+  min_cost: number;
+  max_cost: number;
+  unit_label: string;
+  included_notes: string;
+  excluded_notes: string;
+  is_active: number;
+}
+
+export interface InsuranceProviderItem {
+  provider_id: string;
+  provider_name: string;
+  plan_types: string;
+  cashless_available: number;
+  covered_departments: string;
+  required_documents: string;
+  claim_steps: string;
+  desk_phone: string;
+  desk_email: string;
+  processing_hours: string;
+}
+
+export interface VerifiedReviewItem {
+  review_id: string;
+  patient_id?: string;
+  patient_name_display: string;
+  doctor_id: string;
+  doctor_name?: string;
+  department_id: string;
+  department_name?: string;
+  appointment_id?: string;
+  overall_rating: number;
+  doctor_rating: number;
+  wait_rating: number;
+  comment: string;
+  is_anonymous: number;
+  status?: 'Pending' | 'Approved' | 'Hidden';
+  reported_count?: number;
+  last_report_reason?: string;
+  issue_category?: string;
+  admin_reply: string;
+  created_at: string;
+}
+
+export interface PreparationGuideItem {
+  guide_id: string;
+  category: string;
+  title: string;
+  summary: string;
+  checklist: string[];
+  required_documents: string[];
+  faqs: Array<{ q: string; a: string }>;
+  department_contact: string;
+  reviewed_by: string;
+  updated_at: string;
+}
+
+export interface HealthAssessmentItem {
+  assessment_id: string;
+  sleep_hours: number;
+  exercise_minutes_week: number;
+  hydration_liters: number;
+  balanced_diet_score: number;
+  stress_score: number;
+  smoking_status: string;
+  preventive_checkup_recent: number;
+  wellness_score: number;
+  risk_band: string;
+  guidance_summary: string;
+  created_at: string;
+}
+
+export interface HospitalTransparencyItem {
+  item_id: string;
+  section_key: 'overview' | 'accreditation' | 'rights' | 'safety' | 'privacy' | 'grievance';
+  title: string;
+  subtitle: string;
+  content: string;
+  reference_code: string;
+  verified_by: string;
+  sort_order: number;
+  updated_at: string;
+}
+
+export interface CaregiverAuthorizationItem {
+  auth_id: string;
+  patient_id: string;
+  patient_name?: string;
+  caregiver_name: string;
+  relationship: string;
+  caregiver_email: string;
+  caregiver_phone?: string;
+  access_code?: string;
+  permissions: string[];
+  consent_confirmed: number;
+  is_revoked: number;
+  expires_at: string;
+  created_at: string;
+  revoked_at: string | null;
+}
+
+export interface HospitalEventItem {
+  event_id: string;
+  title: string;
+  category: string;
+  description: string;
+  venue: string;
+  event_date: string;
+  start_time: string;
+  end_time: string;
+  status: 'Upcoming' | 'Completed';
+  total_seats: number;
+  seats_remaining: number;
+  organizer: string;
+  is_free: number;
+}
+
+export interface HospitalGalleryItem {
+  media_id: string;
+  title: string;
+  category: string;
+  image_url: string;
+  caption: string;
+  floor_label: string;
+}
+
+export interface HealthArticleItem {
+  article_id: string;
+  title: string;
+  category: string;
+  summary: string;
+  body: string;
+  author_name: string;
+  read_minutes: number;
+  video_guide_url: string;
+  published_date: string;
+  is_featured: number;
+}
+
+export interface ContactEnquiryItem {
+  enquiry_id: string;
+  enquiry_type: string;
+  full_name: string;
+  email: string;
+  phone: string;
+  department_id: string | null;
+  department_name?: string | null;
+  subject: string;
+  message: string;
+  status: 'Open' | 'In Review' | 'Resolved';
+  admin_response: string;
+  created_at: string;
+}
+
+export interface JobVacancyItem {
+  vacancy_id: string;
+  title: string;
+  department_name: string;
+  employment_type: string;
+  experience_required: string;
+  qualifications: string;
+  summary: string;
+  location: string;
+  is_open: number;
+  posted_at: string;
+}
+

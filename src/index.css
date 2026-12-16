@@ -6,35 +6,79 @@
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 
-  --color-med-blue: #075B8E;
-  --color-med-teal: #12B8A6;
-  --color-med-sky: #E8F6FC;
-  --color-med-section: #F4FAFD;
-  --color-med-navy: #183247;
-  --color-med-mint: #DDF7EF;
+  /* Smart Hospital Palette: White + Soft Green primary, Dark Green headings/nav, Soft Pink & Light Neutral accents */
+  --color-med-blue: #14532D;
+  --color-med-azure: #166534;
+  --color-med-teal: #15803D;
+  --color-med-teal-bright: #16A34A;
+  --color-med-sky: #DCFCE7;
+  --color-med-section: #F0FDF4;
+  --color-med-navy: #064E3B;
+  --color-med-mint: #ECFDF5;
+  --color-med-pink: #FDF2F8;
+  --color-med-pink-border: #FBCFE8;
+  --color-med-rose: #BE185D;
 }
 
 @layer base {
   html {
     scroll-behavior: smooth;
+    font-size: 16px;
+  }
+
+  html.a11y-text-large {
+    font-size: 18px;
+  }
+
+  html.a11y-text-xlarge {
+    font-size: 20px;
+  }
+
+  html.a11y-reduced-motion *,
+  html.a11y-reduced-motion *::before,
+  html.a11y-reduced-motion *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
   }
 
   body {
     font-family: var(--font-sans);
     background-color: #ffffff;
-    color: #183247;
+    color: #064e3b;
     transition: background-color 0.2s ease, color 0.2s ease;
   }
 
   .dark body {
-    background-color: #020617;
-    color: #f1f5f9;
+    background-color: #05130d;
+    color: #ecfdf5;
+  }
+
+  html.a11y-high-contrast body {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  html.a11y-high-contrast a,
+  html.a11y-high-contrast button {
+    outline-offset: 2px;
+  }
+
+  html.a11y-high-contrast *:focus-visible {
+    outline: 3px solid #be185d !important;
+    outline-offset: 2px;
   }
 
   h1, h2, h3, h4, .font-display {
     font-family: var(--font-display);
     font-variation-settings: "opsz" 36;
     letter-spacing: -0.02em;
+  }
+
+  *:focus-visible {
+    outline: 2px solid #15803d;
+    outline-offset: 2px;
   }
 }
 
@@ -45,7 +89,7 @@
 @keyframes gentleFadeUp {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -54,7 +98,7 @@
 }
 
 .animate-fade-up {
-  animation: gentleFadeUp 0.35s ease-out both;
+  animation: gentleFadeUp 0.28s ease-out both;
 }
 
 @media (prefers-reduced-motion: reduce) {

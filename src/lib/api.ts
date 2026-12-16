@@ -21,13 +21,14 @@ async function apiFetch<T>(url: string, options: RequestInit = {}, retryCount = 
   if (options.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
+  headers.set('X-Requested-With', 'XMLHttpRequest');
   if (inMemoryAdminToken) {
     headers.set('Authorization', `Bearer ${inMemoryAdminToken}`);
   }
 
   let res: Response;
   try {
-    res = await fetch(url, { ...options, headers });
+    res = await fetch(url, { ...options, headers, credentials: 'include' });
   } catch {
     if (retryCount < 1) {
       await new Promise((r) => setTimeout(r, 650));

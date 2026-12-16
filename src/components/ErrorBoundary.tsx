@@ -43,6 +43,22 @@ export class ErrorBoundary extends Component<Props, State> {
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error('Uncaught ErrorBoundary exception:', error, errorInfo);
+    const msg = error?.message || '';
+    const isModuleVersionMismatch =
+      /Invalid hook call|reading 'useRef'|reading 'useState'|reading 'useContext'|Failed to fetch dynamically imported module|Importing a module script failed/i.test(
+        msg
+      );
+    if (isModuleVersionMismatch && typeof window !== 'undefined') {
+      try {
+        const lastReload = Number(sessionStorage.getItem('lifepulse_chunk_recovery_ts') || '0');
+        if (!lastReload || Date.now() - lastReload > 15_000) {
+          sessionStorage.setItem('lifepulse_chunk_recovery_ts', String(Date.now()));
+          window.location.reload();
+        }
+      } catch {
+        // Ignore sessionStorage errors and let user click Reload Dashboard
+      }
+    }
   }
 
   private handleReset = () => {

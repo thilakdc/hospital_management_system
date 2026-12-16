@@ -1,39 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { ApiRequestError, roleHospitalApi, setRoleToken } from '../lib/roleApi';
+import { roleHospitalApi, setRoleToken } from '../lib/roleApi';
 import type { RoleSessionUser, UserRole } from '../types/roleHospital';
 
-const SESSION_STORAGE_KEY = 'lifepulse_role_session_v1';
+const LEGACY_SESSION_STORAGE_KEY = 'lifepulse_role_session_v1';
 const LAST_EMAIL_KEY = 'lifepulse_last_login_email';
 const LAST_ROLE_KEY = 'lifepulse_last_login_role';
-
-function isTokenLocallyValid(token: string): boolean {
-  try {
-    const [payload] = token.split('.');
-    if (!payload) return false;
-    const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
-    const pad = base64.length % 4 === 0 ? '' : '='.repeat(4 - (base64.length % 4));
-    const parsed = JSON.parse(atob(base64 + pad)) as { exp?: number };
-    return Boolean(parsed.exp && Date.now() < parsed.exp);
-  } catch {
-    return false;
-  }
-}
-
-function readStoredSession(): { token: string; user: RoleSessionUser } | null {
-  try {
-    const raw = sessionStorage.getItem(SESSION_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as { token?: string; user?: RoleSessionUser };
-    if (!parsed.token || !parsed.user || !isTokenLocallyValid(parsed.token)) {
-      sessionStorage.removeItem(SESSION_STORAGE_KEY);
-      return null;
-    }
-    setRoleToken(parsed.token, parsed.user.role);
-    return { token: parsed.token, user: parsed.user };
-  } catch {
-    return null;
-  }
-}
 
 export function getRememberedLoginDefaults(): { email: string; role: UserRole } {
   try {
@@ -78,25 +49,18 @@ interface RoleAuthContextValue {
 const RoleAuthContext = createContext<RoleAuthContextValue | null>(null);
 
 export function RoleAuthProvider({ children }: { children: React.ReactNode }) {
-  const initialSessionRef = useRef<{ token: string; user: RoleSessionUser } | null>(undefined as never);
-  if (initialSessionRef.current === undefined) {
-    initialSessionRef.current = readStoredSession();
-  }
-
-  const [sessionUser, setSessionUser] = useState<RoleSessionUser | null>(
-    () => initialSessionRef.current?.user ?? null
-  );
+  const [sessionUser, setSessionUser] = useState<RoleSessionUser | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const initialOverviewRef = useRef<{ role: UserRole; data: unknown } | null>(null);
 
-  const persistSession = useCallback((token: string, user: RoleSessionUser, overview?: unknown) => {
+  const persistSession = useCallback((token: string | null, user: RoleSessionUser, overview?: unknown) => {
     setRoleToken(token, user.role);
     if (overview) {
       initialOverviewRef.current = { role: user.role, data: overview };
     }
     try {
-      sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ token, user }));
+      sessionStorage.removeItem(LEGACY_SESSION_STORAGE_KEY);
     } catch {
       // ignore storage errors
     }
@@ -104,20 +68,34 @@ export function RoleAuthProvider({ children }: { children: React.ReactNode }) {
     setSessionUser(user);
   }, []);
 
-  // Silently validate any restored session against the server once on mount
+  // Silently hydrate session from HttpOnly cookie on mount without storing tokens in browser storage
   useEffect(() => {
-    if (!initialSessionRef.current) return;
-    roleHospitalApi.me().catch((err) => {
-      if (err instanceof ApiRequestError && (err.status === 401 || err.status === 403)) {
-        try {
-          sessionStorage.removeItem(SESSION_STORAGE_KEY);
-        } catch {
-          // ignore
+    try {
+      sessionStorage.removeItem(LEGACY_SESSION_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    let cancelled = false;
+    roleHospitalApi
+      .me()
+      .then((res) => {
+        if (cancelled) return;
+        if (res?.user) {
+          if (res.overview) {
+            initialOverviewRef.current = { role: res.user.role, data: res.overview };
+          }
+          setSessionUser(res.user);
         }
-        setRoleToken(null);
-        setSessionUser(null);
-      }
-    });
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setRoleToken(null);
+          setSessionUser(null);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const clearAuthError = useCallback(() => setAuthError(null), []);
@@ -137,7 +115,7 @@ export function RoleAuthProvider({ children }: { children: React.ReactNode }) {
       setAuthError(null);
       try {
         const res = await roleHospitalApi.login({ email, password, role });
-        persistSession(res.token, res.user, res.overview ?? null);
+        persistSession(res.token ?? null, res.user, res.overview ?? null);
         return res.user;
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Login failed.';
@@ -168,7 +146,7 @@ export function RoleAuthProvider({ children }: { children: React.ReactNode }) {
           role: 'patient',
           ...payload,
         });
-        persistSession(res.token, res.user, res.overview ?? null);
+        persistSession(res.token ?? null, res.user, res.overview ?? null);
         return res.user;
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Registration failed.';
@@ -184,7 +162,7 @@ export function RoleAuthProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(async () => {
     initialOverviewRef.current = null;
     try {
-      sessionStorage.removeItem(SESSION_STORAGE_KEY);
+      sessionStorage.removeItem(LEGACY_SESSION_STORAGE_KEY);
     } catch {
       // ignore
     }
