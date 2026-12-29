@@ -1973,7 +1973,7 @@ export function initializeAndRegisterHospitalRoutes(
     const query = String(req.body?.message || '').trim();
     const profile = (req.body?.profile || undefined) as SymptomProfileInput | undefined;
     const history = Array.isArray(req.body?.history)
-      ? (req.body.history as ConversationTurn[]).slice(-12)
+      ? (req.body.history as ConversationTurn[]).slice(-16)
       : undefined;
     const conversationState = (req.body?.conversationState || undefined) as
       | Partial<ConversationMemoryState>
@@ -2459,7 +2459,7 @@ export function initializeAndRegisterHospitalRoutes(
     const query = String(req.body?.message || '').trim();
     const profile = (req.body?.profile || undefined) as SymptomProfileInput | undefined;
     const history = Array.isArray(req.body?.history)
-      ? (req.body.history as ConversationTurn[]).slice(-12)
+      ? (req.body.history as ConversationTurn[]).slice(-16)
       : undefined;
     const conversationState = (req.body?.conversationState || undefined) as
       | Partial<ConversationMemoryState>

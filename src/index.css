@@ -6,32 +6,32 @@
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 
-  /* Smart Hospital Palette: White + Soft Green primary, Dark Green headings/nav, Soft Pink & Light Neutral accents */
-  --color-med-blue: #14532D;
-  --color-med-azure: #166534;
-  --color-med-teal: #15803D;
-  --color-med-teal-bright: #16A34A;
-  --color-med-sky: #DCFCE7;
-  --color-med-section: #F0FDF4;
-  --color-med-navy: #064E3B;
-  --color-med-mint: #ECFDF5;
-  --color-med-pink: #FDF2F8;
-  --color-med-pink-border: #FBCFE8;
-  --color-med-rose: #BE185D;
+  /* LifePulse Smart Hospital Palette: Ocean Blue & Teal clinical theme with Red emergency accents */
+  --color-med-blue: #04395E;
+  --color-med-azure: #075B8E;
+  --color-med-teal: #0D9488;
+  --color-med-teal-bright: #12B8A6;
+  --color-med-sky: #D5ECF7;
+  --color-med-section: #EBF5FB;
+  --color-med-navy: #04395E;
+  --color-med-mint: #E0F7F4;
+  --color-med-pink: #FEF2F2;
+  --color-med-pink-border: #FECACA;
+  --color-med-rose: #DC2626;
 }
 
 @layer base {
   html {
     scroll-behavior: smooth;
-    font-size: 16px;
+    font-size: 16.5px;
   }
 
   html.a11y-text-large {
-    font-size: 18px;
+    font-size: 18.5px;
   }
 
   html.a11y-text-xlarge {
-    font-size: 20px;
+    font-size: 20.5px;
   }
 
   html.a11y-reduced-motion *,
@@ -45,14 +45,14 @@
 
   body {
     font-family: var(--font-sans);
-    background-color: #ffffff;
-    color: #064e3b;
+    background-color: #EDF6FC;
+    color: #183247;
     transition: background-color 0.2s ease, color 0.2s ease;
   }
 
   .dark body {
-    background-color: #05130d;
-    color: #ecfdf5;
+    background-color: #06131D;
+    color: #E8F4FC;
   }
 
   html.a11y-high-contrast body {
@@ -66,7 +66,7 @@
   }
 
   html.a11y-high-contrast *:focus-visible {
-    outline: 3px solid #be185d !important;
+    outline: 3px solid #DC2626 !important;
     outline-offset: 2px;
   }
 
@@ -77,7 +77,7 @@
   }
 
   *:focus-visible {
-    outline: 2px solid #15803d;
+    outline: 2px solid #075B8E;
     outline-offset: 2px;
   }
 }

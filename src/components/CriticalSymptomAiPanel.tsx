@@ -610,7 +610,7 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
     const userId = `u-${Date.now()}`;
     const priorTurns: ConversationTurn[] = history
       .filter((m) => m.id !== 'welcome-msg')
-      .slice(-10)
+      .slice(-14)
       .map((m) => ({
         role: m.role,
         text: m.text,

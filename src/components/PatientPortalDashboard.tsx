@@ -43,6 +43,7 @@ import type {
 import { CriticalSymptomAiPanel } from './CriticalSymptomAiPanel';
 import { LifePulseLogo } from './LifePulseLogo';
 import { ThemeToggle } from './ThemeToggle';
+import lifepulseOceanBackdrop from '../assets/images/lifepulse_ocean_backdrop_1798477034391.jpg';
 
 type PatientTab =
   | 'overview'
@@ -696,57 +697,57 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
   const activeNav = navItems.find((n) => n.id === activeTab) ?? navItems[0];
 
   return (
-    <div className="relative isolate flex min-h-screen bg-[#F0FDF4] text-[#064E3B] transition-colors dark:bg-slate-950 dark:text-slate-100">
+    <div className="relative isolate flex min-h-screen bg-[#EBF5FB] text-[#04395E] transition-colors dark:bg-slate-950 dark:text-slate-100">
       <img
-        src="/src/assets/images/lifepulse_portal_sanctuary_1797424223756.jpg"
+        src={lifepulseOceanBackdrop}
         alt=""
         aria-hidden="true"
-        referrerPolicy="no-referrer"
-        className="pointer-events-none fixed inset-0 -z-20 h-full w-full object-cover opacity-18 dark:opacity-15"
+        className="pointer-events-none fixed inset-0 -z-20 h-full w-full object-cover opacity-48 dark:opacity-25"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 -z-10 bg-[#F0FDF4]/88 backdrop-blur-[1px] dark:bg-slate-950/90"
+        className="pointer-events-none fixed inset-0 -z-10 bg-[#EBF5FB]/72 backdrop-blur-[1px] dark:bg-slate-950/84"
       />
       {mobileNavOpen && (
         <div
-          className="fixed inset-0 z-30 bg-[#064E3B]/45 backdrop-blur-[1px] lg:hidden"
+          className="fixed inset-0 z-40 bg-[#04395E]/55 backdrop-blur-[2px] lg:hidden"
           onClick={() => setMobileNavOpen(false)}
+          aria-hidden="true"
         />
       )}
 
       {/* Patient Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-gradient-to-b from-[#064E3B] via-[#14532D] to-[#15803D] text-white transition-transform duration-200 lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex h-dvh w-72 max-w-[85vw] shrink-0 flex-col overflow-hidden bg-gradient-to-b from-[#04395E] via-[#075B8E] to-[#0D9488] text-white shadow-2xl transition-transform duration-300 ease-out lg:sticky lg:top-0 lg:z-30 lg:h-screen lg:w-72 lg:translate-x-0 lg:shadow-none ${
           mobileNavOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="flex h-16 items-center justify-between border-b border-white/10 px-4">
+        <div className="flex h-16 shrink-0 items-center justify-between border-b border-white/15 px-4">
           <LifePulseLogo size="sm" inverted showTagline tagline="Patient Portal" />
           <button
             type="button"
             onClick={() => setMobileNavOpen(false)}
             aria-label="Close sidebar"
-            className="rounded-lg p-1 text-[#BBF7D0] hover:text-white lg:hidden"
+            className="rounded-lg p-1.5 text-sky-100 hover:bg-white/15 hover:text-white lg:hidden"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="border-b border-white/10 px-5 py-3.5">
-          <div className="flex items-center gap-2 text-xs font-medium text-[#F9A8D4]">
+        <div className="shrink-0 border-b border-white/15 px-5 py-3.5">
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#7EF0DF]">
             <UserCheck className="h-3.5 w-3.5" />
             Patient Portal
           </div>
-          <div className="mt-0.5 truncate text-sm font-semibold text-white">
+          <div className="mt-0.5 truncate text-sm font-bold text-white">
             {overview?.patient.full_name || sessionUser?.fullName}
           </div>
-          <div className="truncate font-mono text-[11px] text-[#DCFCE7]/90">
+          <div className="truncate font-mono text-xs text-[#D5ECF7]/90">
             {overview?.patient.patient_id || sessionUser?.patientId}
           </div>
         </div>
 
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+        <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain px-3 py-4">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -758,20 +759,24 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
                   setActiveTab(item.id);
                   setMobileNavOpen(false);
                 }}
-                className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-all whitespace-nowrap ${
+                className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-all whitespace-nowrap ${
                   isActive
-                    ? 'bg-[#FDF2F8] text-[#831843] font-semibold shadow-xs'
-                    : 'text-[#ECFDF5]/90 hover:bg-white/10 hover:text-white'
+                    ? 'bg-white text-[#04395E] font-bold shadow-sm'
+                    : 'text-[#E8F4FC]/95 hover:bg-white/15 hover:text-white'
                 }`}
               >
-                <span className="flex items-center gap-2.5">
+                <span className="flex min-w-0 items-center gap-2.5">
                   <Icon className="h-4 w-4 shrink-0" />
-                  <span>{item.label}</span>
+                  <span className="truncate">{item.label}</span>
                 </span>
                 {typeof item.count === 'number' && item.count > 0 && (
                   <span
-                    className={`font-mono text-xs font-semibold tabular-nums ${
-                      item.id === 'emergency' ? 'text-red-200' : isActive ? 'text-[#BE185D]' : 'text-[#BBF7D0]'
+                    className={`shrink-0 rounded-md px-1.5 py-0.5 font-mono text-xs font-bold tabular-nums ${
+                      item.id === 'emergency'
+                        ? 'bg-red-600 text-white'
+                        : isActive
+                          ? 'bg-[#E8F4FC] text-[#04395E]'
+                          : 'bg-white/20 text-white'
                     }`}
                   >
                     {item.count}
@@ -782,18 +787,18 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
           })}
         </nav>
 
-        <div className="border-t border-white/10 p-4 space-y-2">
-          <div className="rounded-lg bg-white/10 px-3 py-2 text-[11px] text-[#ECFDF5]">
-            <div className="flex items-center gap-1.5 font-semibold text-white">
-              <Phone className="h-3 w-3 text-[#F9A8D4]" />
+        <div className="shrink-0 border-t border-white/15 p-4 space-y-2">
+          <div className="rounded-lg border border-red-400/50 bg-red-600/25 px-3 py-2 text-xs text-red-50">
+            <div className="flex items-center gap-1.5 font-bold text-white">
+              <Phone className="h-3.5 w-3.5 text-red-200" />
               24/7 Emergency Desk
             </div>
-            <div className="mt-0.5 font-mono text-[#DCFCE7]">112 · 108 · +91-80-2699-0911</div>
+            <div className="mt-0.5 font-mono text-red-100">112 · 108</div>
           </div>
           <button
             type="button"
             onClick={() => setEmergencyModalOpen(true)}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-red-600 px-3 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-red-700"
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-red-600 px-3 py-2.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-red-700"
           >
             <Siren className="h-4 w-4" />
             EMERGENCY CARE
@@ -801,9 +806,9 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
           <button
             type="button"
             onClick={() => void logout()}
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-[#ECFDF5] transition-colors hover:bg-white/10"
+            className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/25 bg-white/10 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-white/20"
           >
-            <LogOut className="h-3.5 w-3.5 text-[#BBF7D0]" />
+            <LogOut className="h-4 w-4 text-[#7EF0DF]" />
             Logout
           </button>
         </div>
@@ -811,19 +816,19 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-[#DCFCE7] bg-white/95 backdrop-blur-xs px-5 lg:px-8 dark:border-slate-800 dark:bg-slate-900/95">
+        <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-[#D5ECF7] bg-white/95 backdrop-blur-xs px-5 lg:px-8 dark:border-slate-800 dark:bg-slate-900/95">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
               aria-label="Open menu"
-              className="rounded-lg border border-[#DCFCE7] p-2 text-[#064E3B] hover:bg-[#ECFDF5] lg:hidden dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="rounded-lg border border-[#D5ECF7] p-2 text-[#04395E] hover:bg-[#E8F4FC] lg:hidden dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               <Menu className="h-4 w-4" />
             </button>
             <div className="truncate">
-              <div className="text-xs font-medium text-[#15803D] dark:text-emerald-400">Patient Health Portal</div>
-              <h1 className="font-display text-base font-bold text-[#064E3B] truncate dark:text-white">{activeNav.label}</h1>
+              <div className="text-xs font-semibold text-[#0D9488] dark:text-sky-400">Patient Health Portal</div>
+              <h1 className="font-display text-base font-bold text-[#04395E] truncate dark:text-white">{activeNav.label}</h1>
             </div>
           </div>
 
@@ -831,7 +836,7 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
             <button
               type="button"
               onClick={() => setActiveTab('ai_assistant')}
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-[#FBCFE8] bg-[#FDF2F8] px-3 py-2 text-xs font-semibold text-[#831843] hover:bg-[#FCE7F3] whitespace-nowrap dark:border-pink-800 dark:bg-pink-950/50 dark:text-pink-300"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-[#CBE6F5] bg-[#E8F4FC] px-3 py-2 text-xs font-semibold text-[#04395E] hover:bg-[#D5ECF7] whitespace-nowrap dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-200"
             >
               <Sparkles className="h-3.5 w-3.5" />
               AI Assistant
@@ -848,7 +853,7 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
             <button
               type="button"
               onClick={() => fetchOverview()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCFCE7] px-3 py-2 text-xs font-medium text-[#064E3B] hover:bg-[#ECFDF5] dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#D5ECF7] px-3 py-2 text-xs font-medium text-[#04395E] hover:bg-[#E8F4FC] dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Refresh</span>
@@ -856,7 +861,7 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
             <button
               type="button"
               onClick={() => void logout()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#BBF7D0] bg-[#ECFDF5] px-3 py-2 text-xs font-semibold text-[#14532D] transition-colors hover:bg-[#DCFCE7] dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#CBE6F5] bg-[#E8F4FC] px-3 py-2 text-xs font-semibold text-[#075B8E] transition-colors hover:bg-[#D5ECF7] dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-300"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Logout</span>
@@ -1078,7 +1083,7 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
                               <span
                                 className={`font-medium ${
                                   doc.status === 'Available'
-                                    ? 'text-emerald-700 dark:text-emerald-400'
+                                    ? 'text-sky-700 dark:text-sky-400'
                                     : doc.status === 'Off Shift'
                                       ? 'text-slate-500 dark:text-slate-400'
                                       : 'text-amber-700 dark:text-amber-400'
@@ -1128,7 +1133,7 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
                                     appt.appointment_type === 'Emergency'
                                       ? 'text-red-700 dark:text-red-400'
                                       : appt.status === 'Confirmed'
-                                        ? 'text-emerald-700 dark:text-emerald-400'
+                                        ? 'text-sky-700 dark:text-sky-400'
                                         : appt.status === 'Cancelled'
                                           ? 'text-slate-400'
                                           : 'text-sky-700 dark:text-sky-400'
@@ -1227,7 +1232,7 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
                               <div
                                 className={`font-semibold ${
                                   doc.status === 'Available'
-                                    ? 'text-emerald-700 dark:text-emerald-400'
+                                    ? 'text-sky-700 dark:text-sky-400'
                                     : doc.status === 'Off Shift'
                                       ? 'text-slate-500 dark:text-slate-400'
                                       : 'text-amber-700 dark:text-amber-400'
@@ -1417,8 +1422,8 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
                             onClick={() => setConsultationMode(m)}
                             className={`rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
                               consultationMode === m
-                                ? 'border-[#14532D] bg-[#14532D] text-white'
-                                : 'border-[#DCFCE7] bg-[#F0FDF4] text-[#064E3B] hover:bg-[#ECFDF5] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                                ? 'border-[#075B8E] bg-[#075B8E] text-white'
+                                : 'border-[#D5ECF7] bg-[#EBF5FB] text-[#04395E] hover:bg-[#E8F4FC] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
                             }`}
                           >
                             {m === 'Offline' ? 'In-Clinic (Offline)' : 'Video Consult (Online)'}
@@ -1436,14 +1441,14 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
                         value={symptoms}
                         onChange={(e) => setSymptoms(e.target.value)}
                         placeholder="Describe symptoms or consultation purpose..."
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#14532D] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#075B8E] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                       />
                     </div>
 
                     <button
                       type="submit"
                       disabled={busyAction || !selectedSlot}
-                      className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-[#14532D] to-[#15803D] px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-all hover:brightness-105 disabled:opacity-50"
+                      className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-[#075B8E] to-[#0D9488] px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-all hover:brightness-105 disabled:opacity-50"
                     >
                       {busyAction ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
@@ -1487,7 +1492,7 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
                           </div>
                           <div className="flex justify-between">
                             <span className="text-slate-500 dark:text-slate-400">Duty Status</span>
-                            <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                            <span className="font-semibold text-sky-700 dark:text-sky-400">
                               {selectedDoctor.status}
                             </span>
                           </div>
@@ -1508,14 +1513,14 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
                     )}
 
                     {bookingConfirmation && (
-                      <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-5 dark:border-emerald-800/70 dark:bg-emerald-950/40">
-                        <div className="text-xs font-bold text-emerald-900 dark:text-emerald-300">
+                      <div className="rounded-xl border border-sky-300 bg-sky-50 p-5 dark:border-sky-800/70 dark:bg-sky-950/40">
+                        <div className="text-xs font-bold text-sky-900 dark:text-sky-300">
                           BOOKING CONFIRMED
                         </div>
                         <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">
                           {bookingConfirmation.doctor_name}
                         </p>
-                        <div className="mt-3 space-y-1.5 text-xs text-emerald-900 tabular-nums dark:text-emerald-200">
+                        <div className="mt-3 space-y-1.5 text-xs text-sky-900 tabular-nums dark:text-sky-200">
                           <div className="flex justify-between">
                             <span>Appointment ID</span>
                             <span className="font-mono font-semibold">
@@ -1672,7 +1677,7 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
                                     </button>
                                   ) : appt.status === 'Completed' ? (
                                     reviewedApptIds.has(appt.appointment_id) ? (
-                                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#15803D] dark:text-emerald-400">
+                                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0D9488] dark:text-sky-400">
                                         <CheckCircle2 className="h-3.5 w-3.5" />
                                         Reviewed
                                       </span>
@@ -1686,7 +1691,7 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
                                           setReviewWaitRating(4);
                                           setReviewComment('');
                                         }}
-                                        className="inline-flex items-center gap-1 rounded-lg border border-[#FBCFE8] bg-[#FDF2F8] px-2.5 py-1 text-xs font-semibold text-[#831843] hover:bg-[#FCE7F3] dark:border-pink-800 dark:bg-pink-950/40 dark:text-pink-300"
+                                        className="inline-flex items-center gap-1 rounded-lg border border-[#CBE6F5] bg-[#E8F4FC] px-2.5 py-1 text-xs font-semibold text-[#04395E] hover:bg-[#D5ECF7] dark:border-slate-700 dark:bg-red-950/40 dark:text-sky-300"
                                       >
                                         <Star className="h-3 w-3" />
                                         Write Review
@@ -1708,12 +1713,12 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
 
               {activeTab === 'queue_tracker' && (
                 <div className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#DCFCE7] bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D5ECF7] bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
                     <div>
-                      <h2 className="font-display text-base font-bold text-[#064E3B] dark:text-white">
+                      <h2 className="font-display text-base font-bold text-[#04395E] dark:text-white">
                         Live Appointment &amp; Consultation Queue Tracker
                       </h2>
-                      <p className="text-xs text-[#166534] dark:text-slate-400">
+                      <p className="text-xs text-[#064B76] dark:text-slate-400">
                         Real-time consultation token progress, active waiting count, and physician delay notices.
                         {liveQueueRefreshed ? ` · Updated ${liveQueueRefreshed.slice(11, 19)}` : ''}
                       </p>
@@ -1721,7 +1726,7 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
                     <button
                       type="button"
                       onClick={() => void loadLiveQueue()}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCFCE7] bg-[#F0FDF4] px-3.5 py-2 text-xs font-semibold text-[#14532D] hover:bg-[#ECFDF5] dark:border-slate-700 dark:bg-slate-800 dark:text-emerald-300"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#D5ECF7] bg-[#EBF5FB] px-3.5 py-2 text-xs font-semibold text-[#075B8E] hover:bg-[#E8F4FC] dark:border-slate-700 dark:bg-slate-800 dark:text-sky-300"
                     >
                       {liveQueueLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
                       Refresh Live Queue
@@ -1729,7 +1734,7 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
                   </div>
 
                   {liveQueueItems.length === 0 ? (
-                    <div className="rounded-2xl border border-[#DCFCE7] bg-white p-8 text-center text-xs text-[#166534] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+                    <div className="rounded-2xl border border-[#D5ECF7] bg-white p-8 text-center text-xs text-[#064B76] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
                       You have no active queued appointments today. Book a slot to receive a live consultation token.
                     </div>
                   ) : (
@@ -1741,39 +1746,39 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
                           stages.findIndex((s) => s.toLowerCase() === (item.queue_stage || 'Booked').toLowerCase())
                         );
                         return (
-                          <div key={item.appointment_id} className="rounded-2xl border border-[#DCFCE7] bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                          <div key={item.appointment_id} className="rounded-2xl border border-[#D5ECF7] bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
                             <div className="flex items-start justify-between gap-3">
                               <div>
-                                <div className="text-xs font-semibold text-[#15803D] dark:text-emerald-400">
+                                <div className="text-xs font-semibold text-[#0D9488] dark:text-sky-400">
                                   {item.department_name} · {item.consultation_mode || 'Offline'}
                                 </div>
-                                <h3 className="font-display text-base font-bold text-[#064E3B] dark:text-white">
+                                <h3 className="font-display text-base font-bold text-[#04395E] dark:text-white">
                                   {item.doctor_name}
                                 </h3>
                                 <div className="mt-0.5 font-mono text-xs text-slate-500">
                                   {item.appointment_date} · {item.time_slot}
                                 </div>
                               </div>
-                              <div className="rounded-xl border border-[#FBCFE8] bg-[#FDF2F8] px-3 py-1.5 text-center dark:border-pink-800 dark:bg-pink-950/40">
-                                <div className="text-[10px] font-semibold text-[#9D174D]">YOUR TOKEN</div>
-                                <div className="font-mono text-base font-bold text-[#831843] dark:text-pink-300">{item.queue_number}</div>
+                              <div className="rounded-xl border border-[#CBE6F5] bg-[#E8F4FC] px-3 py-1.5 text-center dark:border-slate-700 dark:bg-red-950/40">
+                                <div className="text-[10px] font-semibold text-[#064B76]">YOUR TOKEN</div>
+                                <div className="font-mono text-base font-bold text-[#04395E] dark:text-sky-300">{item.queue_number}</div>
                               </div>
                             </div>
 
-                            <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-[#F0FDF4] p-3 text-xs tabular-nums dark:bg-slate-800/70">
+                            <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-[#EBF5FB] p-3 text-xs tabular-nums dark:bg-slate-800/70">
                               <div>
                                 <div className="text-slate-500">Now Serving</div>
-                                <div className="font-mono font-bold text-[#064E3B] dark:text-white">
+                                <div className="font-mono font-bold text-[#04395E] dark:text-white">
                                   {item.current_token_serving || 'Opening'}
                                 </div>
                               </div>
                               <div>
                                 <div className="text-slate-500">Ahead</div>
-                                <div className="font-mono font-bold text-[#064E3B] dark:text-white">{item.patients_ahead}</div>
+                                <div className="font-mono font-bold text-[#04395E] dark:text-white">{item.patients_ahead}</div>
                               </div>
                               <div>
                                 <div className="text-slate-500">Est. Wait</div>
-                                <div className="font-mono font-bold text-[#14532D] dark:text-emerald-400">{item.estimated_wait_minutes} min</div>
+                                <div className="font-mono font-bold text-[#075B8E] dark:text-sky-400">{item.estimated_wait_minutes} min</div>
                               </div>
                             </div>
 
@@ -1789,7 +1794,7 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
                                   key={st}
                                   className={`flex-1 rounded-lg px-2 py-1.5 text-center font-semibold ${
                                     idx <= activeIdx
-                                      ? 'bg-[#14532D] text-white'
+                                      ? 'bg-[#075B8E] text-white'
                                       : 'bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500'
                                   }`}
                                 >
@@ -1978,7 +1983,7 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
                             <p className="mt-1 text-slate-600 dark:text-slate-300">Symptoms: {rec.symptoms}</p>
                           )}
                           {rec.prescription && (
-                            <p className="mt-1 font-medium text-emerald-800 dark:text-emerald-400">
+                            <p className="mt-1 font-medium text-sky-800 dark:text-sky-400">
                               Prescription: {rec.prescription}
                             </p>
                           )}
@@ -1996,31 +2001,31 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
                   <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
                     <form
                       onSubmit={handleSaveAssessment}
-                      className="rounded-2xl border border-[#DCFCE7] bg-white p-5 shadow-xs space-y-4 lg:col-span-6 dark:border-slate-800 dark:bg-slate-900"
+                      className="rounded-2xl border border-[#D5ECF7] bg-white p-5 shadow-xs space-y-4 lg:col-span-6 dark:border-slate-800 dark:bg-slate-900"
                     >
                       <div>
-                        <h2 className="font-display text-base font-bold text-[#064E3B] dark:text-white">
+                        <h2 className="font-display text-base font-bold text-[#04395E] dark:text-white">
                           Preventive Health Risk Survey (Non-Diagnostic)
                         </h2>
-                        <p className="mt-0.5 text-xs text-[#166534] dark:text-slate-400">
+                        <p className="mt-0.5 text-xs text-[#064B76] dark:text-slate-400">
                           Track lifestyle habits over time. For symptoms or emergency warning signs, contact a physician or call 112 / 108.
                         </p>
                       </div>
                       <div className="grid grid-cols-2 gap-3 text-xs">
                         <div>
-                          <label className="font-semibold text-[#064E3B] dark:text-slate-200">Sleep (hrs/night)</label>
+                          <label className="font-semibold text-[#04395E] dark:text-slate-200">Sleep (hrs/night)</label>
                           <input type="number" min={2} max={14} value={hraSleep} onChange={(e) => setHraSleep(Number(e.target.value))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-800" />
                         </div>
                         <div>
-                          <label className="font-semibold text-[#064E3B] dark:text-slate-200">Activity (min/week)</label>
+                          <label className="font-semibold text-[#04395E] dark:text-slate-200">Activity (min/week)</label>
                           <input type="number" min={0} max={1200} value={hraExercise} onChange={(e) => setHraExercise(Number(e.target.value))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-800" />
                         </div>
                         <div>
-                          <label className="font-semibold text-[#064E3B] dark:text-slate-200">Hydration (L/day)</label>
+                          <label className="font-semibold text-[#04395E] dark:text-slate-200">Hydration (L/day)</label>
                           <input type="number" step="0.5" min={0.5} max={6} value={hraHydration} onChange={(e) => setHraHydration(Number(e.target.value))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-800" />
                         </div>
                         <div>
-                          <label className="font-semibold text-[#064E3B] dark:text-slate-200">Smoking Status</label>
+                          <label className="font-semibold text-[#04395E] dark:text-slate-200">Smoking Status</label>
                           <select value={hraSmoking} onChange={(e) => setHraSmoking(e.target.value as 'Never' | 'Former' | 'Current')} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-800">
                             <option value="Never">Never</option>
                             <option value="Former">Former</option>
@@ -2028,25 +2033,25 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
                           </select>
                         </div>
                         <div>
-                          <label className="font-semibold text-[#064E3B] dark:text-slate-200">Balanced Diet (1-5)</label>
+                          <label className="font-semibold text-[#04395E] dark:text-slate-200">Balanced Diet (1-5)</label>
                           <input type="number" min={1} max={5} value={hraDiet} onChange={(e) => setHraDiet(Number(e.target.value))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-800" />
                         </div>
                         <div>
-                          <label className="font-semibold text-[#064E3B] dark:text-slate-200">Stress Level (1-5)</label>
+                          <label className="font-semibold text-[#04395E] dark:text-slate-200">Stress Level (1-5)</label>
                           <input type="number" min={1} max={5} value={hraStress} onChange={(e) => setHraStress(Number(e.target.value))} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-800" />
                         </div>
                       </div>
                       <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
-                        <input type="checkbox" checked={hraCheckup} onChange={(e) => setHraCheckup(e.target.checked)} className="accent-[#14532D]" />
+                        <input type="checkbox" checked={hraCheckup} onChange={(e) => setHraCheckup(e.target.checked)} className="accent-[#075B8E]" />
                         Completed a routine preventive checkup in the past 12 months
                       </label>
-                      <button type="submit" disabled={busyAction} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#14532D] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#064E3B] disabled:opacity-50">
+                      <button type="submit" disabled={busyAction} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#075B8E] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#04395E] disabled:opacity-50">
                         Save Wellness Score to My History
                       </button>
                     </form>
 
-                    <div className="rounded-2xl border border-[#DCFCE7] bg-white p-5 shadow-xs lg:col-span-6 dark:border-slate-800 dark:bg-slate-900">
-                      <h3 className="font-display text-base font-bold text-[#064E3B] dark:text-white">
+                    <div className="rounded-2xl border border-[#D5ECF7] bg-white p-5 shadow-xs lg:col-span-6 dark:border-slate-800 dark:bg-slate-900">
+                      <h3 className="font-display text-base font-bold text-[#04395E] dark:text-white">
                         Saved Assessment History ({assessments.length})
                       </h3>
                       <div className="mt-3 max-h-72 space-y-2.5 overflow-y-auto">
@@ -2054,9 +2059,9 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
                           <p className="py-6 text-center text-xs text-slate-500">No saved wellness assessments yet.</p>
                         ) : (
                           assessments.map((a) => (
-                            <div key={a.assessment_id} className="rounded-xl border border-[#DCFCE7] bg-[#F0FDF4] p-3 text-xs dark:border-slate-800 dark:bg-slate-800/70">
+                            <div key={a.assessment_id} className="rounded-xl border border-[#D5ECF7] bg-[#EBF5FB] p-3 text-xs dark:border-slate-800 dark:bg-slate-800/70">
                               <div className="flex items-center justify-between gap-2">
-                                <span className="font-bold text-[#14532D] dark:text-emerald-300">
+                                <span className="font-bold text-[#075B8E] dark:text-sky-300">
                                   Score {a.wellness_score}/100 · {a.risk_band}
                                 </span>
                                 <button
@@ -2081,9 +2086,9 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
                   <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
                     <form
                       onSubmit={handleGrantCaregiver}
-                      className="rounded-2xl border border-[#FBCFE8] bg-[#FDF2F8]/55 p-5 shadow-xs space-y-3 lg:col-span-5 dark:border-slate-800 dark:bg-slate-900"
+                      className="rounded-2xl border border-[#CBE6F5] bg-[#E8F4FC]/55 p-5 shadow-xs space-y-3 lg:col-span-5 dark:border-slate-800 dark:bg-slate-900"
                     >
-                      <div className="flex items-center gap-2 text-[#831843] dark:text-pink-300">
+                      <div className="flex items-center gap-2 text-[#04395E] dark:text-sky-300">
                         <ShieldCheck className="h-4 w-4" />
                         <h3 className="font-display text-base font-bold">Authorize Family / Caregiver Access</h3>
                       </div>
@@ -2097,7 +2102,7 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
                       </div>
                       <input type="email" required value={cgEmail} onChange={(e) => setCgEmail(e.target.value)} placeholder="Caregiver email address" className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-800" />
                       <div className="space-y-1.5 text-xs">
-                        <div className="font-semibold text-[#064E3B] dark:text-slate-200">Permissions to Share:</div>
+                        <div className="font-semibold text-[#04395E] dark:text-slate-200">Permissions to Share:</div>
                         {[
                           { id: 'appointment_updates', label: 'Appointment updates' },
                           { id: 'follow_up_schedules', label: 'Follow-up schedules' },
@@ -2113,28 +2118,28 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
                                   e.target.checked ? [...prev, perm.id] : prev.filter((x) => x !== perm.id)
                                 )
                               }
-                              className="accent-[#14532D]"
+                              className="accent-[#075B8E]"
                             />
                             {perm.label}
                           </label>
                         ))}
                       </div>
                       <label className="flex items-start gap-2 rounded-lg bg-white p-2.5 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                        <input type="checkbox" checked={cgConsent} onChange={(e) => setCgConsent(e.target.checked)} className="mt-0.5 accent-[#14532D]" />
+                        <input type="checkbox" checked={cgConsent} onChange={(e) => setCgConsent(e.target.checked)} className="mt-0.5 accent-[#075B8E]" />
                         <span>I explicitly consent to share only the selected medical updates above with this caregiver.</span>
                       </label>
-                      <button type="submit" disabled={busyAction} className="w-full rounded-xl bg-[#14532D] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#064E3B]">
+                      <button type="submit" disabled={busyAction} className="w-full rounded-xl bg-[#075B8E] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#04395E]">
                         Generate Caregiver Access Code
                       </button>
                       {issuedCaregiverCode && (
-                        <div className="rounded-xl border border-[#BBF7D0] bg-[#ECFDF5] p-3 text-xs text-[#064E3B]">
+                        <div className="rounded-xl border border-[#CBE6F5] bg-[#E8F4FC] p-3 text-xs text-[#04395E]">
                           Share code <span className="font-mono font-bold">{issuedCaregiverCode.code}</span> with {issuedCaregiverCode.email}.
                         </div>
                       )}
                     </form>
 
-                    <div className="rounded-2xl border border-[#DCFCE7] bg-white p-5 shadow-xs space-y-4 lg:col-span-7 dark:border-slate-800 dark:bg-slate-900">
-                      <h3 className="font-display text-base font-bold text-[#064E3B] dark:text-white">
+                    <div className="rounded-2xl border border-[#D5ECF7] bg-white p-5 shadow-xs space-y-4 lg:col-span-7 dark:border-slate-800 dark:bg-slate-900">
+                      <h3 className="font-display text-base font-bold text-[#04395E] dark:text-white">
                         Active &amp; Revoked Caregivers ({caregivers.length})
                       </h3>
                       <div className="space-y-2.5 text-xs">
@@ -2142,15 +2147,15 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
                           <p className="py-4 text-center text-slate-500">No caregivers authorized yet.</p>
                         ) : (
                           caregivers.map((cg) => (
-                            <div key={cg.auth_id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DCFCE7] bg-[#F0FDF4]/60 p-3 dark:border-slate-800 dark:bg-slate-800/60">
+                            <div key={cg.auth_id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D5ECF7] bg-[#EBF5FB]/60 p-3 dark:border-slate-800 dark:bg-slate-800/60">
                               <div>
-                                <div className="font-semibold text-[#064E3B] dark:text-white">
+                                <div className="font-semibold text-[#04395E] dark:text-white">
                                   {cg.caregiver_name} ({cg.relationship})
                                 </div>
                                 <div className="text-slate-500">
                                   {cg.caregiver_email} · Code <span className="font-mono font-bold">{cg.access_code}</span>
                                 </div>
-                                <div className="mt-0.5 text-[11px] text-[#15803D]">
+                                <div className="mt-0.5 text-[11px] text-[#0D9488]">
                                   Scope: {(cg.permissions || []).join(', ')}
                                 </div>
                               </div>
@@ -2188,8 +2193,8 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
                   </div>
 
                   {/* Event Registrations */}
-                  <div className="rounded-2xl border border-[#DCFCE7] bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-                    <h3 className="font-display text-base font-bold text-[#064E3B] dark:text-white">
+                  <div className="rounded-2xl border border-[#D5ECF7] bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                    <h3 className="font-display text-base font-bold text-[#04395E] dark:text-white">
                       My Registered Health Camps &amp; Workshops ({eventRegistrations.length})
                     </h3>
                     <div className="mt-3 space-y-2 text-xs">
@@ -2199,12 +2204,12 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
                         eventRegistrations.map((reg) => (
                           <div key={String(reg.registration_id)} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
                             <div>
-                              <div className="font-semibold text-[#064E3B] dark:text-white">{String(reg.event_title)}</div>
+                              <div className="font-semibold text-[#04395E] dark:text-white">{String(reg.event_title)}</div>
                               <div className="text-slate-500">
                                 {String(reg.event_date)} · {String(reg.start_time)} · {String(reg.venue)} · Reg ID {String(reg.registration_id)}
                               </div>
                             </div>
-                            <span className="font-semibold text-[#15803D]">{String(reg.status)}</span>
+                            <span className="font-semibold text-[#0D9488]">{String(reg.status)}</span>
                           </div>
                         ))
                       )}
@@ -2559,11 +2564,11 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-xs">
           <form
             onSubmit={handleReviewSubmit}
-            className="w-full max-w-md rounded-2xl border border-[#DCFCE7] bg-white p-6 shadow-xl space-y-4 dark:border-slate-700 dark:bg-slate-900"
+            className="w-full max-w-md rounded-2xl border border-[#D5ECF7] bg-white p-6 shadow-xl space-y-4 dark:border-slate-700 dark:bg-slate-900"
           >
             <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
               <div>
-                <h3 className="font-display text-base font-bold text-[#064E3B] dark:text-white">
+                <h3 className="font-display text-base font-bold text-[#04395E] dark:text-white">
                   Submit Verified Experience Review
                 </h3>
                 <p className="text-[11px] text-slate-500">
@@ -2576,20 +2581,20 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
             </div>
             <div className="grid grid-cols-3 gap-2 text-xs">
               <div>
-                <label className="font-semibold text-[#064E3B] dark:text-slate-200">Overall (1-5)</label>
+                <label className="font-semibold text-[#04395E] dark:text-slate-200">Overall (1-5)</label>
                 <input type="number" min={1} max={5} value={reviewOverall} onChange={(e) => setReviewOverall(Number(e.target.value))} className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 dark:border-slate-700 dark:bg-slate-800" />
               </div>
               <div>
-                <label className="font-semibold text-[#064E3B] dark:text-slate-200">Doctor Care</label>
+                <label className="font-semibold text-[#04395E] dark:text-slate-200">Doctor Care</label>
                 <input type="number" min={1} max={5} value={reviewDoctorRating} onChange={(e) => setReviewDoctorRating(Number(e.target.value))} className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 dark:border-slate-700 dark:bg-slate-800" />
               </div>
               <div>
-                <label className="font-semibold text-[#064E3B] dark:text-slate-200">Wait Time</label>
+                <label className="font-semibold text-[#04395E] dark:text-slate-200">Wait Time</label>
                 <input type="number" min={1} max={5} value={reviewWaitRating} onChange={(e) => setReviewWaitRating(Number(e.target.value))} className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 dark:border-slate-700 dark:bg-slate-800" />
               </div>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#064E3B] dark:text-slate-200">Your Experience</label>
+              <label className="block text-xs font-semibold text-[#04395E] dark:text-slate-200">Your Experience</label>
               <textarea
                 rows={3}
                 required
@@ -2601,14 +2606,14 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
               />
             </div>
             <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
-              <input type="checkbox" checked={reviewAnonymous} onChange={(e) => setReviewAnonymous(e.target.checked)} className="accent-[#14532D]" />
+              <input type="checkbox" checked={reviewAnonymous} onChange={(e) => setReviewAnonymous(e.target.checked)} className="accent-[#075B8E]" />
               Display my review anonymously (&ldquo;Verified Patient&rdquo;)
             </label>
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setReviewTargetAppt(null)} className="rounded-lg border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-700">
                 Close
               </button>
-              <button type="submit" disabled={busyAction} className="rounded-lg bg-[#14532D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#064E3B] disabled:opacity-50">
+              <button type="submit" disabled={busyAction} className="rounded-lg bg-[#075B8E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#04395E] disabled:opacity-50">
                 Publish Verified Review
               </button>
             </div>

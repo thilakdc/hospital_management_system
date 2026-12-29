@@ -44,6 +44,7 @@ import { CrowdCharts } from './CrowdCharts';
 import { LifePulseLogo } from './LifePulseLogo';
 import { MlInsightsPanel } from './MlInsightsPanel';
 import { ThemeToggle } from './ThemeToggle';
+import lifepulseOceanBackdrop from '../assets/images/lifepulse_ocean_backdrop_1798477034391.jpg';
 
 type AdminTab =
   | 'overview'
@@ -82,6 +83,7 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
 
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
   const [overview, setOverview] = useState<AdminOverviewResponse | null>(
     () => initialOverviewRef.current
   );
@@ -172,6 +174,20 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
     }, 10000);
     return () => clearInterval(timer);
   }, [fetchOverview]);
+
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileNavOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [mobileNavOpen]);
 
   const filteredPatients = useMemo(() => {
     if (!overview) return [];
@@ -516,55 +532,66 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
   }, [overview, reportWindow]);
 
   return (
-    <div className="relative isolate flex min-h-screen bg-[#F0FDF4] text-[#064E3B] transition-colors dark:bg-slate-950 dark:text-slate-100">
+    <div className="relative isolate flex min-h-screen bg-[#EBF5FB] text-[#04395E] transition-colors dark:bg-slate-950 dark:text-slate-100">
       <img
-        src="/src/assets/images/lifepulse_diagnostic_ambient_1797424223566.jpg"
+        src={lifepulseOceanBackdrop}
         alt=""
         aria-hidden="true"
-        referrerPolicy="no-referrer"
-        className="pointer-events-none fixed inset-0 -z-20 h-full w-full object-cover opacity-15 dark:opacity-12"
+        className="pointer-events-none fixed inset-0 -z-20 h-full w-full object-cover opacity-48 dark:opacity-25"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 -z-10 bg-[#F0FDF4]/88 backdrop-blur-[1px] dark:bg-slate-950/90"
+        className="pointer-events-none fixed inset-0 -z-10 bg-[#EBF5FB]/72 backdrop-blur-[1px] dark:bg-slate-950/84"
       />
       {mobileNavOpen && (
         <div
-          className="fixed inset-0 z-30 bg-[#064E3B]/45 backdrop-blur-[1px] dark:bg-black/60 lg:hidden"
+          className="fixed inset-0 z-40 bg-[#04395E]/55 backdrop-blur-[2px] transition-opacity dark:bg-black/65 lg:hidden"
           onClick={() => setMobileNavOpen(false)}
+          aria-hidden="true"
         />
       )}
 
-      {/* Head-Coordinator Sidebar */}
+      {/* Head-Coordinator Sliding Sidebar Drawer (Mobile Slide-Over + Desktop Sticky/Collapsible) */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-gradient-to-b from-[#064E3B] via-[#14532D] to-[#15803D] text-white transition-transform duration-200 dark:from-slate-900 dark:via-slate-900 dark:to-slate-950 dark:border-r dark:border-slate-800 lg:static lg:translate-x-0 ${
-          mobileNavOpen ? 'translate-x-0' : '-translate-x-full'
+        aria-label="Head-Coordinator navigation"
+        className={`fixed inset-y-0 left-0 z-50 flex h-dvh w-72 max-w-[85vw] shrink-0 flex-col overflow-hidden bg-gradient-to-b from-[#04395E] via-[#075B8E] to-[#0D9488] text-white shadow-2xl transition-all duration-300 ease-out dark:from-slate-900 dark:via-slate-900 dark:to-slate-950 dark:border-r dark:border-slate-800 lg:sticky lg:top-0 lg:z-30 lg:h-screen lg:shadow-none ${
+          mobileNavOpen ? 'translate-x-0 pointer-events-auto' : '-translate-x-full pointer-events-none lg:pointer-events-auto'
+        } ${
+          desktopSidebarOpen ? 'lg:w-72 lg:translate-x-0 lg:opacity-100' : 'lg:w-0 lg:-translate-x-full lg:opacity-0 lg:border-r-0 lg:pointer-events-none'
         }`}
       >
-        <div className="flex h-16 items-center justify-between border-b border-white/15 px-4">
+        <div className="flex h-16 shrink-0 items-center justify-between border-b border-white/15 px-4">
           <LifePulseLogo size="sm" inverted showTagline tagline="Coordinator Console" />
           <button
             type="button"
             onClick={() => setMobileNavOpen(false)}
-            aria-label="Close sidebar"
-            className="rounded-lg p-1 text-emerald-200 hover:text-white lg:hidden"
+            aria-label="Close navigation menu"
+            className="rounded-lg p-1.5 text-sky-100 hover:bg-white/15 hover:text-white lg:hidden"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setDesktopSidebarOpen(false)}
+            aria-label="Collapse sidebar"
+            className="hidden rounded-lg p-1.5 text-sky-100 hover:bg-white/15 hover:text-white lg:inline-flex"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="border-b border-white/15 px-5 py-3.5">
-          <div className="flex items-center gap-2 text-xs font-medium text-[#FCE7F3]">
+        <div className="shrink-0 border-b border-white/15 px-5 py-3.5">
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#7EF0DF]">
             <ShieldCheck className="h-3.5 w-3.5" />
             Head-Coordinator
           </div>
-          <div className="mt-0.5 truncate text-sm font-semibold text-white">
+          <div className="mt-0.5 truncate text-sm font-bold text-white">
             {sessionUser?.fullName || 'Head-Coordinator'}
           </div>
-          <div className="truncate text-[11px] text-emerald-100/90">{sessionUser?.email}</div>
+          <div className="truncate text-xs text-sky-100/90">{sessionUser?.email}</div>
         </div>
 
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+        <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain px-3 py-4">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -576,26 +603,24 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
                   setActiveTab(item.id);
                   setMobileNavOpen(false);
                 }}
-                className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-all whitespace-nowrap ${
+                className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-all whitespace-nowrap ${
                   isActive
-                    ? 'bg-[#FDF2F8] text-[#831843] shadow-xs font-semibold'
-                    : 'text-emerald-50/90 hover:bg-white/10 hover:text-white'
+                    ? 'bg-white text-[#04395E] shadow-sm font-bold'
+                    : 'text-sky-50/95 hover:bg-white/15 hover:text-white'
                 }`}
               >
-                <span className="flex items-center gap-2.5">
+                <span className="flex min-w-0 items-center gap-2.5">
                   <Icon className="h-4 w-4 shrink-0" />
-                  <span>{item.label}</span>
+                  <span className="truncate">{item.label}</span>
                 </span>
                 {typeof item.badge === 'number' && item.badge > 0 && (
                   <span
-                    className={`font-mono text-xs font-semibold tabular-nums ${
+                    className={`shrink-0 rounded-md px-1.5 py-0.5 font-mono text-xs font-bold tabular-nums ${
                       item.id === 'emergencies'
-                        ? isActive
-                          ? 'text-red-700'
-                          : 'text-red-200'
+                        ? 'bg-red-600 text-white'
                         : isActive
-                          ? 'text-[#831843]'
-                          : 'text-[#FCE7F3]'
+                          ? 'bg-[#E8F4FC] text-[#04395E]'
+                          : 'bg-white/20 text-white'
                     }`}
                   >
                     {item.badge}
@@ -606,13 +631,13 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
           })}
         </nav>
 
-        <div className="border-t border-white/15 p-4">
+        <div className="shrink-0 border-t border-white/15 p-4">
           <button
             type="button"
             onClick={() => void logout()}
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-xs font-medium text-emerald-50 hover:bg-white/15"
+            className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/25 bg-white/10 px-3 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/20"
           >
-            <LogOut className="h-3.5 w-3.5 text-[#FCE7F3]" />
+            <LogOut className="h-4 w-4 text-[#7EF0DF]" />
             Logout
           </button>
         </div>
@@ -620,21 +645,29 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-[#BBF7D0] bg-white/95 backdrop-blur-xs px-5 dark:border-slate-800 dark:bg-slate-900/95 lg:px-8">
+        <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-[#CBE6F5] bg-white/95 backdrop-blur-xs px-5 dark:border-slate-800 dark:bg-slate-900/95 lg:px-8">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
-              onClick={() => setMobileNavOpen(true)}
-              aria-label="Open menu"
-              className="rounded-lg border border-[#BBF7D0] p-2 text-[#064E3B] hover:bg-[#DCFCE7] dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 lg:hidden"
+              onClick={() => setMobileNavOpen((v) => !v)}
+              aria-label="Toggle navigation menu"
+              className="rounded-lg border border-[#CBE6F5] p-2 text-[#04395E] hover:bg-[#D5ECF7] dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 lg:hidden"
+            >
+              <Menu className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setDesktopSidebarOpen((v) => !v)}
+              aria-label={desktopSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+              className="hidden rounded-lg border border-[#CBE6F5] p-2 text-[#04395E] hover:bg-[#D5ECF7] dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 lg:inline-flex"
             >
               <Menu className="h-4 w-4" />
             </button>
             <div className="truncate">
-              <div className="text-xs font-medium text-[#15803D] dark:text-emerald-400">
+              <div className="text-xs font-semibold text-[#0D9488] dark:text-sky-400">
                 Head-Coordinator Command
               </div>
-              <h1 className="font-display text-base font-bold text-[#064E3B] truncate dark:text-white">
+              <h1 className="font-display text-base font-bold text-[#04395E] truncate dark:text-white">
                 {activeNav.label}
               </h1>
             </div>
@@ -644,7 +677,7 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
             <button
               type="button"
               onClick={() => setSecurityModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#BBF7D0] bg-[#ECFDF5] px-3 py-2 text-xs font-semibold text-[#064E3B] hover:bg-[#DCFCE7] whitespace-nowrap shrink-0 dark:border-slate-700 dark:bg-slate-800 dark:text-emerald-300 dark:hover:bg-slate-700"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#CBE6F5] bg-[#E8F4FC] px-3 py-2 text-xs font-semibold text-[#04395E] hover:bg-[#D5ECF7] whitespace-nowrap shrink-0 dark:border-slate-700 dark:bg-slate-800 dark:text-sky-300 dark:hover:bg-slate-700"
             >
               <KeyRound className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Change Password</span>
@@ -653,7 +686,7 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
             <button
               type="button"
               onClick={() => fetchOverview()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#BBF7D0] px-3 py-2 text-xs font-medium text-[#064E3B] hover:bg-[#DCFCE7] whitespace-nowrap shrink-0 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#CBE6F5] px-3 py-2 text-xs font-medium text-[#04395E] hover:bg-[#D5ECF7] whitespace-nowrap shrink-0 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Refresh</span>
@@ -661,7 +694,7 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
             <button
               type="button"
               onClick={() => void logout()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#FBCFE8] bg-[#FDF2F8] px-3 py-2 text-xs font-semibold text-[#831843] hover:bg-[#FCE7F3] whitespace-nowrap shrink-0 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200 dark:hover:bg-rose-900/60"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#CBE6F5] bg-[#E8F4FC] px-3 py-2 text-xs font-semibold text-[#04395E] hover:bg-[#D5ECF7] whitespace-nowrap shrink-0 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200 dark:hover:bg-rose-900/60"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Logout</span>
@@ -671,7 +704,7 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
 
         <main className="flex-1 p-5 lg:p-8">
           {loading || !overview ? (
-            <div className="rounded-xl border border-[#BBF7D0] bg-white p-8 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
+            <div className="rounded-xl border border-[#CBE6F5] bg-white p-8 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
               Loading hospital-wide telemetry, crowd reports, and directory...
             </div>
           ) : (
@@ -702,16 +735,16 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
                   )}
 
                   {/* Clinical Command Visual Hero Banner */}
-                  <div className="grid grid-cols-1 overflow-hidden rounded-2xl border border-[#BBF7D0] bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900 lg:grid-cols-12">
-                    <div className="flex flex-col justify-between bg-gradient-to-br from-[#064E3B] via-[#14532D] to-[#15803D] p-6 text-white dark:from-slate-900 dark:via-[#064E3B] dark:to-[#14532D] lg:col-span-7">
+                  <div className="grid grid-cols-1 overflow-hidden rounded-2xl border border-[#CBE6F5] bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900 lg:grid-cols-12">
+                    <div className="flex flex-col justify-between bg-gradient-to-br from-[#04395E] via-[#075B8E] to-[#0D9488] p-6 text-white dark:from-slate-900 dark:via-[#04395E] dark:to-[#075B8E] lg:col-span-7">
                       <div>
-                        <p className="text-xs font-semibold tracking-wide text-[#FCE7F3]">
+                        <p className="text-xs font-semibold tracking-wide text-[#D5ECF7]">
                           Hospital Operations Command · Real-Time Clinical Oversight
                         </p>
                         <h2 className="mt-1.5 font-display text-2xl font-bold tracking-tight text-white">
                           Centralized Patient Flow, Doctor Provisioning &amp; Smart Campus Control
                         </h2>
-                        <p className="mt-2 max-w-2xl text-xs leading-relaxed text-emerald-50/90">
+                        <p className="mt-2 max-w-2xl text-xs leading-relaxed text-sky-50/90">
                           Monitor real-time department occupancy, verify emergency triage priority, manage authorized Gmail physician accounts, and oversee floor navigation, pricing, reviews, and recruitment.
                         </p>
                       </div>
@@ -719,7 +752,7 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
                         <button
                           type="button"
                           onClick={() => setActiveTab('doctors')}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#FDF2F8] px-4 py-2 text-xs font-semibold text-[#831843] shadow-xs transition-all hover:bg-[#FCE7F3]"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#E8F4FC] px-4 py-2 text-xs font-semibold text-[#04395E] shadow-xs transition-all hover:bg-[#D5ECF7]"
                         >
                           <Stethoscope className="h-3.5 w-3.5" />
                           Manage Doctors
@@ -729,7 +762,7 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
                           onClick={() => setActiveTab('operations')}
                           className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-white/15 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-white/25"
                         >
-                          <Layers className="h-3.5 w-3.5 text-[#FCE7F3]" />
+                          <Layers className="h-3.5 w-3.5 text-[#D5ECF7]" />
                           Smart Campus &amp; Content
                         </button>
                         <button
@@ -737,7 +770,7 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
                           onClick={() => setActiveTab('crowd')}
                           className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-white/20"
                         >
-                          <Activity className="h-3.5 w-3.5 text-emerald-200" />
+                          <Activity className="h-3.5 w-3.5 text-sky-200" />
                           Live Crowd Monitor
                         </button>
                       </div>
@@ -749,7 +782,7 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
                         referrerPolicy="no-referrer"
                         className="h-full w-full object-cover"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-r from-[#064E3B]/35 via-transparent to-transparent dark:from-slate-900/60" />
+                      <div className="absolute inset-0 bg-gradient-to-r from-[#04395E]/35 via-transparent to-transparent dark:from-slate-900/60" />
                     </div>
                   </div>
 
@@ -885,13 +918,13 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
                             ? 'border-red-300 bg-red-50/40 dark:border-red-900/60 dark:bg-red-950/30'
                             : dept.crowd_level === 'Moderate'
                               ? 'border-amber-300 bg-amber-50/40 dark:border-amber-900/60 dark:bg-amber-950/30'
-                              : 'border-emerald-200 bg-white dark:border-slate-800 dark:bg-slate-900';
+                              : 'border-sky-200 bg-white dark:border-slate-800 dark:bg-slate-900';
                         const labelTone =
                           dept.crowd_level === 'High'
                             ? 'text-red-700 dark:text-red-400'
                             : dept.crowd_level === 'Moderate'
                               ? 'text-amber-700 dark:text-amber-400'
-                              : 'text-emerald-700 dark:text-emerald-400';
+                              : 'text-sky-700 dark:text-sky-400';
 
                         return (
                           <div key={dept.department_id} className={`rounded-xl border p-4 ${cardTone}`}>
@@ -1029,7 +1062,7 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
                                 <span
                                   className={`font-semibold ${
                                     p.login_active
-                                      ? 'text-emerald-700 dark:text-emerald-400'
+                                      ? 'text-sky-700 dark:text-sky-400'
                                       : 'text-red-700 dark:text-red-400'
                                   }`}
                                 >
@@ -1485,7 +1518,7 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
                                               'Confirmed'
                                             )
                                           }
-                                          className="rounded-md bg-emerald-600 px-2 py-1 font-semibold text-white hover:bg-emerald-700"
+                                          className="rounded-md bg-sky-600 px-2 py-1 font-semibold text-white hover:bg-sky-700"
                                         >
                                           Confirm
                                         </button>
@@ -1558,11 +1591,11 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
                         {overview.adminSummary.avg_wait_minutes} min
                       </div>
                     </div>
-                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 dark:border-emerald-900/60 dark:bg-emerald-950/35">
-                      <div className="text-xs text-emerald-800 dark:text-emerald-300">
+                    <div className="rounded-xl border border-sky-200 bg-sky-50/50 p-4 dark:border-sky-900/60 dark:bg-sky-950/35">
+                      <div className="text-xs text-sky-800 dark:text-sky-300">
                         Overall Crowd State
                       </div>
-                      <div className="mt-1 text-xl font-bold text-emerald-700 dark:text-emerald-400">
+                      <div className="mt-1 text-xl font-bold text-sky-700 dark:text-sky-400">
                         {overview.adminSummary.hospital_crowd_level}
                       </div>
                     </div>
@@ -1680,7 +1713,7 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
                             <span className="text-sky-700 dark:text-sky-400">
                               Active: {w.active_load}
                             </span>
-                            <span className="text-emerald-700 dark:text-emerald-400">
+                            <span className="text-sky-700 dark:text-sky-400">
                               Done: {w.completed}
                             </span>
                           </div>
@@ -1754,7 +1787,7 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
                                 type="button"
                                 disabled={busy}
                                 onClick={() => handleAdminEmergencyStage(emg, 'Resolved')}
-                                className="rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700"
+                                className="rounded-lg bg-sky-600 px-3 py-1.5 font-semibold text-white hover:bg-sky-700"
                               >
                                 Resolve
                               </button>
@@ -1797,7 +1830,7 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
                         type="button"
                         disabled={busy}
                         onClick={handleSaveReportSnapshot}
-                        className="rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                        className="rounded-lg bg-sky-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-sky-700"
                       >
                         Save Report Snapshot
                       </button>
@@ -1851,7 +1884,7 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
                         {overview.reports.patientRegistrations.map((r) => (
                           <div key={r.date} className="flex justify-between py-2 font-mono tabular-nums">
                             <span className="text-slate-700 dark:text-slate-300">{r.date}</span>
-                            <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                            <span className="font-semibold text-sky-700 dark:text-sky-400">
                               +{r.registrations} registered
                             </span>
                           </div>

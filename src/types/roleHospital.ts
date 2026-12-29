@@ -424,6 +424,10 @@ export interface ConversationMemoryState {
   currentMedications?: string;
   age?: number;
   questionsAsked: string[];
+  onsetPattern?: string;
+  progression?: string;
+  deniedSymptoms?: string[];
+  qaHistory?: Array<{ question: string; answer: string }>;
 }
 
 export interface PatientAiAssistantResponse {

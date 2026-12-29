@@ -36,6 +36,7 @@ import type {
 } from '../types/roleHospital';
 import { LifePulseLogo } from './LifePulseLogo';
 import { ThemeToggle } from './ThemeToggle';
+import lifepulseOceanBackdrop from '../assets/images/lifepulse_ocean_backdrop_1798477034391.jpg';
 
 type DoctorTab =
   | 'overview'
@@ -621,58 +622,58 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
   const activeNav = navItems.find((n) => n.id === activeTab) ?? navItems[0];
 
   return (
-    <div className="relative isolate flex min-h-screen bg-[#F0FDF4] text-[#064E3B] transition-colors dark:bg-slate-950 dark:text-slate-100">
+    <div className="relative isolate flex min-h-screen bg-[#EBF5FB] text-[#04395E] transition-colors dark:bg-slate-950 dark:text-slate-100">
       <img
-        src="/src/assets/images/lifepulse_diagnostic_ambient_1797424223566.jpg"
+        src={lifepulseOceanBackdrop}
         alt=""
         aria-hidden="true"
-        referrerPolicy="no-referrer"
-        className="pointer-events-none fixed inset-0 -z-20 h-full w-full object-cover opacity-15 dark:opacity-12"
+        className="pointer-events-none fixed inset-0 -z-20 h-full w-full object-cover opacity-48 dark:opacity-25"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 -z-10 bg-[#F0FDF4]/88 backdrop-blur-[1px] dark:bg-slate-950/90"
+        className="pointer-events-none fixed inset-0 -z-10 bg-[#EBF5FB]/72 backdrop-blur-[1px] dark:bg-slate-950/84"
       />
       {mobileNavOpen && (
         <div
-          className="fixed inset-0 z-30 bg-[#064E3B]/45 backdrop-blur-[1px] lg:hidden"
+          className="fixed inset-0 z-40 bg-[#04395E]/55 backdrop-blur-[2px] lg:hidden"
           onClick={() => setMobileNavOpen(false)}
+          aria-hidden="true"
         />
       )}
 
       {/* Doctor Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-gradient-to-b from-[#064E3B] via-[#14532D] to-[#15803D] text-white transition-transform duration-200 lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex h-dvh w-72 max-w-[85vw] shrink-0 flex-col overflow-hidden bg-gradient-to-b from-[#04395E] via-[#075B8E] to-[#0D9488] text-white shadow-2xl transition-transform duration-300 ease-out lg:sticky lg:top-0 lg:z-30 lg:h-screen lg:w-72 lg:translate-x-0 lg:shadow-none ${
           mobileNavOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="flex h-16 items-center justify-between border-b border-white/15 px-4">
+        <div className="flex h-16 shrink-0 items-center justify-between border-b border-white/15 px-4">
           <LifePulseLogo size="sm" inverted showTagline tagline="Doctor Workspace" />
           <button
             type="button"
             onClick={() => setMobileNavOpen(false)}
             aria-label="Close sidebar"
-            className="rounded-lg p-1 text-emerald-200 hover:text-white lg:hidden"
+            className="rounded-lg p-1.5 text-sky-100 hover:bg-white/15 hover:text-white lg:hidden"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="border-b border-white/15 px-5 py-3.5">
-          <div className="flex items-center gap-2 text-xs font-medium text-[#FCE7F3]">
+        <div className="shrink-0 border-b border-white/15 px-5 py-3.5">
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#7EF0DF]">
             <Stethoscope className="h-3.5 w-3.5" />
             Physician Workspace
           </div>
-          <div className="mt-0.5 truncate text-sm font-semibold text-white">
+          <div className="mt-0.5 truncate text-sm font-bold text-white">
             {overview?.doctor.full_name || sessionUser?.fullName}
           </div>
-          <div className="truncate text-xs text-emerald-100/90">
+          <div className="truncate text-xs text-sky-100/90">
             {overview?.doctor.specialty || 'Specialist'} ·{' '}
             {overview?.doctor.department_name || 'Clinical'}
           </div>
         </div>
 
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
+        <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-contain px-3 py-4">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -684,26 +685,20 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
                   setActiveTab(item.id);
                   setMobileNavOpen(false);
                 }}
-                className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-all whitespace-nowrap ${
+                className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-all whitespace-nowrap ${
                   isActive
-                    ? 'bg-[#FDF2F8] text-[#831843] shadow-xs font-semibold'
-                    : 'text-emerald-50/90 hover:bg-white/10 hover:text-white'
+                    ? 'bg-white text-[#04395E] shadow-sm font-bold'
+                    : 'text-sky-50/95 hover:bg-white/15 hover:text-white'
                 }`}
               >
-                <span className="flex items-center gap-2.5">
+                <span className="flex min-w-0 items-center gap-2.5">
                   <Icon className="h-4 w-4 shrink-0" />
-                  <span>{item.label}</span>
+                  <span className="truncate">{item.label}</span>
                 </span>
                 {typeof item.badge === 'number' && item.badge > 0 && (
                   <span
-                    className={`font-mono text-xs font-semibold tabular-nums ${
-                      item.id === 'appointments'
-                        ? isActive
-                          ? 'text-red-700'
-                          : 'text-red-200'
-                        : isActive
-                          ? 'text-[#831843]'
-                          : 'text-[#FCE7F3]'
+                    className={`shrink-0 rounded-md px-1.5 py-0.5 font-mono text-xs font-bold tabular-nums ${
+                      isActive ? 'bg-[#E8F4FC] text-[#04395E]' : 'bg-white/20 text-white'
                     }`}
                   >
                     {item.badge}
@@ -714,13 +709,13 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
           })}
         </nav>
 
-        <div className="border-t border-white/15 p-4">
+        <div className="shrink-0 border-t border-white/15 p-4">
           <button
             type="button"
             onClick={() => void logout()}
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-xs font-medium text-emerald-50 transition-colors hover:bg-white/15"
+            className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/25 bg-white/10 px-3 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-white/20"
           >
-            <LogOut className="h-3.5 w-3.5 text-[#FCE7F3]" />
+            <LogOut className="h-4 w-4 text-[#7EF0DF]" />
             Logout
           </button>
         </div>
@@ -728,19 +723,19 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
 
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-[#BBF7D0] bg-white/95 backdrop-blur-xs px-5 dark:border-slate-800 dark:bg-slate-900/95 lg:px-8">
+        <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-[#CBE6F5] bg-white/95 backdrop-blur-xs px-5 dark:border-slate-800 dark:bg-slate-900/95 lg:px-8">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
               aria-label="Open menu"
-              className="rounded-lg border border-[#BBF7D0] p-2 text-[#064E3B] hover:bg-[#DCFCE7] dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 lg:hidden"
+              className="rounded-lg border border-[#CBE6F5] p-2 text-[#04395E] hover:bg-[#D5ECF7] dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 lg:hidden"
             >
               <Menu className="h-4 w-4" />
             </button>
             <div className="truncate">
-              <div className="text-xs font-medium text-[#15803D] dark:text-emerald-400">Doctor Portal</div>
-              <h1 className="font-display text-base font-bold text-[#064E3B] truncate dark:text-white">
+              <div className="text-xs font-semibold text-[#0D9488] dark:text-sky-400">Doctor Portal</div>
+              <h1 className="font-display text-base font-bold text-[#04395E] truncate dark:text-white">
                 {activeNav.label}
               </h1>
             </div>
@@ -751,7 +746,7 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
             <button
               type="button"
               onClick={() => fetchOverview()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#BBF7D0] px-3 py-2 text-xs font-medium text-[#064E3B] hover:bg-[#DCFCE7] dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#CBE6F5] px-3 py-2 text-xs font-medium text-[#04395E] hover:bg-[#D5ECF7] dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Refresh</span>
@@ -759,7 +754,7 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
             <button
               type="button"
               onClick={() => void logout()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#FBCFE8] bg-[#FDF2F8] px-3 py-2 text-xs font-semibold text-[#831843] transition-colors hover:bg-[#FCE7F3] dark:border-rose-700/50 dark:bg-rose-950/50 dark:text-rose-200 dark:hover:bg-rose-900/50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#CBE6F5] bg-[#E8F4FC] px-3 py-2 text-xs font-semibold text-[#04395E] transition-colors hover:bg-[#D5ECF7] dark:border-rose-700/50 dark:bg-rose-950/50 dark:text-rose-200 dark:hover:bg-rose-900/50"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Logout</span>
@@ -840,34 +835,34 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
               {activeTab === 'overview' && (
                 <div className="space-y-6">
                   {/* Doctor Identity Visual Header Card */}
-                  <div className="grid grid-cols-1 overflow-hidden rounded-2xl border border-[#BBF7D0] bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900 lg:grid-cols-12">
-                    <div className="flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-white via-[#F0FDF4] to-[#DCFCE7] p-6 dark:from-slate-900 dark:via-slate-900 dark:to-slate-800/80 lg:col-span-8">
+                  <div className="grid grid-cols-1 overflow-hidden rounded-2xl border border-[#CBE6F5] bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900 lg:grid-cols-12">
+                    <div className="flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-white via-[#EBF5FB] to-[#D5ECF7] p-6 dark:from-slate-900 dark:via-slate-900 dark:to-slate-800/80 lg:col-span-8">
                       <div className="flex items-center gap-4">
                         <img
                           src={overview.doctor.photo_url}
                           alt={overview.doctor.full_name}
                           referrerPolicy="no-referrer"
-                          className="h-16 w-16 rounded-full object-cover object-top border-2 border-[#BBF7D0] shadow-xs dark:border-slate-700"
+                          className="h-16 w-16 rounded-full object-cover object-top border-2 border-[#CBE6F5] shadow-xs dark:border-slate-700"
                         />
                         <div>
-                          <p className="text-xs font-semibold text-[#15803D] dark:text-emerald-400">
+                          <p className="text-xs font-semibold text-[#0D9488] dark:text-sky-400">
                             {overview.doctor.department_name} · {overview.doctor.specialty}
                           </p>
-                          <h2 className="mt-0.5 font-display text-2xl font-bold text-[#064E3B] dark:text-white">
+                          <h2 className="mt-0.5 font-display text-2xl font-bold text-[#04395E] dark:text-white">
                             {overview.doctor.full_name}
                           </h2>
                           <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
-                            Status: <span className="font-semibold text-[#14532D] dark:text-emerald-400">{overview.doctor.status}</span> ·{' '}
+                            Status: <span className="font-semibold text-[#075B8E] dark:text-sky-400">{overview.doctor.status}</span> ·{' '}
                             {overview.doctor.experience_years} years experience · Consultation Fee ${overview.doctor.consultation_fee}
                           </p>
                           {(overview.doctor.qualifications || overview.doctor.address) && (
                             <p className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-slate-600 dark:text-slate-400">
                               {overview.doctor.qualifications && (
-                                <span className="font-medium text-[#064E3B] dark:text-slate-200">{overview.doctor.qualifications}</span>
+                                <span className="font-medium text-[#04395E] dark:text-slate-200">{overview.doctor.qualifications}</span>
                               )}
                               {overview.doctor.address && (
                                 <span className="inline-flex items-center gap-1">
-                                  <MapPin className="h-3 w-3 text-[#15803D]" />
+                                  <MapPin className="h-3 w-3 text-[#0D9488]" />
                                   {overview.doctor.address}
                                 </span>
                               )}
@@ -879,21 +874,21 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
                         <button
                           type="button"
                           onClick={() => setActiveTab('appointments')}
-                          className="rounded-lg bg-gradient-to-r from-[#064E3B] to-[#15803D] px-4 py-2 text-xs font-semibold text-white shadow-xs transition-all hover:brightness-110"
+                          className="rounded-lg bg-gradient-to-r from-[#04395E] to-[#0D9488] px-4 py-2 text-xs font-semibold text-white shadow-xs transition-all hover:brightness-110"
                         >
                           Manage Appointments
                         </button>
                         <button
                           type="button"
                           onClick={() => setActiveTab('availability')}
-                          className="rounded-lg border border-[#BBF7D0] bg-[#ECFDF5] px-4 py-2 text-xs font-semibold text-[#064E3B] transition-colors hover:bg-[#DCFCE7] dark:border-emerald-700/50 dark:bg-emerald-950/50 dark:text-emerald-300"
+                          className="rounded-lg border border-[#CBE6F5] bg-[#E8F4FC] px-4 py-2 text-xs font-semibold text-[#04395E] transition-colors hover:bg-[#D5ECF7] dark:border-sky-700/50 dark:bg-sky-950/50 dark:text-sky-300"
                         >
                           Edit Schedule &amp; Breaks
                         </button>
                         <button
                           type="button"
                           onClick={() => setActiveTab('profile')}
-                          className="rounded-lg border border-[#FBCFE8] bg-[#FDF2F8] px-4 py-2 text-xs font-semibold text-[#831843] transition-colors hover:bg-[#FCE7F3] dark:border-slate-700 dark:bg-slate-800 dark:text-rose-200"
+                          className="rounded-lg border border-[#CBE6F5] bg-[#E8F4FC] px-4 py-2 text-xs font-semibold text-[#04395E] transition-colors hover:bg-[#D5ECF7] dark:border-slate-700 dark:bg-slate-800 dark:text-rose-200"
                         >
                           Edit Profile &amp; Photo
                         </button>
@@ -906,7 +901,7 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
                         referrerPolicy="no-referrer"
                         className="h-full w-full object-cover"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-r from-[#DCFCE7]/35 via-transparent to-transparent dark:from-slate-900/50" />
+                      <div className="absolute inset-0 bg-gradient-to-r from-[#D5ECF7]/35 via-transparent to-transparent dark:from-slate-900/50" />
                     </div>
                   </div>
 
@@ -1050,7 +1045,7 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
                                 type="button"
                                 disabled={busy}
                                 onClick={() => handleConfirmAppointment(appt.appointment_id)}
-                                className="rounded-lg bg-emerald-600 px-2.5 py-1 font-semibold text-white hover:bg-emerald-700"
+                                className="rounded-lg bg-sky-600 px-2.5 py-1 font-semibold text-white hover:bg-sky-700"
                               >
                                 Confirm
                               </button>
@@ -1141,9 +1136,9 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
               {activeTab === 'appointments' && (
                 <div className="space-y-4">
                   {/* Live Queue Dispatch Bar */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#BBF7D0] bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#CBE6F5] bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
                     <div>
-                      <div className="text-xs font-bold text-[#064E3B] dark:text-white">
+                      <div className="text-xs font-bold text-[#04395E] dark:text-white">
                         Live Consultation Queue Dispatch
                       </div>
                       <p className="text-[11px] text-slate-600 dark:text-slate-400">
@@ -1154,20 +1149,20 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
                       type="button"
                       disabled={busy}
                       onClick={handleAdvanceQueue}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#064E3B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14532D] disabled:opacity-60"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#04395E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#075B8E] disabled:opacity-60"
                     >
                       <Activity className="h-3.5 w-3.5" />
                       Call Next Queue Token
                     </button>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#BBF7D0] bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#CBE6F5] bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
                     <input
                       type="text"
                       value={searchTerm}
                       onChange={(e) => setSearchTerm(e.target.value)}
                       placeholder="Search by patient name, ID, or appointment ID..."
-                      className="w-full sm:w-72 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-[#15803D] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                      className="w-full sm:w-72 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-[#0D9488] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                     />
                     <select
                       value={statusFilter}
@@ -1182,10 +1177,10 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
                     </select>
                   </div>
 
-                  <div className="rounded-xl border border-[#BBF7D0] bg-white overflow-hidden dark:border-slate-800 dark:bg-slate-900">
+                  <div className="rounded-xl border border-[#CBE6F5] bg-white overflow-hidden dark:border-slate-800 dark:bg-slate-900">
                     <div className="overflow-x-auto">
                       <table className="w-full text-left text-xs">
-                        <thead className="border-b border-[#BBF7D0] bg-[#F0FDF4] text-[#064E3B] dark:border-slate-800 dark:bg-slate-800/70 dark:text-slate-300">
+                        <thead className="border-b border-[#CBE6F5] bg-[#EBF5FB] text-[#04395E] dark:border-slate-800 dark:bg-slate-800/70 dark:text-slate-300">
                           <tr>
                             <th className="px-4 py-3 font-semibold">Appt / Queue</th>
                             <th className="px-4 py-3 font-semibold">Patient &amp; Contact</th>
@@ -1213,14 +1208,14 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
                                   className={
                                     appt.appointment_type === 'Emergency' && !isClosed
                                       ? 'bg-red-50/40 dark:bg-red-950/20'
-                                      : 'hover:bg-[#F0FDF4]/50 dark:hover:bg-slate-800/50'
+                                      : 'hover:bg-[#EBF5FB]/50 dark:hover:bg-slate-800/50'
                                   }
                                 >
                                   <td className="px-4 py-3 font-mono tabular-nums">
                                     <div className="font-semibold text-slate-900 dark:text-white">
                                       {appt.appointment_id}
                                     </div>
-                                    <div className="text-[11px] text-[#15803D] dark:text-emerald-400">
+                                    <div className="text-[11px] text-[#0D9488] dark:text-sky-400">
                                       Queue {appt.queue_number || '—'} · {appt.consultation_mode || 'Offline'}
                                     </div>
                                   </td>
@@ -1257,9 +1252,9 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
                                     <div
                                       className={`font-semibold ${
                                         appt.status === 'Confirmed'
-                                          ? 'text-emerald-700 dark:text-emerald-400'
+                                          ? 'text-sky-700 dark:text-sky-400'
                                           : appt.status === 'Completed'
-                                            ? 'text-[#064E3B] dark:text-emerald-300'
+                                            ? 'text-[#04395E] dark:text-sky-300'
                                             : appt.status === 'Cancelled'
                                               ? 'text-slate-400'
                                               : 'text-amber-700 dark:text-amber-400'
@@ -1270,7 +1265,7 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
                                     <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                                       Stage: {appt.queue_stage || 'Booked'}
                                       {Number(appt.delay_minutes || 0) > 0 && (
-                                        <span className="ml-1 font-semibold text-[#831843] dark:text-rose-300">
+                                        <span className="ml-1 font-semibold text-[#991B1B] dark:text-rose-300">
                                           (+{appt.delay_minutes}m delay)
                                         </span>
                                       )}
@@ -1284,7 +1279,7 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
                                             type="button"
                                             disabled={busy}
                                             onClick={() => handleConfirmAppointment(appt.appointment_id)}
-                                            className="rounded-md bg-emerald-600 px-2.5 py-1 font-semibold text-white hover:bg-emerald-700"
+                                            className="rounded-md bg-sky-600 px-2.5 py-1 font-semibold text-white hover:bg-sky-700"
                                           >
                                             Confirm
                                           </button>
@@ -1293,7 +1288,7 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
                                           type="button"
                                           disabled={busy}
                                           onClick={() => handleQueueStageChange(appt.appointment_id, 'Checked In')}
-                                          className="rounded-md border border-[#BBF7D0] bg-[#ECFDF5] px-2 py-1 font-medium text-[#064E3B] hover:bg-[#DCFCE7] dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+                                          className="rounded-md border border-[#CBE6F5] bg-[#E8F4FC] px-2 py-1 font-medium text-[#04395E] hover:bg-[#D5ECF7] dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-300"
                                         >
                                           Check In
                                         </button>
@@ -1301,7 +1296,7 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
                                           type="button"
                                           disabled={busy}
                                           onClick={() => handleQueueStageChange(appt.appointment_id, 'In Consultation')}
-                                          className="rounded-md border border-[#FBCFE8] bg-[#FDF2F8] px-2 py-1 font-medium text-[#831843] hover:bg-[#FCE7F3] dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200"
+                                          className="rounded-md border border-[#CBE6F5] bg-[#E8F4FC] px-2 py-1 font-medium text-[#04395E] hover:bg-[#D5ECF7] dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200"
                                         >
                                           In Consult
                                         </button>
@@ -1339,7 +1334,7 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
                                             setPrescription('');
                                             setNotes('');
                                           }}
-                                          className="rounded-md bg-[#064E3B] px-2.5 py-1 font-semibold text-white hover:bg-[#14532D]"
+                                          className="rounded-md bg-[#04395E] px-2.5 py-1 font-semibold text-white hover:bg-[#075B8E]"
                                         >
                                           Complete
                                         </button>
@@ -1672,7 +1667,7 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
                               </span>
                             </div>
                             {rec.prescription && (
-                              <p className="mt-1 text-emerald-800 dark:text-emerald-400">Rx: {rec.prescription}</p>
+                              <p className="mt-1 text-sky-800 dark:text-sky-400">Rx: {rec.prescription}</p>
                             )}
                             {rec.notes && <p className="mt-0.5 text-slate-500 dark:text-slate-400">{rec.notes}</p>}
                           </div>
@@ -1952,7 +1947,7 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
                       <button
                         type="submit"
                         disabled={busy}
-                        className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#064E3B] to-[#15803D] px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition-all hover:brightness-110 disabled:opacity-50"
+                        className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#04395E] to-[#0D9488] px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition-all hover:brightness-110 disabled:opacity-50"
                       >
                         {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
                         Save Doctor Profile Changes

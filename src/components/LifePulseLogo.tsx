@@ -43,9 +43,9 @@ export const LifePulseLogo: React.FC<LifePulseLogoProps> = ({
   return (
     <div className={`inline-flex items-center gap-2.5 shrink-0 select-none ${className}`}>
       <div
-        className={`${iconBoxClass} relative flex items-center justify-center shrink-0 shadow-[0_6px_18px_rgba(6,78,59,0.25)] ring-1 ring-white/25 overflow-hidden`}
+        className={`${iconBoxClass} relative flex items-center justify-center shrink-0 shadow-[0_6px_18px_rgba(4,57,94,0.28)] ring-1 ring-white/25 overflow-hidden`}
         style={{
-          background: 'linear-gradient(135deg, #064E3B 0%, #14532D 55%, #15803D 100%)',
+          background: 'linear-gradient(135deg, #04395E 0%, #075B8E 58%, #12B8A6 100%)',
         }}
         aria-hidden="true"
       >
@@ -53,12 +53,12 @@ export const LifePulseLogo: React.FC<LifePulseLogoProps> = ({
           <defs>
             <linearGradient id={gradId} x1="4" y1="3" x2="32" y2="33" gradientUnits="userSpaceOnUse">
               <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.96" />
-              <stop offset="100%" stopColor="#BBF7D0" stopOpacity="0.92" />
+              <stop offset="100%" stopColor="#CBE6F5" stopOpacity="0.92" />
             </linearGradient>
             <linearGradient id={pulseGradId} x1="6" y1="18" x2="30" y2="18" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#F9A8D4" />
+              <stop offset="0%" stopColor="#7EF0DF" />
               <stop offset="50%" stopColor="#FFFFFF" />
-              <stop offset="100%" stopColor="#86EFAC" />
+              <stop offset="100%" stopColor="#99F6E4" />
             </linearGradient>
           </defs>
           {/* Hexagonal medical shield outline */}
@@ -72,7 +72,7 @@ export const LifePulseLogo: React.FC<LifePulseLogoProps> = ({
           {/* Subtle top medical cross notch */}
           <path
             d="M18 8.2V12.2M16 10.2H20"
-            stroke="#86EFAC"
+            stroke="#7EF0DF"
             strokeWidth="1.9"
             strokeLinecap="round"
           />
@@ -89,15 +89,15 @@ export const LifePulseLogo: React.FC<LifePulseLogoProps> = ({
       <div className="flex flex-col leading-none">
         <span
           className={`${titleClass} font-bold tracking-tight whitespace-nowrap ${
-            inverted ? 'text-white' : 'text-[#064E3B] dark:text-[#ECFDF5]'
+            inverted ? 'text-white' : 'text-[#04395E] dark:text-[#E8F6FC]'
           }`}
         >
-          Life<span className={inverted ? 'text-[#86EFAC]' : 'text-[#15803D] dark:text-[#4ADE80]'}>Pulse</span>
+          Life<span className={inverted ? 'text-[#7EF0DF]' : 'text-[#0D9488] dark:text-[#5EEAD4]'}>Pulse</span>
         </span>
         {showTagline && (
           <span
             className={`mt-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] whitespace-nowrap ${
-              inverted ? 'text-[#DCFCE7]' : 'text-[#3F6251] dark:text-[#86EFAC]'
+              inverted ? 'text-[#CBE6F5]' : 'text-[#4E6980] dark:text-[#7EF0DF]'
             }`}
           >
             {tagline}

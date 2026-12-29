@@ -711,17 +711,47 @@ export const roleHospitalApi = {
       body: JSON.stringify({ application_id, email }),
     }),
 
+  // Site Settings (editable hospital name, emergency details, stats)
+  getPublicSiteSettings: () =>
+    roleFetch<{ settings: Record<string, string> }>('/api/public/site-settings'),
+  adminSaveSiteSettings: (settings: Record<string, string>) =>
+    roleFetch<{ ok: boolean; settings: Record<string, string> }>('/api/admin/site-settings', {
+      method: 'PUT',
+      body: JSON.stringify({ settings }),
+    }),
+
   // Admin Enhancement Management Endpoints
+  adminAddFloor: (payload: Record<string, unknown>) =>
+    roleFetch<{ floor_number: number }>('/api/admin/floors', { method: 'POST', body: JSON.stringify(payload) }),
+  adminUpdateFloor: (floorNumber: number, payload: Record<string, unknown>) =>
+    roleFetch<{ ok: boolean }>(`/api/admin/floors/${floorNumber}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  adminDeleteFloor: (floorNumber: number) =>
+    roleFetch<{ ok: boolean }>(`/api/admin/floors/${floorNumber}`, { method: 'DELETE' }),
   adminAddLocation: (payload: Record<string, unknown>) =>
     roleFetch<{ location_id: string }>('/api/admin/navigation-locations', { method: 'POST', body: JSON.stringify(payload) }),
+  adminUpdateLocation: (id: string, payload: Record<string, unknown>) =>
+    roleFetch<{ ok: boolean }>(`/api/admin/navigation-locations/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
   adminDeleteLocation: (id: string) =>
     roleFetch<{ ok: boolean }>(`/api/admin/navigation-locations/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   adminAddPricing: (payload: Record<string, unknown>) =>
     roleFetch<{ pricing_id: string }>('/api/admin/treatment-pricing', { method: 'POST', body: JSON.stringify(payload) }),
+  adminUpdatePricing: (id: string, payload: Record<string, unknown>) =>
+    roleFetch<{ ok: boolean }>(`/api/admin/treatment-pricing/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
   adminDeletePricing: (id: string) =>
     roleFetch<{ ok: boolean }>(`/api/admin/treatment-pricing/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   adminAddInsurance: (payload: Record<string, unknown>) =>
     roleFetch<{ provider_id: string }>('/api/admin/insurance', { method: 'POST', body: JSON.stringify(payload) }),
+  adminUpdateInsurance: (id: string, payload: Record<string, unknown>) =>
+    roleFetch<{ ok: boolean }>(`/api/admin/insurance/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
   adminDeleteInsurance: (id: string) =>
     roleFetch<{ ok: boolean }>(`/api/admin/insurance/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   adminGetInsuranceEnquiries: () =>
@@ -739,24 +769,49 @@ export const roleHospitalApi = {
     }),
   adminAddPrepGuide: (payload: Record<string, unknown>) =>
     roleFetch<{ guide_id: string }>('/api/admin/preparation-guides', { method: 'POST', body: JSON.stringify(payload) }),
+  adminUpdatePrepGuide: (id: string, payload: Record<string, unknown>) =>
+    roleFetch<{ ok: boolean }>(`/api/admin/preparation-guides/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
   adminDeletePrepGuide: (id: string) =>
     roleFetch<{ ok: boolean }>(`/api/admin/preparation-guides/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   adminAddTransparency: (payload: Record<string, unknown>) =>
     roleFetch<{ item_id: string }>('/api/admin/transparency', { method: 'POST', body: JSON.stringify(payload) }),
+  adminUpdateTransparency: (id: string, payload: Record<string, unknown>) =>
+    roleFetch<{ ok: boolean }>(`/api/admin/transparency/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
   adminDeleteTransparency: (id: string) =>
     roleFetch<{ ok: boolean }>(`/api/admin/transparency/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   adminGetCaregivers: () =>
     roleFetch<{ authorizations: CaregiverAuthorizationItem[]; logs: Array<Record<string, unknown>> }>('/api/admin/caregivers'),
   adminAddEvent: (payload: Record<string, unknown>) =>
     roleFetch<{ event_id: string }>('/api/admin/events', { method: 'POST', body: JSON.stringify(payload) }),
+  adminUpdateEvent: (id: string, payload: Record<string, unknown>) =>
+    roleFetch<{ ok: boolean }>(`/api/admin/events/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
   adminDeleteEvent: (id: string) =>
     roleFetch<{ ok: boolean }>(`/api/admin/events/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   adminAddGallery: (payload: Record<string, unknown>) =>
     roleFetch<{ media_id: string }>('/api/admin/gallery', { method: 'POST', body: JSON.stringify(payload) }),
+  adminUpdateGallery: (id: string, payload: Record<string, unknown>) =>
+    roleFetch<{ ok: boolean }>(`/api/admin/gallery/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
   adminDeleteGallery: (id: string) =>
     roleFetch<{ ok: boolean }>(`/api/admin/gallery/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   adminAddArticle: (payload: Record<string, unknown>) =>
     roleFetch<{ article_id: string }>('/api/admin/articles', { method: 'POST', body: JSON.stringify(payload) }),
+  adminUpdateArticle: (id: string, payload: Record<string, unknown>) =>
+    roleFetch<{ ok: boolean }>(`/api/admin/articles/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
   adminDeleteArticle: (id: string) =>
     roleFetch<{ ok: boolean }>(`/api/admin/articles/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   adminGetEnquiries: () => roleFetch<{ enquiries: ContactEnquiryItem[] }>('/api/admin/enquiries'),
@@ -769,6 +824,11 @@ export const roleHospitalApi = {
     roleFetch<{ vacancies: JobVacancyItem[]; applications: Array<Record<string, unknown>> }>('/api/admin/careers/overview'),
   adminAddVacancy: (payload: Record<string, unknown>) =>
     roleFetch<{ vacancy_id: string }>('/api/admin/careers/vacancies', { method: 'POST', body: JSON.stringify(payload) }),
+  adminUpdateVacancy: (id: string, payload: Record<string, unknown>) =>
+    roleFetch<{ ok: boolean }>(`/api/admin/careers/vacancies/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
   adminDeleteVacancy: (id: string) =>
     roleFetch<{ ok: boolean }>(`/api/admin/careers/vacancies/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   adminUpdateJobApplication: (id: string, payload: { status: string; reviewer_notes?: string }) =>
@@ -778,4 +838,5 @@ export const roleHospitalApi = {
     }),
   adminGetAuditLogs: () => roleFetch<{ logs: Array<Record<string, unknown>> }>('/api/admin/audit-logs'),
 };
+
 

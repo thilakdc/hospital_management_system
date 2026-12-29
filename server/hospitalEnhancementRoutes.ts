@@ -55,6 +55,12 @@ export function registerHospitalEnhancementRoutes(
   ensureColumn(db, 'QueueTokens', 'delay_reason', "TEXT NOT NULL DEFAULT ''");
 
   db.exec(`
+    CREATE TABLE IF NOT EXISTS HospitalSiteSettings (
+      setting_key TEXT PRIMARY KEY,
+      setting_value TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS HospitalFloors (
       floor_number INTEGER PRIMARY KEY,
       floor_name TEXT NOT NULL,
@@ -369,504 +375,71 @@ export function registerHospitalEnhancementRoutes(
   }
 
   // -------------------------------------------------------------------------
-  // 2. Seed Realistic Initial Data (Idempotent)
+  // 2. Site Settings Helpers & Public/Admin Configuration
   // -------------------------------------------------------------------------
-  const floorCount = (db.prepare('SELECT COUNT(*) AS c FROM HospitalFloors').get() as { c: number }).c;
-  if (floorCount === 0) {
-    const insertFloor = db.prepare(
-      'INSERT INTO HospitalFloors (floor_number, floor_name, subtitle, emergency_exit_note, accessibility_note) VALUES (?, ?, ?, ?, ?)'
-    );
-    insertFloor.run(
-      0,
-      'Ground & Basement Parking',
-      'Parking Arrival, Main Atrium Reception, Billing, Pharmacy & Emergency Bay',
-      'North & South wide double automatic exits directly to ambulance driveway',
-      'Step-free ramp at main canopy entrance, wheelchair bay at Reception'
-    );
-    insertFloor.run(
-      1,
-      'Floor 1 — Outpatient OPD, Lab & Imaging',
-      'General Medicine, Fever Clinic, Laboratory Collection, Radiology & Waiting Lounge',
-      'East and West stairwell exits marked with illuminated green signage',
-      'Wide central elevator bank + Braille directories & accessible restrooms'
-    );
-    insertFloor.run(
-      2,
-      'Floor 2 — Specialist Clinics, ICU & Operation Theatres',
-      'Orthopedics, Cardiology, ICU Critical Care, Operation Theatres & Recovery',
-      'Pressurized fire-rated stairwell at Wing B and East corridor exit',
-      'Bed-sized stretcher elevators connecting ICU, OT, and inpatient wards'
-    );
-    insertFloor.run(
-      3,
-      'Floor 3 — Inpatient Wards & Patient Cafeteria',
-      'General & Private Patient Wards, Visitor Lounge, Cafeteria & Preventive Counseling',
-      'Dual emergency exits near East & West nursing stations',
-      'Full step-free corridors, handrailed walkways, and accessible family dining'
-    );
-  }
+  const ALLOWED_SITE_SETTING_KEYS = [
+    'hospital_name',
+    'tagline',
+    'hero_badge',
+    'hero_description',
+    'emergency_phone',
+    'ambulance_phone',
+    'emergency_location',
+    'emergency_note',
+    'stat_1_label',
+    'stat_1_value',
+    'stat_2_label',
+    'stat_2_value',
+    'stat_3_label',
+    'stat_3_value',
+    'footer_copyright',
+    'contact_address',
+    'contact_email',
+  ];
 
-  const locCount = (db.prepare('SELECT COUNT(*) AS c FROM HospitalLocations').get() as { c: number }).c;
-  if (locCount === 0) {
-    const insLoc = db.prepare(
-      `INSERT INTO HospitalLocations
-       (location_id, name, category, floor_number, wing, room_code, coord_x, coord_y, wheelchair_accessible, is_emergency_exit, directions_note, hours, contact_ext)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    );
-    const seedLocs: Array<[string, string, string, number, string, string, number, number, number, number, string, string, string]> = [
-      ['LOC-PARK', 'Parking Area', 'Parking', 0, 'South Forecourt', 'P-01', 120, 460, 1, 0, 'Basement & surface covered parking; take step-free ramp directly to Main Atrium.', '24/7', 'Ext. 100'],
-      ['LOC-RECEP', 'Reception', 'Reception', 0, 'Central Atrium', 'G-01', 420, 380, 1, 0, 'Enter Main Canopy; central helpdesk sits straight ahead beside Central Elevators.', '24/7', 'Ext. 101'],
-      ['LOC-EMG', 'Emergency Department', 'Emergency', 0, 'North Trauma Bay', 'G-ER', 140, 140, 1, 0, 'Dedicated ambulance bay & walk-in trauma entrance on the north-west corner.', '24/7', '108 / Ext. 112'],
-      ['LOC-PHARM', 'Pharmacy', 'Pharmacy', 0, 'East Concourse', 'G-04', 760, 380, 1, 0, 'East wing of Ground Floor right beside the Outpatient exit lane.', '24/7', 'Ext. 118'],
-      ['LOC-BILL', 'Billing Section', 'Billing', 0, 'East Concourse', 'G-03', 760, 190, 1, 0, 'Counters 1–4 for cashless insurance pre-auth and outpatient billing.', '07:30 - 21:00', 'Ext. 122'],
-      ['LOC-EXIT-0', 'Ground Emergency Exit (North)', 'Emergency Exit', 0, 'North Wing', 'EX-G1', 880, 90, 1, 1, 'Wide automated emergency exit opening to Assembly Point A.', '24/7', 'Safety'],
-      ['LOC-ELEV-0', 'Central Elevator & Ramp Hub', 'Connector', 0, 'Central Core', 'EL-0', 500, 260, 1, 0, 'Step-free high-capacity elevators connecting Ground through Floor 3.', '24/7', ''],
-      ['LOC-OPD', 'OPD Consultation Suites', 'OPD', 1, 'Wing A', '101-110', 220, 180, 1, 0, 'Exit Central Elevators onto Floor 1 and turn left toward Suites 101–110 (Dr. Shashi Kiran Suite 104, Head-Coordinator Suite 101).', '08:00 - 20:00', 'Ext. 201'],
-      ['LOC-WAIT1', 'Waiting Areas (OPD Lounge)', 'Waiting Area', 1, 'Central Atrium', '100-W', 480, 360, 1, 0, 'Seating lounge with live digital queue screen immediately beside Reception.', '07:30 - 20:30', ''],
-      ['LOC-LAB', 'Laboratory', 'Laboratory', 1, 'East Wing', '114', 770, 170, 1, 0, 'Turn right from Central Elevators on Floor 1 for phlebotomy and sample drop-off.', '07:00 - 21:00', 'Ext. 214'],
-      ['LOC-RAD', 'Radiology & Diagnostics', 'Radiology', 1, 'East Wing', '120', 770, 370, 1, 0, 'X-Ray, Ultrasound, and CT scanning corridor past the Laboratory.', '07:30 - 21:00', 'Ext. 220'],
-      ['LOC-REST1', 'Restrooms (Floor 1 Accessible)', 'Restroom', 1, 'Central Core', 'WC-1', 210, 410, 1, 0, 'Wheelchair-accessible and family restrooms opposite OPD Waiting Lounge.', '24/7', ''],
-      ['LOC-EXIT-1', 'Floor 1 Emergency Exit (East)', 'Emergency Exit', 1, 'East Stairwell', 'EX-1E', 900, 100, 0, 1, 'Illuminated emergency evacuation stairwell down to East Courtyard.', '24/7', 'Safety'],
-      ['LOC-ELEV-1', 'Central Elevator Hub', 'Connector', 1, 'Central Core', 'EL-1', 500, 260, 1, 0, 'Elevators to Ground, Floor 2, and Floor 3.', '24/7', ''],
-      ['LOC-ORTHO', 'Specialist Wing B (Orthopedics)', 'OPD', 2, 'Wing B', '212', 200, 190, 1, 0, 'Turn left from Floor 2 Elevators for Orthopedics & Spine Suite 212 (Dr. Vineeth).', '09:00 - 18:00', 'Ext. 312'],
-      ['LOC-ICU', 'ICU (Intensive Care Unit)', 'ICU', 2, 'North Restricted Zone', '202-ICU', 500, 110, 1, 0, 'Badge-controlled critical care unit with dedicated visitor waiting bay.', '24/7', 'Ext. 302'],
-      ['LOC-OT', 'Operation Theatres', 'Operation Theatre', 2, 'East Sterile Zone', '220-OT', 790, 220, 1, 0, 'Sterile surgical complex; family waiting lounge outside main double doors.', '24/7', 'Ext. 320'],
-      ['LOC-EXIT-2', 'Floor 2 Emergency Exit', 'Emergency Exit', 2, 'West Stairwell', 'EX-2W', 100, 440, 0, 1, 'Fire-rated evacuation corridor to West Terrace.', '24/7', 'Safety'],
-      ['LOC-ELEV-2', 'Central Elevator Hub', 'Connector', 2, 'Central Core', 'EL-2', 500, 280, 1, 0, 'Elevators connecting all hospital levels.', '24/7', ''],
-      ['LOC-WARD', 'Patient Wards (General & Suites)', 'Patient Wards', 3, 'Wing A & B', '301-330', 240, 200, 1, 0, 'Inpatient recovery rooms and nursing stations overlooking the atrium.', '24/7', 'Ext. 401'],
-      ['LOC-CAFE', 'Cafeteria & Nutrition Lounge', 'Cafeteria', 3, 'South Terrace', '340', 760, 340, 1, 0, 'Fresh clinical-grade meals, herbal teas, and visitor dining.', '07:00 - 21:30', 'Ext. 440'],
-      ['LOC-REST3', 'Restrooms (Floor 3)', 'Restroom', 3, 'Central Core', 'WC-3', 760, 150, 1, 0, 'Wheelchair-accessible restrooms beside the Cafeteria corridor.', '24/7', ''],
-      ['LOC-EXIT-3', 'Floor 3 Emergency Exit', 'Emergency Exit', 3, 'East Stairwell', 'EX-3E', 900, 110, 0, 1, 'Direct stairwell to exterior courtyard assembly zone.', '24/7', 'Safety'],
-      ['LOC-ELEV-3', 'Central Elevator Hub', 'Connector', 3, 'Central Core', 'EL-3', 500, 260, 1, 0, 'Step-free elevators to Floors 0–2.', '24/7', ''],
-    ];
-    for (const r of seedLocs) insLoc.run(...r);
-  }
-
-  const priceCount = (db.prepare('SELECT COUNT(*) AS c FROM TreatmentPricing').get() as { c: number }).c;
-  if (priceCount === 0) {
-    const insPrice = db.prepare(
-      `INSERT INTO TreatmentPricing
-       (pricing_id, category, specialty_department_id, title, consultation_mode, min_cost, max_cost, unit_label, included_notes, excluded_notes, is_active, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
-    );
-    const seedPrices: Array<[string, string, string | null, string, string, number, number, string, string, string]> = [
-      ['PRC-CON-GEN', 'Consultation', 'DEPT-GEN', 'General Medicine Specialist Consultation', 'Both', 110, 120, 'per visit', 'Comprehensive symptom evaluation & digital prescription', 'Follow-up laboratory tests or medications'],
-      ['PRC-CON-ORT', 'Consultation', 'DEPT-ORT', 'Orthopedics & Spine Specialist Consultation', 'Both', 130, 150, 'per visit', 'Joint/spine physical assessment & rehabilitation plan', 'X-ray/MRI imaging or bracing aids'],
-      ['PRC-RM-GEN', 'Room Category', null, 'General Ward Bed', 'Offline', 75, 110, 'per day', 'Standard nursing monitoring & meals', 'Specialist procedures & pharmacy consumables'],
-      ['PRC-RM-SEMI', 'Room Category', null, 'Semi-Private Twin Suite', 'Offline', 130, 180, 'per day', 'Twin occupancy room, nursing care, visitor chair', 'Diagnostics & surgical implants'],
-      ['PRC-RM-PVT', 'Room Category', null, 'Private Deluxe Care Suite', 'Offline', 220, 300, 'per day', 'Private room, companion sofa, dedicated nursing call', 'ICU transfer or external medications'],
-      ['PRC-RM-ICU', 'Room Category', null, 'Intensive Care Unit (ICU) Bay', 'Offline', 420, 620, 'per day', 'Continuous telemetry & 1:1 critical care nursing', 'Ventilator consumables & blood products'],
-      ['PRC-LAB-CBC', 'Diagnostics', 'DEPT-GEN', 'Complete Blood Count (CBC) & Fever Panel', 'Offline', 35, 65, 'per panel', 'Sample phlebotomy & digital lab report', 'Specialist repeat consultation'],
-      ['PRC-LAB-MET', 'Diagnostics', 'DEPT-END', 'Comprehensive Metabolic, Lipid & HbA1c Panel', 'Offline', 55, 95, 'per panel', 'Fasting lipid, liver, kidney & glucose markers', 'Home sample pickup fee'],
-      ['PRC-RAD-XRAY', 'Diagnostics', 'DEPT-ORT', 'Digital X-Ray (Chest or Joint)', 'Offline', 45, 75, 'per scan', 'Digital image capture & radiologist report', 'Contrast dye study'],
-      ['PRC-RAD-MRI', 'Diagnostics', 'DEPT-NEU', 'MRI Spine or Brain Diagnostic Scan', 'Offline', 240, 380, 'per scan', 'High-resolution imaging & radiologist report', 'Sedation anesthesia if needed'],
-      ['PRC-PROC-PHY', 'Procedure', 'DEPT-ORT', 'Guided Physiotherapy & Joint Rehab Session', 'Offline', 60, 95, 'per session', 'Therapist-guided mobility session & home plan', 'Take-home orthopedic braces'],
-      ['PRC-SVC-ECG', 'Additional Service', 'DEPT-CRD', '12-Lead ECG & Cardiac Rhythm Check', 'Offline', 30, 50, 'per test', 'Resting 12-lead ECG tracing & clinician review', '24-hour Holter monitoring'],
-    ];
-    for (const p of seedPrices) insPrice.run(...p, isoNow());
-  }
-
-  const insCount = (db.prepare('SELECT COUNT(*) AS c FROM InsuranceProviders').get() as { c: number }).c;
-  if (insCount === 0) {
-    const insProv = db.prepare(
-      `INSERT INTO InsuranceProviders
-       (provider_id, provider_name, plan_types, cashless_available, covered_departments, required_documents, claim_steps, desk_phone, desk_email, processing_hours, is_active, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
-    );
-    const seedProviders: Array<[string, string, string, number, string, string, string, string, string, string]> = [
-      [
-        'INS-STAR',
-        'Star Health & Allied Insurance',
-        'Family Floater, Senior Citizens Red Carpet, Comprehensive Health',
-        1,
-        'General Medicine, Orthopedics, Cardiology, Emergency, Surgery',
-        'Health Policy E-Card, Government Photo ID, Consultation Prescription, Diagnostic Reports',
-        '1. Visit Billing & TPA Desk (Ground Floor G-03) with Policy Card -> 2. Submit pre-authorization 24h ahead (or within 6h for emergency) -> 3. Insurer reviews & confirms approval -> 4. Final settlement on discharge.',
-        '+91-80-4000-1201',
-        'tpa.star@lifepulse.example',
-        'Mon-Sat 08:00 - 19:00',
-      ],
-      [
-        'INS-HDFC',
-        'HDFC ERGO Health Insurance',
-        'Optima Secure, my:Health Suraksha, Corporate Group Mediclaim',
-        1,
-        'All Inpatient Wards, ICU, Orthopedics, General Medicine, Radiology',
-        'TPA Health Card, Aadhar/Passport ID, Doctor Advice Note, Prior Treatment History',
-        '1. Present HDFC ERGO digital card at Insurance Desk -> 2. Desk uploads clinical estimation -> 3. Insurer sends initial pre-auth verification -> 4. Final bill cleared at discharge.',
-        '+91-80-4000-1202',
-        'tpa.hdfc@lifepulse.example',
-        '24/7 Emergency TPA Desk',
-      ],
-      [
-        'INS-ICICI',
-        'ICICI Lombard Healthcare',
-        'Complete Health Insurance, Elevate, Corporate Health Shield',
-        1,
-        'Emergency Trauma, General Medicine, Cardiology, Orthopedics, Lab & Imaging',
-        'Insurer E-Card, Photo ID, Admission Note, Diagnostic Summary',
-        '1. Verify network eligibility with Billing Section -> 2. Submit signed claim request form -> 3. Track authorization via SMS/caregiver desk -> 4. Reimburse or cashless settlement upon insurer approval.',
-        '+91-80-4000-1203',
-        'tpa.icici@lifepulse.example',
-        'Mon-Sat 08:30 - 18:30',
-      ],
-      [
-        'INS-NIVA',
-        'Niva Bupa Health Insurance',
-        'ReAssure 2.0, HeartBeat, Senior First',
-        1,
-        'General Medicine, Orthopedics, Pulmonology, ICU, Daycare Procedures',
-        'Policy Copy, KYC Photo ID, Attending Physician Note',
-        '1. Contact Insurance Desk before admission -> 2. Submit policy & ID -> 3. Insurer TPA validates waiting periods & coverage -> 4. Hospital processes bill after insurer confirmation.',
-        '+91-80-4000-1204',
-        'tpa.niva@lifepulse.example',
-        'Mon-Sat 08:30 - 18:00',
-      ],
-      [
-        'INS-CARE',
-        'Care Health Insurance',
-        'Care Supreme, Care Advantage, Senior Citizens',
-        0,
-        'Reimbursement-supported across OPD, Diagnostics, and Inpatient Admissions',
-        'Itemized Paid Invoices, Discharge Summary, Signed Claim Form, Lab Reports',
-        '1. Complete treatment and collect stamped itemized bills from Billing G-03 -> 2. Collect physician-signed discharge summary -> 3. Upload documents to Care Health reimbursement portal.',
-        '+91-80-4000-1205',
-        'tpa.care@lifepulse.example',
-        'Mon-Fri 09:00 - 17:30',
-      ],
-    ];
-    for (const p of seedProviders) insProv.run(...p, isoNow());
-  }
-
-  const prepCount = (db.prepare('SELECT COUNT(*) AS c FROM PatientPreparationGuides').get() as { c: number }).c;
-  if (prepCount === 0) {
-    const insPrep = db.prepare(
-      `INSERT INTO PatientPreparationGuides
-       (guide_id, category, title, summary, checklist_json, required_documents_json, faqs_json, department_contact, reviewed_by, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    );
-    const seedGuides: Array<[string, string, string, string, string[], string[], Array<{ q: string; a: string }>, string, string]> = [
-      [
-        'PREP-FIRST',
-        'First-time visitors',
-        'First-Time Hospital Visit Guide',
-        'Helpful orientation steps for arriving at LifePulse, checking in at Reception, and finding your department smoothly.',
-        [
-          'Arrive 15–20 minutes prior to your appointment slot for registration check-in.',
-          'Keep your digital appointment confirmation or queue token handy.',
-          'Note your current allergies, regular medications, and chief symptoms.',
-          'Confirm parking or wheelchair assistance at Ground Floor Reception if needed.',
-        ],
-        ['Government-issued Photo ID', 'Prior medical summary or prescriptions (if any)', 'Insurance E-Card (if applicable)'],
-        [
-          { q: 'Where should I go first upon arrival?', a: 'Proceed to the Central Atrium Reception (Ground Floor G-01) or check your live queue tracker online.' },
-          { q: 'Is wheelchair assistance available?', a: 'Yes, step-free ramps and wheelchairs are available free of charge at Reception.' },
-        ],
-        'Reception Helpdesk · Ext. 101 · Ground Floor G-01',
-        'LifePulse Patient Care Team',
-      ],
-      [
-        'PREP-OPD',
-        'Outpatient consultations',
-        'Outpatient Consultation Preparation',
-        'Steps to make your specialist outpatient consultation clear, thorough, and unhurried.',
-        [
-          'Write down the onset date, triggers, and questions about your symptoms.',
-          'Bring a clear list or photo of all current prescriptions, supplements, and dosages.',
-          'Check whether your consultation is Online Video or Offline In-Person on your booking.',
-          'Monitor your live token queue 30 minutes before your slot.',
-        ],
-        ['Photo ID', 'Recent lab reports or imaging films (last 6 months)', 'List of active medications'],
-        [
-          { q: 'What happens if I arrive late for my slot?', a: 'Notify Reception or the coordinator desk; the clinic will advise on the next open slot.' },
-        ],
-        'OPD Coordinator · Ext. 201 · Floor 1 Wing A',
-        'Dr. Shashi Kiran (General Medicine)',
-      ],
-      [
-        'PREP-BLOOD',
-        'Blood tests',
-        'Blood Tests & Laboratory Sample Guidelines',
-        'General hospital laboratory preparation instructions. Always confirm whether your specific test requires fasting with your doctor.',
-        [
-          'Verify with your ordering physician or lab desk whether your panel requires 8–12 hours overnight fasting (water is typically permitted unless instructed otherwise).',
-          'Wear a loose-sleeved shirt for comfortable phlebotomy access.',
-          'Stay well hydrated with plain water before your draw unless your doctor advises fluid restriction.',
-          'Report any history of fainting during blood draws to the technician before starting.',
-        ],
-        ['Signed Lab Requisition Order', 'Photo ID & Queue Token'],
-        [
-          { q: 'When are routine blood test reports available?', a: 'Most routine panels post digitally inside your Patient Portal within 4–8 hours.' },
-        ],
-        'Central Laboratory · Ext. 214 · Floor 1 Room 114',
-        'Clinical Pathology Department',
-      ],
-      [
-        'PREP-IMG',
-        'Medical imaging',
-        'Medical Imaging (X-Ray, Ultrasound, CT & MRI)',
-        'Standard preparation awareness for safe diagnostic imaging scans.',
-        [
-          'Remove metallic jewelry, watches, belts, and hairpins before MRI/X-Ray scans.',
-          'Inform the radiology technologist immediately if you may be pregnant or have metal implants, pacemakers, or contrast allergies.',
-          'Follow any specific bladder or meal timing written on your physician radiology order.',
-          'Bring prior scans so the radiologist can compare changes accurately.',
-        ],
-        ['Physician Imaging Order', 'Previous Scan Films/CDs', 'Kidney function (creatinine) report if contrast study ordered'],
-        [
-          { q: 'Can a family member wait nearby during my scan?', a: 'Yes, comfortable waiting seating is located right outside Room 120.' },
-        ],
-        'Radiology Desk · Ext. 220 · Floor 1 Room 120',
-        'Diagnostic Radiology Team',
-      ],
-      [
-        'PREP-SURG',
-        'Surgery preparation',
-        'Pre-Operative & Surgery Preparation',
-        'Staff-reviewed administrative and general readiness checklist before a planned procedure. Your surgeon and anesthesiologist provide your personal medical instructions.',
-        [
-          'Follow ONLY your surgeon and anesthesiologist’s written instructions regarding fasting times and whether to take or pause regular morning medications.',
-          'Arrange an adult companion to accompany you and assist during recovery/discharge.',
-          'Leave valuables and jewelry at home; bathe with plain or recommended soap as advised.',
-          'Complete pre-anesthesia clearance and insurance pre-authorization 24–48 hours prior.',
-        ],
-        ['Pre-Anesthesia Clearance Note', 'Signed Surgical Consent', 'Insurance Pre-Auth Approval & Photo ID'],
-        [
-          { q: 'Can I take my morning blood pressure or diabetes tablet?', a: 'Do NOT guess—confirm each medication directly with your surgeon or anesthesiologist prior to surgery day.' },
-        ],
-        'Surgical Scheduling Desk · Ext. 320 · Floor 2 Wing East',
-        'Surgical & Anesthesia Board',
-      ],
-      [
-        'PREP-ADM',
-        'Hospital admission',
-        'Planned Hospital Admission Guide',
-        'What to bring and complete at the Admission & Billing desk for smooth inpatient check-in.',
-        [
-          'Bring physician admission order and confirm room category preference (General, Semi-Private, Private).',
-          'Pack comfortable loose clothing, basic toiletries, spectacles, and regular non-prescription comfort items.',
-          'Submit insurance E-Card or deposit details at Billing Section G-03.',
-          'Designate your primary family caregiver contact at the nurses station.',
-        ],
-        ['Admission Order', 'Photo ID of Patient & Attendant', 'Insurance Policy / Deposit Receipt'],
-        [
-          { q: 'Are caregiver visiting hours restricted?', a: 'General wards allow designated attendants; ICU visiting follows strict infection-control windows.' },
-        ],
-        'Admissions & Billing · Ext. 122 · Ground Floor G-03',
-        'Head-Coordinator Office',
-      ],
-      [
-        'PREP-INPAT',
-        'Inpatient stays',
-        'Inpatient Stay & Ward Guidelines',
-        'Visitor etiquette, meal timing, and safety routines during your inpatient stay.',
-        [
-          'Keep call-bell within reach and use bedside handrails when stepping out of bed.',
-          'Inform ward nurses before taking any outside food or home supplements.',
-          'Limit visitor numbers at bedside to support rest and infection control.',
-          'Optionally grant scoped Caregiver Access inside your Patient Portal for updates.',
-        ],
-        ['Patient Identification Wristband (worn throughout stay)', 'Visitor Pass at Nurses Desk'],
-        [
-          { q: 'Are meals provided for patients?', a: 'Yes, therapeutic clinical diets tailored to your physician’s guidance are served from our Nutrition Kitchen.' },
-        ],
-        'Ward Nursing Station · Ext. 401 · Floor 3',
-        'Inpatient Nursing Administration',
-      ],
-      [
-        'PREP-DISCH',
-        'Discharge procedures',
-        'Hospital Discharge Checklist',
-        'Clear steps from physician discharge approval through final billing and home care review.',
-        [
-          'Review your signed Discharge Summary, medication schedule, and red-flag symptoms with the ward doctor/nurse.',
-          'Collect original imaging films, lab reports, and pharmacy take-home medicines.',
-          'Complete final cashless insurance clearance or itemized billing at Ground Floor G-03.',
-          'Confirm your scheduled follow-up appointment date before leaving campus.',
-        ],
-        ['Signed Discharge Summary', 'Prescription & Pharmacy Bill', 'Final Cleared Billing Receipt'],
-        [
-          { q: 'How long does insurance discharge clearance take?', a: 'Insurers typically take 2–4 hours after final bill upload to issue final cashless sign-off.' },
-        ],
-        'Discharge & Billing Desk · Ext. 122 · Ground Floor G-03',
-        'Head-Coordinator Office',
-      ],
-      [
-        'PREP-FOLLOW',
-        'Follow-up appointments',
-        'Follow-Up Visit Preparation',
-        'Make every follow-up appointment count by tracking recovery milestones since your last visit.',
-        [
-          'Bring your previous prescription, discharge summary, and any new test results.',
-          'Note symptom improvements, side effects, or blood pressure/glucose logs recorded at home.',
-          'Share updated care instructions with authorized family caregivers if desired.',
-        ],
-        ['Previous Consultation Record / Discharge Summary', 'New Lab or Home Monitoring Logs'],
-        [
-          { q: 'Can I book an online follow-up?', a: 'Yes, doctors supporting Online mode can review reports remotely once booked.' },
-        ],
-        'OPD Scheduling Desk · Ext. 201',
-        'LifePulse Outpatient Team',
-      ],
-    ];
-    for (const g of seedGuides) {
-      insPrep.run(g[0], g[1], g[2], g[3], JSON.stringify(g[4]), JSON.stringify(g[5]), JSON.stringify(g[6]), g[7], g[8], isoNow());
+  function readSiteSettingsMap(): Record<string, string> {
+    const rows = db.prepare('SELECT setting_key, setting_value FROM HospitalSiteSettings').all() as Array<{
+      setting_key: string;
+      setting_value: string;
+    }>;
+    const map: Record<string, string> = {};
+    for (const r of rows) {
+      map[r.setting_key] = r.setting_value;
     }
+    return map;
   }
 
-  const transCount = (db.prepare('SELECT COUNT(*) AS c FROM HospitalTransparencyItems').get() as { c: number }).c;
-  if (transCount === 0) {
-    const insTrans = db.prepare(
-      `INSERT INTO HospitalTransparencyItems
-       (item_id, section_key, title, subtitle, content, reference_code, verified_by, sort_order, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    );
-    const seedTrans: Array<[string, string, string, string, string, string, string, number]> = [
-      ['TRN-OVR-1', 'overview', 'LifePulse Smart Multi-Specialty Hospital Overview', 'Patient-Centered Clinical Governance', 'LifePulse operates integrated outpatient consultations, 24/7 emergency triage, diagnostic imaging, laboratory testing, and transparent queue management coordinated under direct physician oversight.', 'LP-GOV-01', 'Head-Coordinator', 1],
-      ['TRN-ACC-1', 'accreditation', 'Clinical Safety & Hygiene Registration', 'Hospital Operations Registry (Admin-Verified)', 'Facility sanitation, sterilization logs, biomedical waste compliance, and pharmacy cold-chain monitoring are maintained under internal hospital safety SOPs. (Only verified institutional records maintained by administration are listed here.)', 'LP-SAFE-2026', 'Head-Coordinator', 2],
-      ['TRN-RIG-1', 'rights', 'Patient Rights & Responsibilities', 'Respect, Informed Consent & Cost Clarity', 'Patients have the right to respectful care, clear explanations of diagnosis and treatment options, indicative cost estimates prior to planned procedures, privacy of medical records, and caregiver consent control.', 'LP-PRR-03', 'Medical Ethics Committee', 3],
-      ['TRN-SAF-1', 'safety', 'Infection Prevention & Clinical Safety Practices', 'Hand Hygiene, Sterilization & Double-Check Protocols', 'Every clinical suite enforces WHO 5-Moment hand hygiene, single-use sterile disposables, double-identifier patient verification before lab/medication administration, and dedicated isolation pathways.', 'LP-IPC-04', 'Infection Control Nurse Lead', 4],
-      ['TRN-PRV-1', 'privacy', 'Medical Record Confidentiality & Access Control', 'Role-Based Access & Caregiver Scoping', 'Medical records, emergency triage notes, and diagnostic summaries are accessible strictly to authenticated patients, treating doctors, authorized administrators, and explicitly consented caregivers.', 'LP-PRIV-05', 'Security & Privacy Officer', 5],
-      ['TRN-GRV-1', 'grievance', 'Grievance Redressal Workflow', 'Direct Escalation to Head-Coordinator', 'Patients or families may raise service, billing, or safety concerns via the Contact & Grievance portal or Reception G-01. Grievances receive an instant tracking ID and formal review within 24–48 hours by the Head-Coordinator.', 'LP-GRV-06', 'Head-Coordinator', 6],
-    ];
-    for (const t of seedTrans) insTrans.run(...t, isoNow());
-  }
+  app.get('/api/public/site-settings', (_req, res) => {
+    res.json({ settings: readSiteSettingsMap() });
+  });
 
-  const eventCount = (db.prepare('SELECT COUNT(*) AS c FROM HospitalEvents').get() as { c: number }).c;
-  if (eventCount === 0) {
-    const insEvt = db.prepare(
-      `INSERT INTO HospitalEvents
-       (event_id, title, category, description, venue, event_date, start_time, end_time, status, total_seats, seats_remaining, organizer, is_free, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  app.put('/api/admin/site-settings', requireRole('admin'), (req: AuthedRequest, res) => {
+    const incoming = req.body?.settings && typeof req.body.settings === 'object' ? req.body.settings : req.body || {};
+    const upsert = db.prepare(
+      `INSERT INTO HospitalSiteSettings (setting_key, setting_value, updated_at)
+       VALUES (?, ?, ?)
+       ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value, updated_at = excluded.updated_at`
     );
-    const seedEvents: Array<[string, string, string, string, string, string, string, string, string, number, number, string, number]> = [
-      ['EVT-BP-CAMP', 'Free Blood Pressure, Diabetes & Fever Screening Camp', 'Free Medical Camp', 'Walk-in vital signs check, fasting/random blood glucose screening, and general preventive consultation guidance with LifePulse clinicians.', 'Main Atrium & OPD Lounge (Floor 1)', todayDate(4), '09:00', '13:30', 'Upcoming', 80, 64, 'Dr. Shashi Kiran & Nursing Team', 1],
-      ['EVT-BLOOD', 'LifePulse Community Blood Donation Drive', 'Blood Donation', 'Safe voluntary whole-blood donation conducted by certified blood bank specialists with refreshments and donor health screening.', 'Ground Floor East Concourse', todayDate(9), '09:30', '16:00', 'Upcoming', 60, 48, 'LifePulse Blood Bank Unit', 1],
-      ['EVT-VAX', 'Adult & Senior Flu Vaccination Drive', 'Vaccination Drive', 'Seasonal influenza and pneumococcal immunization awareness and administration clinic for adults and senior citizens.', 'Floor 1 Room 108', todayDate(14), '10:00', '15:00', 'Upcoming', 50, 39, 'Preventive Medicine Unit', 1],
-      ['EVT-SPINE', 'Joint Mobility, Posture & Ergonomics Workshop', 'Specialist Camp', 'Interactive session led by orthopedics team covering office ergonomics, sciatica prevention, and knee strengthening.', 'Floor 3 Seminar Lounge', todayDate(18), '11:00', '13:00', 'Upcoming', 45, 37, 'Dr. Vineeth (Orthopedics)', 1],
-      ['EVT-PAST-1', 'World Heart & Hypertension Awareness Seminar', 'Health Awareness', 'Educational seminar on home BP monitoring, dietary sodium reduction, and early cardiac warning recognition.', 'Main Auditorium', todayDate(-12), '10:00', '12:30', 'Completed', 70, 0, 'Head-Coordinator & Clinical Faculty', 1],
-    ];
-    for (const e of seedEvents) insEvt.run(...e, isoNow());
-  }
+    const now = isoNow();
+    for (const key of ALLOWED_SITE_SETTING_KEYS) {
+      if (Object.prototype.hasOwnProperty.call(incoming, key)) {
+        const val = String(incoming[key] ?? '').trim().slice(0, 400);
+        upsert.run(key, val, now);
+      }
+    }
+    recordAuditLog({
+      actorUserId: req.roleUser!.userId,
+      actorRole: req.roleUser!.role,
+      action: 'UPDATE_SITE_SETTINGS',
+      entityType: 'HospitalSiteSettings',
+      entityId: 'global',
+    });
+    res.json({ ok: true, settings: readSiteSettingsMap() });
+  });
 
-  const galleryCount = (db.prepare('SELECT COUNT(*) AS c FROM HospitalGallery').get() as { c: number }).c;
-  if (galleryCount === 0) {
-    const insGal = db.prepare(
-      'INSERT INTO HospitalGallery (media_id, title, category, image_url, caption, floor_label, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-    );
-    const seedGallery: Array<[string, string, string, string, string, string, number]> = [
-      ['GAL-01', 'Sunlit Central Reception Atrium', 'Reception & Atrium', '/src/assets/images/lifepulse_atrium_hero_1797424223786.jpg', 'Step-free main entrance canopy, check-in desks, and botanical calm atrium.', 'Ground Floor', 1],
-      ['GAL-02', 'Outpatient Triage & Registration Desk', 'Reception & Atrium', '/src/assets/images/hospital_triage_reception_1797067687382.jpg', 'Dedicated outpatient check-in and digital token coordination desk.', 'Ground & Floor 1', 2],
-      ['GAL-03', 'Diagnostic & Ambient Care Corridor', 'Diagnostics & Lab', '/src/assets/images/lifepulse_diagnostic_ambient_1797424223566.jpg', 'Streamlined laboratory phlebotomy and imaging wing with minimal walk distance.', 'Floor 1 East Wing', 3],
-      ['GAL-04', 'Clinical Coordination & ICU Monitoring Suite', 'Critical Care & Command', '/src/assets/images/clinical_command_suite_1797067686325.jpg', 'Centralized clinical visibility hub supporting emergency prioritization and ward coordination.', 'Floor 2', 4],
-      ['GAL-05', 'Multidisciplinary Clinical Care Team', 'Clinical Teams', '/src/assets/images/hospital_care_team_1797067686202.jpg', 'Specialists, residents, and nursing coordinators reviewing morning rounds.', 'Campus Wide', 5],
-      ['GAL-06', 'Patient Recovery & Sanctuary Lounge', 'Wards & Comfort', '/src/assets/images/lifepulse_portal_sanctuary_1797424223756.jpg', 'Quiet sunlit waiting and family comfort zones built to reduce clinical anxiety.', 'Floor 3', 6],
-    ];
-    for (const g of seedGallery) insGal.run(...g, isoNow());
-  }
-
-  const articleCount = (db.prepare('SELECT COUNT(*) AS c FROM HealthArticles').get() as { c: number }).c;
-  if (articleCount === 0) {
-    const insArt = db.prepare(
-      `INSERT INTO HealthArticles
-       (article_id, title, category, summary, body, author_name, read_minutes, video_guide_url, published_date, is_featured)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    );
-    const seedArticles: Array<[string, string, string, string, string, string, number, string, string, number]> = [
-      [
-        'ART-FEVER',
-        'Recognizing Viral Fever vs. Dengue & Typhoid Warning Signs',
-        'Seasonal Awareness',
-        'How to track temperature curves safely at home and recognize red-flag symptoms requiring prompt lab evaluation.',
-        'Most seasonal viral fevers ease within 3–4 days with adequate oral hydration and rest. Seek medical evaluation if high fever persists beyond 48 hours, or if you develop severe retro-orbital headache, joint aches, persistent vomiting, rash, or dizziness. Do not take aspirin or unprescribed painkillers during suspected dengue fever.',
-        'Dr. Shashi Kiran',
-        4,
-        '',
-        todayDate(-5),
-        1,
-      ],
-      [
-        'ART-BACK',
-        'Protecting Your Lower Back & Spine During Desk Work',
-        'Preventive Orthopedics',
-        'Practical posture adjustments, micro-break stretches, and warning signs of sciatica.',
-        'Sitting continuously loads lumbar discs. Keep feet flat, knees level with hips, and take a 2-minute standing mobility break every 40 minutes. Seek orthopedic evaluation if back pain radiates down one leg, causes numbness/tingling, or follows an injury.',
-        'Dr. Vineeth',
-        5,
-        '',
-        todayDate(-9),
-        1,
-      ],
-      [
-        'ART-HYDRATE',
-        'Hydration, Sleep & Immunity: Building Daily Preventive Resilience',
-        'Wellness & Lifestyle',
-        'Evidence-based habits that lower metabolic stress and support cardiovascular and immune health.',
-        'Consistent 7–8 hours of sleep, 150 minutes of weekly moderate movement, balanced fiber-rich meals, and steady water intake measurably lower blood pressure variability and seasonal infection severity.',
-        'Head-Coordinator',
-        3,
-        '',
-        todayDate(-14),
-        0,
-      ],
-      [
-        'ART-PREP',
-        'How to Prepare Questions Before Your Specialist Appointment',
-        'Patient Guides',
-        'Make the most of your consultation time with an organized 3-point symptom and medication note.',
-        'Bring a timeline of when symptoms started, what makes them better or worse, all current tablets/supplements, and your top two questions. This allows your physician to focus quickly on safe, accurate care.',
-        'LifePulse Care Education Team',
-        3,
-        '',
-        todayDate(-20),
-        0,
-      ],
-    ];
-    for (const a of seedArticles) insArt.run(...a);
-  }
-
-  const jobCount = (db.prepare('SELECT COUNT(*) AS c FROM JobVacancies').get() as { c: number }).c;
-  if (jobCount === 0) {
-    const insJob = db.prepare(
-      `INSERT INTO JobVacancies
-       (vacancy_id, title, department_name, employment_type, experience_required, qualifications, summary, location, is_open, posted_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
-    );
-    insJob.run(
-      'JOB-NUR-01',
-      'Registered Staff Nurse — Emergency & Triage',
-      'Emergency & Trauma',
-      'Full-Time',
-      '2–5 Years',
-      'B.Sc Nursing / GNM with BLS & ACLS certification',
-      'Frontline triage vitals assessment, patient stabilization, and digital queue coordination in our Emergency Trauma Wing.',
-      'LifePulse Medical Campus · Ground Floor',
-      isoNow(-1440)
-    );
-    insJob.run(
-      'JOB-LAB-01',
-      'Clinical Laboratory Technologist',
-      'Central Laboratory',
-      'Full-Time',
-      '1–4 Years',
-      'B.Sc MLT / DMLT',
-      'Automated hematology, biochemistry analyzer operation, quality control, and timely diagnostic reporting.',
-      'LifePulse Medical Campus · Floor 1',
-      isoNow(-2880)
-    );
-    insJob.run(
-      'JOB-PHY-01',
-      'Orthopedic Physiotherapist',
-      'Orthopedics & Rehab',
-      'Full-Time',
-      '2+ Years',
-      'BPT / MPT (Musculoskeletal)',
-      'Post-operative joint mobility therapy, spine rehabilitation, and outpatient sports injury recovery programs.',
-      'LifePulse Medical Campus · Floor 2',
-      isoNow(-4320)
-    );
-  }
-
+  // Note: Enhancement content tables (Floors, Locations, Pricing, Insurance,
+  // Preparation Guides, Transparency, Events, Gallery, Articles, Vacancies)
+  // intentionally remain empty by default until populated by the Head-Coordinator / Admin.
   // -------------------------------------------------------------------------
   // 3. Helper: Shortest Multi-Floor Navigation Route Solver
   // -------------------------------------------------------------------------
@@ -1002,8 +575,12 @@ export function registerHospitalEnhancementRoutes(
   });
 
   app.get('/api/public/navigation-route', (req, res) => {
-    const fromId = String(req.query.from || 'LOC-RECEP').trim();
-    const toId = String(req.query.to || 'LOC-OPD').trim();
+    const fromId = String(req.query.from || '').trim();
+    const toId = String(req.query.to || '').trim();
+    if (!fromId || !toId) {
+      res.status(400).json({ error: 'Select both a starting location and destination.' });
+      return;
+    }
     const wheelchairOnly = String(req.query.accessible || '0') === '1';
     const route = computeNavigationRoute(fromId, toId, wheelchairOnly);
     if (!route) {
@@ -1011,6 +588,88 @@ export function registerHospitalEnhancementRoutes(
       return;
     }
     res.json(route);
+  });
+
+  app.post('/api/admin/floors', requireRole('admin'), (req: AuthedRequest, res) => {
+    const { floor_number, floor_name, subtitle, emergency_exit_note, accessibility_note } = req.body || {};
+    const floorNum = Number(floor_number);
+    if (!Number.isInteger(floorNum) || floorNum < -2 || floorNum > 20 || !floor_name || String(floor_name).trim().length < 2) {
+      res.status(400).json({ error: 'Valid floor number (-2 to 20) and floor name are required.' });
+      return;
+    }
+    const existing = db.prepare('SELECT floor_number FROM HospitalFloors WHERE floor_number = ?').get(floorNum);
+    if (existing) {
+      res.status(409).json({ error: `Floor ${floorNum} already exists. Use Edit to modify it.` });
+      return;
+    }
+    db.prepare(
+      `INSERT INTO HospitalFloors (floor_number, floor_name, subtitle, emergency_exit_note, accessibility_note)
+       VALUES (?, ?, ?, ?, ?)`
+    ).run(
+      floorNum,
+      String(floor_name).trim(),
+      String(subtitle || '').trim(),
+      String(emergency_exit_note || '').trim(),
+      String(accessibility_note || '').trim()
+    );
+    recordAuditLog({
+      actorUserId: req.roleUser!.userId,
+      actorRole: req.roleUser!.role,
+      action: 'CREATE_FLOOR',
+      entityType: 'HospitalFloors',
+      entityId: String(floorNum),
+    });
+    res.status(201).json({ floor_number: floorNum });
+  });
+
+  app.patch('/api/admin/floors/:floorNumber', requireRole('admin'), (req: AuthedRequest, res) => {
+    const floorNum = Number(req.params.floorNumber);
+    const existing = db.prepare('SELECT * FROM HospitalFloors WHERE floor_number = ?').get(floorNum);
+    if (!existing) {
+      res.status(404).json({ error: 'Floor not found.' });
+      return;
+    }
+    const { floor_name, subtitle, emergency_exit_note, accessibility_note } = req.body || {};
+    db.prepare(
+      `UPDATE HospitalFloors
+       SET floor_name = COALESCE(?, floor_name),
+           subtitle = COALESCE(?, subtitle),
+           emergency_exit_note = COALESCE(?, emergency_exit_note),
+           accessibility_note = COALESCE(?, accessibility_note)
+       WHERE floor_number = ?`
+    ).run(
+      floor_name !== undefined ? String(floor_name).trim() : null,
+      subtitle !== undefined ? String(subtitle).trim() : null,
+      emergency_exit_note !== undefined ? String(emergency_exit_note).trim() : null,
+      accessibility_note !== undefined ? String(accessibility_note).trim() : null,
+      floorNum
+    );
+    recordAuditLog({
+      actorUserId: req.roleUser!.userId,
+      actorRole: req.roleUser!.role,
+      action: 'UPDATE_FLOOR',
+      entityType: 'HospitalFloors',
+      entityId: String(floorNum),
+    });
+    res.json({ ok: true });
+  });
+
+  app.delete('/api/admin/floors/:floorNumber', requireRole('admin'), (req: AuthedRequest, res) => {
+    const floorNum = Number(req.params.floorNumber);
+    const info = db.prepare('DELETE FROM HospitalFloors WHERE floor_number = ?').run(floorNum);
+    if (info.changes === 0) {
+      res.status(404).json({ error: 'Floor not found.' });
+      return;
+    }
+    db.prepare('DELETE FROM HospitalLocations WHERE floor_number = ?').run(floorNum);
+    recordAuditLog({
+      actorUserId: req.roleUser!.userId,
+      actorRole: req.roleUser!.role,
+      action: 'DELETE_FLOOR',
+      entityType: 'HospitalFloors',
+      entityId: String(floorNum),
+    });
+    res.json({ ok: true });
   });
 
   app.post('/api/admin/navigation-locations', requireRole('admin'), (req: AuthedRequest, res) => {
@@ -1070,6 +729,66 @@ export function registerHospitalEnhancementRoutes(
       details: { name: String(name).trim(), floorNum },
     });
     res.status(201).json({ location_id: locationId });
+  });
+
+  app.patch('/api/admin/navigation-locations/:locationId', requireRole('admin'), (req: AuthedRequest, res) => {
+    const existing = db.prepare('SELECT * FROM HospitalLocations WHERE location_id = ?').get(req.params.locationId);
+    if (!existing) {
+      res.status(404).json({ error: 'Map facility not found.' });
+      return;
+    }
+    const {
+      name,
+      category,
+      floor_number,
+      wing,
+      room_code,
+      coord_x,
+      coord_y,
+      wheelchair_accessible,
+      is_emergency_exit,
+      directions_note,
+      hours,
+      contact_ext,
+    } = req.body || {};
+    db.prepare(
+      `UPDATE HospitalLocations
+       SET name = COALESCE(?, name),
+           category = COALESCE(?, category),
+           floor_number = COALESCE(?, floor_number),
+           wing = COALESCE(?, wing),
+           room_code = COALESCE(?, room_code),
+           coord_x = COALESCE(?, coord_x),
+           coord_y = COALESCE(?, coord_y),
+           wheelchair_accessible = COALESCE(?, wheelchair_accessible),
+           is_emergency_exit = COALESCE(?, is_emergency_exit),
+           directions_note = COALESCE(?, directions_note),
+           hours = COALESCE(?, hours),
+           contact_ext = COALESCE(?, contact_ext)
+       WHERE location_id = ?`
+    ).run(
+      name !== undefined ? String(name).trim() : null,
+      category !== undefined ? String(category).trim() : null,
+      floor_number !== undefined ? Number(floor_number) : null,
+      wing !== undefined ? String(wing).trim() : null,
+      room_code !== undefined ? String(room_code).trim() : null,
+      coord_x !== undefined ? Math.max(40, Math.min(960, Number(coord_x))) : null,
+      coord_y !== undefined ? Math.max(40, Math.min(520, Number(coord_y))) : null,
+      wheelchair_accessible !== undefined ? (wheelchair_accessible ? 1 : 0) : null,
+      is_emergency_exit !== undefined ? (is_emergency_exit ? 1 : 0) : null,
+      directions_note !== undefined ? String(directions_note).trim() : null,
+      hours !== undefined ? String(hours).trim() : null,
+      contact_ext !== undefined ? String(contact_ext).trim() : null,
+      req.params.locationId
+    );
+    recordAuditLog({
+      actorUserId: req.roleUser!.userId,
+      actorRole: req.roleUser!.role,
+      action: 'UPDATE_MAP_LOCATION',
+      entityType: 'HospitalLocations',
+      entityId: String(req.params.locationId),
+    });
+    res.json({ ok: true });
   });
 
   app.delete('/api/admin/navigation-locations/:locationId', requireRole('admin'), (req: AuthedRequest, res) => {
@@ -1673,21 +1392,27 @@ export function registerHospitalEnhancementRoutes(
       res.status(404).json({ error: 'Pricing item not found.' });
       return;
     }
-    const { title, min_cost, max_cost, included_notes, excluded_notes, is_active } = req.body || {};
+    const { category, title, consultation_mode, min_cost, max_cost, unit_label, included_notes, excluded_notes, is_active } = req.body || {};
     db.prepare(
       `UPDATE TreatmentPricing
-       SET title = COALESCE(?, title),
+       SET category = COALESCE(?, category),
+           title = COALESCE(?, title),
+           consultation_mode = COALESCE(?, consultation_mode),
            min_cost = COALESCE(?, min_cost),
            max_cost = COALESCE(?, max_cost),
+           unit_label = COALESCE(?, unit_label),
            included_notes = COALESCE(?, included_notes),
            excluded_notes = COALESCE(?, excluded_notes),
            is_active = COALESCE(?, is_active),
            updated_at = ?
        WHERE pricing_id = ?`
     ).run(
+      category ?? null,
       title ?? null,
+      consultation_mode ?? null,
       min_cost !== undefined ? Number(min_cost) : null,
       max_cost !== undefined ? Number(max_cost) : null,
+      unit_label ?? null,
       included_notes ?? null,
       excluded_notes ?? null,
       is_active !== undefined ? (is_active ? 1 : 0) : null,
@@ -1816,6 +1541,52 @@ export function registerHospitalEnhancementRoutes(
       entityId: providerId,
     });
     res.status(201).json({ provider_id: providerId });
+  });
+
+  app.patch('/api/admin/insurance/:providerId', requireRole('admin'), (req: AuthedRequest, res) => {
+    const existing = db.prepare('SELECT * FROM InsuranceProviders WHERE provider_id = ?').get(req.params.providerId);
+    if (!existing) {
+      res.status(404).json({ error: 'Insurance provider not found.' });
+      return;
+    }
+    const {
+      provider_name,
+      plan_types,
+      cashless_available,
+      covered_departments,
+      required_documents,
+      claim_steps,
+      desk_phone,
+      desk_email,
+      processing_hours,
+    } = req.body || {};
+    db.prepare(
+      `UPDATE InsuranceProviders
+       SET provider_name = COALESCE(?, provider_name),
+           plan_types = COALESCE(?, plan_types),
+           cashless_available = COALESCE(?, cashless_available),
+           covered_departments = COALESCE(?, covered_departments),
+           required_documents = COALESCE(?, required_documents),
+           claim_steps = COALESCE(?, claim_steps),
+           desk_phone = COALESCE(?, desk_phone),
+           desk_email = COALESCE(?, desk_email),
+           processing_hours = COALESCE(?, processing_hours),
+           updated_at = ?
+       WHERE provider_id = ?`
+    ).run(
+      provider_name !== undefined ? String(provider_name).trim() : null,
+      plan_types !== undefined ? String(plan_types).trim() : null,
+      cashless_available !== undefined ? (cashless_available ? 1 : 0) : null,
+      covered_departments !== undefined ? String(covered_departments).trim() : null,
+      required_documents !== undefined ? String(required_documents).trim() : null,
+      claim_steps !== undefined ? String(claim_steps).trim() : null,
+      desk_phone !== undefined ? String(desk_phone).trim() : null,
+      desk_email !== undefined ? String(desk_email).trim() : null,
+      processing_hours !== undefined ? String(processing_hours).trim() : null,
+      isoNow(),
+      req.params.providerId
+    );
+    res.json({ ok: true });
   });
 
   app.delete('/api/admin/insurance/:providerId', requireRole('admin'), (req, res) => {
@@ -2082,6 +1853,38 @@ export function registerHospitalEnhancementRoutes(
     res.status(201).json({ guide_id: guideId });
   });
 
+  app.patch('/api/admin/preparation-guides/:guideId', requireRole('admin'), (req: AuthedRequest, res) => {
+    const existing = db.prepare('SELECT * FROM PatientPreparationGuides WHERE guide_id = ?').get(req.params.guideId);
+    if (!existing) {
+      res.status(404).json({ error: 'Preparation guide not found.' });
+      return;
+    }
+    const { category, title, summary, checklist, required_documents, department_contact } = req.body || {};
+    db.prepare(
+      `UPDATE PatientPreparationGuides
+       SET category = COALESCE(?, category),
+           title = COALESCE(?, title),
+           summary = COALESCE(?, summary),
+           checklist_json = COALESCE(?, checklist_json),
+           required_documents_json = COALESCE(?, required_documents_json),
+           department_contact = COALESCE(?, department_contact),
+           reviewed_by = ?,
+           updated_at = ?
+       WHERE guide_id = ?`
+    ).run(
+      category !== undefined ? String(category).trim() : null,
+      title !== undefined ? String(title).trim() : null,
+      summary !== undefined ? String(summary).trim() : null,
+      Array.isArray(checklist) ? JSON.stringify(checklist) : null,
+      Array.isArray(required_documents) ? JSON.stringify(required_documents) : null,
+      department_contact !== undefined ? String(department_contact).trim() : null,
+      req.roleUser!.fullName,
+      isoNow(),
+      req.params.guideId
+    );
+    res.json({ ok: true });
+  });
+
   app.delete('/api/admin/preparation-guides/:guideId', requireRole('admin'), (req, res) => {
     const info = db.prepare('DELETE FROM PatientPreparationGuides WHERE guide_id = ?').run(req.params.guideId);
     if (info.changes === 0) {
@@ -2296,6 +2099,40 @@ export function registerHospitalEnhancementRoutes(
       entityId: itemId,
     });
     res.status(201).json({ item_id: itemId });
+  });
+
+  app.patch('/api/admin/transparency/:itemId', requireRole('admin'), (req: AuthedRequest, res) => {
+    const existing = db.prepare('SELECT * FROM HospitalTransparencyItems WHERE item_id = ?').get(req.params.itemId);
+    if (!existing) {
+      res.status(404).json({ error: 'Transparency entry not found.' });
+      return;
+    }
+    const { section_key, title, subtitle, content, reference_code } = req.body || {};
+    if (section_key && !['overview', 'accreditation', 'rights', 'safety', 'privacy', 'grievance'].includes(String(section_key))) {
+      res.status(400).json({ error: 'Invalid transparency section key.' });
+      return;
+    }
+    db.prepare(
+      `UPDATE HospitalTransparencyItems
+       SET section_key = COALESCE(?, section_key),
+           title = COALESCE(?, title),
+           subtitle = COALESCE(?, subtitle),
+           content = COALESCE(?, content),
+           reference_code = COALESCE(?, reference_code),
+           verified_by = ?,
+           updated_at = ?
+       WHERE item_id = ?`
+    ).run(
+      section_key !== undefined ? String(section_key) : null,
+      title !== undefined ? String(title).trim() : null,
+      subtitle !== undefined ? String(subtitle).trim() : null,
+      content !== undefined ? String(content).trim() : null,
+      reference_code !== undefined ? String(reference_code).trim() : null,
+      req.roleUser!.fullName,
+      isoNow(),
+      req.params.itemId
+    );
+    res.json({ ok: true });
   });
 
   app.delete('/api/admin/transparency/:itemId', requireRole('admin'), (req, res) => {
@@ -2700,6 +2537,51 @@ export function registerHospitalEnhancementRoutes(
     res.status(201).json({ event_id: eventId });
   });
 
+  app.patch('/api/admin/events/:eventId', requireRole('admin'), (req, res) => {
+    const existing = db.prepare('SELECT * FROM HospitalEvents WHERE event_id = ?').get(req.params.eventId) as
+      | { total_seats: number; seats_remaining: number }
+      | undefined;
+    if (!existing) {
+      res.status(404).json({ error: 'Event not found.' });
+      return;
+    }
+    const { title, category, description, venue, event_date, start_time, end_time, status, total_seats, organizer, is_free } = req.body || {};
+    const nextTotal = total_seats !== undefined ? Math.max(1, Math.min(2000, Number(total_seats) || existing.total_seats)) : null;
+    const seatDelta = nextTotal !== null ? nextTotal - existing.total_seats : 0;
+    const nextRem = nextTotal !== null ? Math.max(0, Math.min(nextTotal, existing.seats_remaining + seatDelta)) : null;
+    db.prepare(
+      `UPDATE HospitalEvents
+       SET title = COALESCE(?, title),
+           category = COALESCE(?, category),
+           description = COALESCE(?, description),
+           venue = COALESCE(?, venue),
+           event_date = COALESCE(?, event_date),
+           start_time = COALESCE(?, start_time),
+           end_time = COALESCE(?, end_time),
+           status = COALESCE(?, status),
+           total_seats = COALESCE(?, total_seats),
+           seats_remaining = COALESCE(?, seats_remaining),
+           organizer = COALESCE(?, organizer),
+           is_free = COALESCE(?, is_free)
+       WHERE event_id = ?`
+    ).run(
+      title !== undefined ? String(title).trim() : null,
+      category !== undefined ? String(category).trim() : null,
+      description !== undefined ? String(description).trim() : null,
+      venue !== undefined ? String(venue).trim() : null,
+      event_date !== undefined ? String(event_date).trim() : null,
+      start_time !== undefined ? String(start_time).trim() : null,
+      end_time !== undefined ? String(end_time).trim() : null,
+      status !== undefined ? (status === 'Completed' ? 'Completed' : 'Upcoming') : null,
+      nextTotal,
+      nextRem,
+      organizer !== undefined ? String(organizer).trim() : null,
+      is_free !== undefined ? (is_free ? 1 : 0) : null,
+      req.params.eventId
+    );
+    res.json({ ok: true });
+  });
+
   app.delete('/api/admin/events/:eventId', requireRole('admin'), (req, res) => {
     db.prepare('DELETE FROM EventRegistrations WHERE event_id = ?').run(req.params.eventId);
     const info = db.prepare('DELETE FROM HospitalEvents WHERE event_id = ?').run(req.params.eventId);
@@ -2729,6 +2611,32 @@ export function registerHospitalEnhancementRoutes(
       'INSERT INTO HospitalGallery (media_id, title, category, image_url, caption, floor_label, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?, 10, ?)'
     ).run(mediaId, String(title).trim(), String(category || 'Campus').trim(), String(image_url).trim(), String(caption).trim(), String(floor_label || 'Campus').trim(), isoNow());
     res.status(201).json({ media_id: mediaId });
+  });
+
+  app.patch('/api/admin/gallery/:mediaId', requireRole('admin'), (req, res) => {
+    const existing = db.prepare('SELECT * FROM HospitalGallery WHERE media_id = ?').get(req.params.mediaId);
+    if (!existing) {
+      res.status(404).json({ error: 'Gallery item not found.' });
+      return;
+    }
+    const { title, category, image_url, caption, floor_label } = req.body || {};
+    db.prepare(
+      `UPDATE HospitalGallery
+       SET title = COALESCE(?, title),
+           category = COALESCE(?, category),
+           image_url = COALESCE(?, image_url),
+           caption = COALESCE(?, caption),
+           floor_label = COALESCE(?, floor_label)
+       WHERE media_id = ?`
+    ).run(
+      title !== undefined ? String(title).trim() : null,
+      category !== undefined ? String(category).trim() : null,
+      image_url !== undefined ? String(image_url).trim() : null,
+      caption !== undefined ? String(caption).trim() : null,
+      floor_label !== undefined ? String(floor_label).trim() : null,
+      req.params.mediaId
+    );
+    res.json({ ok: true });
   });
 
   app.delete('/api/admin/gallery/:mediaId', requireRole('admin'), (req, res) => {
@@ -2768,6 +2676,36 @@ export function registerHospitalEnhancementRoutes(
       todayDate(0)
     );
     res.status(201).json({ article_id: articleId });
+  });
+
+  app.patch('/api/admin/articles/:articleId', requireRole('admin'), (req, res) => {
+    const existing = db.prepare('SELECT * FROM HealthArticles WHERE article_id = ?').get(req.params.articleId);
+    if (!existing) {
+      res.status(404).json({ error: 'Article not found.' });
+      return;
+    }
+    const { title, category, summary, body, author_name, read_minutes, video_guide_url } = req.body || {};
+    db.prepare(
+      `UPDATE HealthArticles
+       SET title = COALESCE(?, title),
+           category = COALESCE(?, category),
+           summary = COALESCE(?, summary),
+           body = COALESCE(?, body),
+           author_name = COALESCE(?, author_name),
+           read_minutes = COALESCE(?, read_minutes),
+           video_guide_url = COALESCE(?, video_guide_url)
+       WHERE article_id = ?`
+    ).run(
+      title !== undefined ? String(title).trim() : null,
+      category !== undefined ? String(category).trim() : null,
+      summary !== undefined ? String(summary).trim() : null,
+      body !== undefined ? String(body).trim() : null,
+      author_name !== undefined ? String(author_name).trim() : null,
+      read_minutes !== undefined ? Math.max(1, Math.min(30, Number(read_minutes) || 4)) : null,
+      video_guide_url !== undefined ? String(video_guide_url).trim() : null,
+      req.params.articleId
+    );
+    res.json({ ok: true });
   });
 
   app.delete('/api/admin/articles/:articleId', requireRole('admin'), (req, res) => {
@@ -2985,6 +2923,36 @@ export function registerHospitalEnhancementRoutes(
            updated_at = ?
        WHERE application_id = ?`
     ).run(status ?? null, reviewer_notes ?? null, isoNow(), req.params.applicationId);
+    res.json({ ok: true });
+  });
+
+  app.patch('/api/admin/careers/vacancies/:vacancyId', requireRole('admin'), (req, res) => {
+    const existing = db.prepare('SELECT * FROM JobVacancies WHERE vacancy_id = ?').get(req.params.vacancyId);
+    if (!existing) {
+      res.status(404).json({ error: 'Vacancy not found.' });
+      return;
+    }
+    const { title, department_name, employment_type, experience_required, qualifications, summary, is_open } = req.body || {};
+    db.prepare(
+      `UPDATE JobVacancies
+       SET title = COALESCE(?, title),
+           department_name = COALESCE(?, department_name),
+           employment_type = COALESCE(?, employment_type),
+           experience_required = COALESCE(?, experience_required),
+           qualifications = COALESCE(?, qualifications),
+           summary = COALESCE(?, summary),
+           is_open = COALESCE(?, is_open)
+       WHERE vacancy_id = ?`
+    ).run(
+      title !== undefined ? String(title).trim() : null,
+      department_name !== undefined ? String(department_name).trim() : null,
+      employment_type !== undefined ? String(employment_type).trim() : null,
+      experience_required !== undefined ? String(experience_required).trim() : null,
+      qualifications !== undefined ? String(qualifications).trim() : null,
+      summary !== undefined ? String(summary).trim() : null,
+      is_open !== undefined ? (is_open ? 1 : 0) : null,
+      req.params.vacancyId
+    );
     res.json({ ok: true });
   });
 

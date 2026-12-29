@@ -613,6 +613,264 @@ function hasPreviousContext(history?: ConversationTurn[], memory?: Partial<Conve
   return hasUserHistory || hasTopicOrSymptoms;
 }
 
+interface ConversationHistoryAnalysis {
+  previousUserQuestions: string[];
+  previousAssistantAnswers: string[];
+  lastAssistantAnswer: string;
+  lastAssistantQuestion: string;
+  lastAssistantIntent?: ConversationIntent;
+  answeredPairs: Array<{ assistantQuestion: string; userAnswer: string }>;
+  isHistoryRecallQuery: boolean;
+  isAnsweringLastQuestion: boolean;
+  formattedTranscript: string;
+  structuredSummary: string;
+}
+
+function extractLastQuestionFromText(text: string): string {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!clean.includes('?')) return '';
+  const parts = clean.match(/[^.!?\n]*\?/g);
+  if (!parts || parts.length === 0) return '';
+  return parts[parts.length - 1].trim().slice(0, 260);
+}
+
+function summarizeAssistantTurn(text: string): string {
+  const clean = String(text || '')
+    .replace(/Important:\s*AI can make mistakes[\s\S]*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (clean.length <= 220) return clean;
+  return `${clean.slice(0, 217).trim()}...`;
+}
+
+function isExplicitHistoryRecallQuery(norm: string): boolean {
+  return /\b(what did i ask|my previous question|previous questions|earlier question|earlier questions|last question|what did you say|what did you answer|previous answer|previous answers|earlier answer|earlier reply|repeat (?:your|the) (?:last )?(?:answer|reply|message)|summari[sz]e (?:our|the|this) (?:chat|conversation|discussion)|recap (?:our|the|this)|analyze (?:my|our) (?:previous|earlier)|based on (?:my|our) (?:previous|earlier)|why did you ask|what have we (?:discussed|talked about)|remind me what)\b/.test(
+    norm
+  );
+}
+
+function analyzeConversationHistory(
+  history: ConversationTurn[] | undefined,
+  memory: ConversationMemoryState,
+  currentQuery: string
+): ConversationHistoryAnalysis {
+  const turns = Array.isArray(history) ? history.filter((t) => t && t.text && t.text.trim()) : [];
+  const norm = normalizeSpokenOrTypedText(currentQuery);
+
+  const previousUserQuestions: string[] = [];
+  const previousAssistantAnswers: string[] = [];
+  const answeredPairs: Array<{ assistantQuestion: string; userAnswer: string }> = [];
+
+  for (let i = 0; i < turns.length; i++) {
+    const t = turns[i];
+    if (t.role === 'user') {
+      previousUserQuestions.push(t.text.trim());
+    } else if (t.role === 'assistant') {
+      previousAssistantAnswers.push(summarizeAssistantTurn(t.text));
+      const q = extractLastQuestionFromText(t.text);
+      if (q && i + 1 < turns.length && turns[i + 1].role === 'user') {
+        answeredPairs.push({
+          assistantQuestion: q,
+          userAnswer: turns[i + 1].text.trim().slice(0, 200),
+        });
+      }
+    }
+  }
+
+  let lastAssistantTurn: ConversationTurn | undefined;
+  for (let i = turns.length - 1; i >= 0; i--) {
+    if (turns[i].role === 'assistant') {
+      lastAssistantTurn = turns[i];
+      break;
+    }
+  }
+
+  const lastAssistantAnswer = lastAssistantTurn ? summarizeAssistantTurn(lastAssistantTurn.text) : '';
+  const lastAssistantQuestion = lastAssistantTurn ? extractLastQuestionFromText(lastAssistantTurn.text) : '';
+  const lastAssistantIntent = lastAssistantTurn?.intent;
+
+  const isHistoryRecallQuery = isExplicitHistoryRecallQuery(norm);
+
+  const looksLikeAnswerToPreviousQ =
+    Boolean(lastAssistantQuestion) &&
+    !isHistoryRecallQuery &&
+    !GOODBYE_PATTERNS.some((re) => re.test(norm)) &&
+    !GREETING_PATTERNS.some((re) => re.test(norm)) &&
+    !/^(what is the capital|who invented|who is the|calculate|what is \d+)\b/.test(norm) &&
+    (/^(yes|no|nope|yeah|yep|none|neither|nothing|not really|normal|healthy|adult|child|kid|me|myself|my \w+|i have|i am|i'm|i take|taking|no allergies|no medications|no conditions|no existing|since |for |about |\d+|mild|moderate|severe|both|sometimes|always|never|daily|weekly|getting )/.test(
+      norm
+    ) ||
+      norm.split(/\s+/).length <= 10);
+
+  const formattedTranscript = turns
+    .slice(-16)
+    .map((t, idx) => `${idx + 1}. ${t.role === 'user' ? 'User' : 'Assistant'}: ${t.text.trim().slice(0, 420)}`)
+    .join('\n');
+
+  const summaryLines: string[] = [];
+  if (previousUserQuestions.length > 0) {
+    summaryLines.push(
+      `Previously asked user questions (${previousUserQuestions.length}): ${previousUserQuestions
+        .slice(-6)
+        .map((q, idx) => `Q${idx + 1}: "${q.slice(0, 140)}"`)
+        .join(' | ')}`
+    );
+  }
+  if (answeredPairs.length > 0) {
+    summaryLines.push(
+      `Previous Q&A follow-ups already answered: ${answeredPairs
+        .slice(-4)
+        .map((p) => `[AI asked: "${p.assistantQuestion.slice(0, 110)}" -> User answered: "${p.userAnswer.slice(0, 110)}"]`)
+        .join(' | ')}`
+    );
+  }
+  if (lastAssistantQuestion) {
+    summaryLines.push(`Most recent assistant question pending answer: "${lastAssistantQuestion}"`);
+  }
+  if (lastAssistantAnswer) {
+    summaryLines.push(`Summary of assistant's immediately previous answer: "${lastAssistantAnswer}"`);
+  }
+  if (memory.symptoms.length > 0) {
+    summaryLines.push(`Accumulated symptoms: ${[...memory.symptoms, ...memory.associatedSymptoms].join(', ')}`);
+  }
+  if (memory.existingConditions) summaryLines.push(`Existing conditions reported: ${memory.existingConditions}`);
+  if (memory.currentMedications) summaryLines.push(`Current medications reported: ${memory.currentMedications}`);
+
+  return {
+    previousUserQuestions,
+    previousAssistantAnswers,
+    lastAssistantAnswer,
+    lastAssistantQuestion,
+    lastAssistantIntent,
+    answeredPairs,
+    isHistoryRecallQuery,
+    isAnsweringLastQuestion: looksLikeAnswerToPreviousQ,
+    formattedTranscript,
+    structuredSummary: summaryLines.join('\n'),
+  };
+}
+
+function buildHistoryRecallReply(
+  analysis: ConversationHistoryAnalysis,
+  memory: ConversationMemoryState,
+  normQuery: string,
+  allDoctorNames: string[]
+): string {
+  if (analysis.previousUserQuestions.length === 0) {
+    return "This is the start of our conversation, so you haven't asked any previous questions yet. Feel free to ask about symptoms, medications, diseases, doctors, or hospital services anytime!";
+  }
+
+  if (/\bwhy did you ask\b/.test(normQuery) && analysis.lastAssistantQuestion) {
+    return sanitizeProseNoDoctorNames(
+      `I asked "${analysis.lastAssistantQuestion}" because details such as duration, severity, existing health conditions, or current medications help me give safer, more relevant guidance tailored to what you shared earlier. You can answer briefly whenever you're ready, or ask another question.\n\n${MANDATORY_DOCTOR_CONSULT_NOTICE}`,
+      allDoctorNames
+    );
+  }
+
+  if (/\brepeat (?:your|the) (?:last )?(?:answer|reply|message)\b/.test(normQuery) && analysis.lastAssistantAnswer) {
+    return sanitizeProseNoDoctorNames(
+      `Here is a recap of my previous answer:\n\n${analysis.lastAssistantAnswer}${
+        analysis.lastAssistantQuestion
+          ? `\n\nPending question from my last reply: ${analysis.lastAssistantQuestion}`
+          : ''
+      }`,
+      allDoctorNames
+    );
+  }
+
+  const lines: string[] = ['Here is a clear summary analyzing your previous questions and my answers so far:'];
+  lines.push(
+    `\nPreviously asked questions (${analysis.previousUserQuestions.length}):\n${analysis.previousUserQuestions
+      .slice(-6)
+      .map((q, i) => `${i + 1}. "${q.slice(0, 160)}"`)
+      .join('\n')}`
+  );
+
+  if (analysis.previousAssistantAnswers.length > 0) {
+    lines.push(
+      `\nKey points from my previous answers:\n${analysis.previousAssistantAnswers
+        .slice(-4)
+        .map((a, i) => `${i + 1}. ${a}`)
+        .join('\n')}`
+    );
+  }
+
+  if (analysis.answeredPairs.length > 0) {
+    lines.push(
+      `\nDetails gathered from your follow-up answers:\n${analysis.answeredPairs
+        .slice(-4)
+        .map((p) => `• Asked: "${p.assistantQuestion.slice(0, 100)}" → You answered: "${p.userAnswer.slice(0, 120)}"`)
+        .join('\n')}`
+    );
+  }
+
+  const rememberedParts: string[] = [];
+  if (memory.symptoms.length > 0) rememberedParts.push(`symptoms (${memory.symptoms.join(', ')})`);
+  if (memory.duration) rememberedParts.push(`duration (${memory.duration})`);
+  if (memory.severity) rememberedParts.push(`severity (${memory.severity})`);
+  if (memory.existingConditions) rememberedParts.push(`conditions (${memory.existingConditions})`);
+  if (memory.currentMedications) rememberedParts.push(`medications (${memory.currentMedications})`);
+  if (rememberedParts.length > 0) {
+    lines.push(`\nKey health context tracked: ${rememberedParts.join(', ')}.`);
+  }
+
+  if (analysis.lastAssistantQuestion) {
+    lines.push(
+      `\nNext helpful step: If you'd like to continue, you can reply to my earlier question — "${analysis.lastAssistantQuestion}" — or ask a new question.`
+    );
+  } else {
+    lines.push('\nWould you like me to go deeper on any of your earlier questions or check available specialists?');
+  }
+
+  const finalReply = lines.join('\n');
+  return memory.symptoms.length > 0
+    ? ensureConsultDoctorNoticeForClinical(sanitizeProseNoDoctorNames(finalReply, allDoctorNames))
+    : sanitizeProseNoDoctorNames(finalReply, allDoctorNames);
+}
+
+function buildContextAcknowledgment(
+  analysis: ConversationHistoryAnalysis,
+  currentQuery: string,
+  memory: ConversationMemoryState
+): string | null {
+  if (analysis.previousUserQuestions.length === 0) return null;
+
+  const norm = normalizeSpokenOrTypedText(currentQuery);
+  const parts: string[] = [];
+
+  if (analysis.isAnsweringLastQuestion && analysis.lastAssistantQuestion) {
+    const qLower = analysis.lastAssistantQuestion.toLowerCase();
+    if (/condition|medication|medicine|prescription|allerg|liver|kidney|pregnant|blood pressure|diabetes/.test(qLower)) {
+      if (/\b(no|none|nope|nothing|healthy|no allergies|no medications|no conditions|no existing)\b/.test(norm)) {
+        parts.push(
+          `Noted from your answer to my previous question ("${analysis.lastAssistantQuestion.slice(0, 120)}"): you reported no relevant conditions or daily medications.`
+        );
+      } else {
+        parts.push(
+          `Thank you for answering my previous question ("${analysis.lastAssistantQuestion.slice(0, 120)}"). Taking "${currentQuery.trim().slice(0, 120)}" into account alongside your earlier question is important for safe guidance — please double-check any drug interactions or condition-specific risks with your doctor.`
+        );
+      }
+    } else if (/how long|duration|when did|started|symptom|worse|better|adult or child|who is this/.test(qLower)) {
+      parts.push(
+        `Connecting your reply ("${currentQuery.trim().slice(0, 120)}") to my previous question ("${analysis.lastAssistantQuestion.slice(0, 120)}"), I've updated the context below.`
+      );
+    } else {
+      parts.push(
+        `Building on my previous answer and your reply to "${analysis.lastAssistantQuestion.slice(0, 110)}":`
+      );
+    }
+  } else if (memory.activeTopic && analysis.previousUserQuestions.length >= 1) {
+    const prior = analysis.previousUserQuestions[analysis.previousUserQuestions.length - 1];
+    if (prior && normalizeSpokenOrTypedText(prior) !== norm) {
+      parts.push(
+        `Following up on your earlier question ("${prior.slice(0, 100)}${prior.length > 100 ? '...' : ''}"):`
+      );
+    }
+  }
+
+  return parts.length > 0 ? parts.join(' ') : null;
+}
+
 export function classifyIntent(params: {
   query: string;
   profile?: SymptomProfileInput;
@@ -649,16 +907,25 @@ export function classifyIntent(params: {
 
   // Follow-up answers / continuations when prior context exists
   if (hasContext) {
+    const lastAssistantMsg = [...(params.history || [])]
+      .reverse()
+      .find((t) => t.role === 'assistant');
+    const lastAiAskedQuestion = Boolean(lastAssistantMsg && /\?/.test(lastAssistantMsg.text));
+
     const isShortFollowUpAnswer =
-      /^(yes|no|nope|yeah|yep|not really|none|neither|it is |it's |mine is |the pain is |mild|moderate|severe|very severe|since |for |about |started |around |maybe |getting |worse|better|still |only |just |no other|nothing else|no fever|no vomiting|\d+(\s*\/\s*10|\s+out of\s+10)?(\s+pain)?)/.test(
+      /^(yes|no|nope|yeah|yep|not really|none|neither|it is |it's |mine is |the pain is |mild|moderate|severe|very severe|since |for |about |started |around |maybe |getting |worse|better|still |only |just |no other|nothing else|no fever|no vomiting|no allergies|no medications|no conditions|\d+(\s*\/\s*10|\s+out of\s+10)?(\s+pain)?)/.test(
         norm
       ) ||
       /^(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+(hour|hours|day|days|week|weeks|month|months)\b/.test(
         norm
       ) ||
-      /^(what about|how about|and what if|should i|could it be|is it|how long|what tests|what treatment|how to prevent|tell me more|can i take anything|do i need)/.test(
+      /^(what about|how about|and what if|should i|could it be|is it|how long|what tests|what treatment|how to prevent|tell me more|can i take anything|do i need|and |also |what else|anything else|compare|earlier|previously)/.test(
         norm
-      );
+      ) ||
+      (lastAiAskedQuestion &&
+        /\b(i have|i take|i am taking|for myself|for my |adult|child|no known|allergic to|diabetes|hypertension|asthma|thyroid|liver|kidney|pregnant|blood thinner)\b/.test(
+          norm
+        ));
 
     const hasNewFullTopic =
       /^(what is the capital|who invented|who is the|calculate|what is \d+|hi|hello|bye)/.test(norm);
@@ -987,14 +1254,14 @@ export function mergeConversationMemory(params: {
   query: string;
   intent: ConversationIntent;
   previous?: Partial<ConversationMemoryState>;
+  history?: ConversationTurn[];
   profile?: SymptomProfileInput;
 }): ConversationMemoryState {
   const norm = normalizeSpokenOrTypedText(params.query);
   const prev = params.previous;
   const resetForFreshTopic =
     params.intent === 'Greeting' ||
-    params.intent === 'Goodbye' ||
-    params.intent === 'General knowledge';
+    params.intent === 'Goodbye';
 
   const base: ConversationMemoryState = resetForFreshTopic
     ? {
@@ -1022,11 +1289,40 @@ export function mergeConversationMemory(params: {
     return base;
   }
 
+  // Track previous assistant questions from history so we never re-ask answered questions
+  if (Array.isArray(params.history)) {
+    for (const turn of params.history) {
+      if (turn.role === 'assistant') {
+        const askedQ = extractLastQuestionFromText(turn.text);
+        if (askedQ && !base.questionsAsked.includes(askedQ.slice(0, 120))) {
+          base.questionsAsked.push(askedQ.slice(0, 120));
+        }
+        if (/existing.*condition|daily medication|other medicine/i.test(turn.text) && !base.questionsAsked.includes('conditions_meds')) {
+          base.questionsAsked.push('conditions_meds');
+        }
+      }
+    }
+  }
+
   const foundSymptoms = extractSymptomsFromText(norm);
   for (const s of foundSymptoms) {
     if (!base.symptoms.includes(s)) {
       if (base.symptoms.length === 0) base.symptoms.push(s);
       else if (!base.associatedSymptoms.includes(s)) base.associatedSymptoms.push(s);
+    }
+  }
+
+  // Also backfill symptoms from earlier user turns if memory was empty
+  if (base.symptoms.length === 0 && Array.isArray(params.history)) {
+    for (const turn of params.history) {
+      if (turn.role !== 'user') continue;
+      const pastSymptoms = extractSymptomsFromText(normalizeSpokenOrTypedText(turn.text));
+      for (const s of pastSymptoms) {
+        if (!base.symptoms.includes(s)) {
+          if (base.symptoms.length === 0) base.symptoms.push(s);
+          else if (!base.associatedSymptoms.includes(s)) base.associatedSymptoms.push(s);
+        }
+      }
     }
   }
 
@@ -1055,10 +1351,10 @@ export function mergeConversationMemory(params: {
     }
   }
 
-  const medMatch = norm.match(/\b(taking\s+[a-z0-9\s]+|on\s+(?:metformin|insulin|blood pressure medication|aspirin)|no medications|no other medicines)\b/);
+  const medMatch = norm.match(/\b(taking\s+[a-z0-9\s]+|on\s+(?:metformin|insulin|blood pressure medication|aspirin|blood thinner)|no medications|no other medicines|no daily medications)\b/);
   if (medMatch) base.currentMedications = medMatch[1];
 
-  const condMatch = norm.match(/\b(history of\s+[a-z\s]+|i have\s+(?:diabetes|asthma|hypertension|high bp|thyroid|heart disease))\b/);
+  const condMatch = norm.match(/\b(history of\s+[a-z\s]+|i have\s+(?:diabetes|asthma|hypertension|high bp|thyroid|heart disease|ulcer|kidney|liver)|no existing conditions|no conditions|no medical conditions|none|no allergies)\b/);
   if (condMatch) base.existingConditions = condMatch[1];
 
   const ageMatch = norm.match(/\b(?:i am|i'm|age)\s*(\d{1,3})\b/);
@@ -2751,8 +3047,11 @@ export async function runClinicalTriageAgent(params: {
     query,
     intent,
     previous: conversationState,
+    history,
     profile,
   });
+
+  const historyAnalysis = analyzeConversationHistory(history, updatedMemory, query);
 
   const combinedClinicalContext = [
     query,
@@ -2760,6 +3059,8 @@ export async function runClinicalTriageAgent(params: {
     updatedMemory.associatedSymptoms.join(' '),
     updatedMemory.duration ? `duration ${updatedMemory.duration}` : '',
     updatedMemory.severity ? `severity ${updatedMemory.severity}` : '',
+    updatedMemory.existingConditions ? `conditions ${updatedMemory.existingConditions}` : '',
+    updatedMemory.currentMedications ? `medications ${updatedMemory.currentMedications}` : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -2776,6 +3077,76 @@ export async function runClinicalTriageAgent(params: {
     quietest_hours: artifact?.appointment_crowd?.quietest_hours ?? ['09:00', '16:00'],
   };
 
+  // Handle explicit meta-queries asking to analyze/recap previous questions & answers (unless emergency!)
+  if (criticalRedFlags.length === 0 && historyAnalysis.isHistoryRecallQuery) {
+    let recallReply = '';
+    let poweredBy: 'gemini' | 'trained-clinical-model' = 'trained-clinical-model';
+    if (hasConfiguredGeminiKey() && historyAnalysis.previousUserQuestions.length > 0) {
+      try {
+        const prompt = `You are LifePulse, a careful healthcare AI assistant.
+Analyze ALL previous user questions and assistant answers below, then clearly answer the user's meta-question.
+
+FULL CONVERSATION HISTORY:
+${historyAnalysis.formattedTranscript}
+
+CONVERSATION ANALYSIS:
+${historyAnalysis.structuredSummary}
+
+User request: "${query}"
+
+Rules:
+- Directly reference the user's previous questions AND your previous answers accurately.
+- Never invent facts that are not in the conversation history.
+- Never write any doctor names in prose.
+- Be concise, warm, and well-structured.`;
+        const aiRes = await Promise.race([
+          geminiClient.models.generateContent({
+            model: 'gemini-4-hydrogen',
+            contents: prompt,
+            config: { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } },
+          }),
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 4500)),
+        ]);
+        if (aiRes?.text?.trim()) {
+          recallReply = sanitizeProseNoDoctorNames(aiRes.text.trim(), allDoctorNames);
+          if (updatedMemory.symptoms.length > 0) {
+            recallReply = ensureConsultDoctorNoticeForClinical(recallReply);
+          }
+          poweredBy = 'gemini';
+        }
+      } catch {
+        // deterministic recall below
+      }
+    }
+
+    if (!recallReply) {
+      recallReply = buildHistoryRecallReply(
+        historyAnalysis,
+        updatedMemory,
+        normalizeSpokenOrTypedText(query),
+        allDoctorNames
+      );
+    }
+
+    return {
+      reply: recallReply,
+      detected_intent: 'Follow-up question',
+      voice_emotion: 'normal',
+      show_clinical_details: false,
+      updated_memory: updatedMemory,
+      urgency_hint: 'Routine',
+      risk_score_pct: 0,
+      critical_red_flags: [],
+      matched_conditions: [],
+      trained_dataset_insights: [],
+      recommended_department: null,
+      recommended_doctors: [],
+      model_summary: modelSummary,
+      powered_by: poweredBy,
+      disclaimer: updatedMemory.symptoms.length > 0 ? MANDATORY_DOCTOR_CONSULT_NOTICE : '',
+    };
+  }
+
   // =========================================================================
   // FAST PATH 1: Non-clinical conversational & general knowledge intents
   // NEVER activate medical diagnosis scoring or doctor tables for these!
@@ -2791,13 +3162,9 @@ export async function runClinicalTriageAgent(params: {
 
     if (!reply && intent === 'General knowledge' && hasConfiguredGeminiKey()) {
       try {
-        const recentHistoryText = (history ?? [])
-          .slice(-4)
-          .map((t) => `${t.role === 'user' ? 'User' : 'Assistant'}: ${t.text}`)
-          .join('\n');
         const prompt = `You are a helpful, friendly, intelligent assistant.
-${recentHistoryText ? `Recent conversation:\n${recentHistoryText}\n\n` : ''}User question: "${query}"
-Answer accurately, clearly, and concisely in plain English (1-3 sentences). Do NOT add medical disclaimers, doctor names, or clinical advice because this is a general knowledge question. If you are uncertain of an exact fact, say so honestly.`;
+${historyAnalysis.formattedTranscript ? `FULL CONVERSATION SO FAR:\n${historyAnalysis.formattedTranscript}\n\n` : ''}${historyAnalysis.structuredSummary ? `CONVERSATION ANALYSIS:\n${historyAnalysis.structuredSummary}\n\n` : ''}User question: "${query}"
+Analyze any previously asked questions and previous answers above before replying. Answer accurately, clearly, and concisely in plain English (1-3 sentences). Do NOT add medical disclaimers, doctor names, or clinical advice because this is a general knowledge question. If you are uncertain of an exact fact, say so honestly.`;
         const aiRes = await Promise.race([
           geminiClient.models.generateContent({
             model: 'gemini-4-hydrogen',
@@ -3470,24 +3837,20 @@ Answer accurately, clearly, and concisely in plain English (1-3 sentences). Do N
 
     if (!reply && !isSyntheticOrCodeTopic && hasConfiguredGeminiKey()) {
       try {
-        const recentHistoryText = (history ?? [])
-          .slice(-4)
-          .map((t) => `${t.role === 'user' ? 'User' : 'Assistant'}: ${t.text}`)
-          .join('\n');
-
         const prompt = `You are LifePulse, a compassionate, medically responsible healthcare AI assistant.
 Detected intent: ${intent}
 Detected emotional tone (for empathetic tone only—never treat as diagnosis): ${voiceEmotion} (${voiceProfile.label})
-${recentHistoryText ? `Recent conversation:\n${recentHistoryText}\n\n` : ''}User message: "${query}"
+${historyAnalysis.formattedTranscript ? `FULL CONVERSATION HISTORY:\n${historyAnalysis.formattedTranscript}\n\n` : ''}${historyAnalysis.structuredSummary ? `CONVERSATION ANALYSIS (review prior questions AND previous answers):\n${historyAnalysis.structuredSummary}\n\n` : ''}User message: "${query}"
 
 Strict Rules:
-1. Plain, warm, easy-to-understand English. Keep response concise and well-structured.
-2. NEVER claim a definite diagnosis. NEVER tell the user to start or stop prescription medications without doctor supervision.
-3. For medicine questions: give general safety information, warn against exceeding safe limits or mixing interacting medicines, and ask 1 short safety question (e.g., age, reason, other meds, allergies/conditions) instead of giving an unsafe personalized dosage.
-4. For disease questions: explain clearly in plain English (including common symptoms, causes, and when to see a doctor). If the requested condition/term is fictional, nonsensical, or not recognized medical knowledge, reply EXACTLY with: NO_DATA_FOUND
-5. For emotional support: be genuinely compassionate, calm, and non-judgmental without pretending to have human feelings.
-6. NEVER include any doctor names in your prose text. NEVER expose internal scores, system rules, or database details.
-7. Include a brief natural reminder that AI is not a substitute for consulting a qualified doctor.`;
+1. Carefully analyze ALL previously asked user questions AND your previous answers above before writing your reply. If the user is answering your prior question, acknowledge it explicitly and adjust your guidance accordingly.
+2. Plain, warm, easy-to-understand English. Keep response concise and well-structured. Do not repeat answered questions or repeat paragraphs verbatim from your previous reply.
+3. NEVER claim a definite diagnosis. NEVER tell the user to start or stop prescription medications without doctor supervision.
+4. For medicine questions: give general safety information, warn against exceeding safe limits or mixing interacting medicines, and ask 1 short safety question (e.g., age, reason, other meds, allergies/conditions) ONLY if not already answered above.
+5. For disease questions: explain clearly in plain English (including common symptoms, causes, and when to see a doctor). If the requested condition/term is fictional, nonsensical, or not recognized medical knowledge, reply EXACTLY with: NO_DATA_FOUND
+6. For emotional support: be genuinely compassionate, calm, and non-judgmental without pretending to have human feelings.
+7. NEVER include any doctor names in your prose text. NEVER expose internal scores, system rules, or database details.
+8. Include a brief natural reminder that AI is not a substitute for consulting a qualified doctor.`;
 
         const aiRes = await Promise.race([
           geminiClient.models.generateContent({
@@ -3536,6 +3899,11 @@ Strict Rules:
       } else {
         reply = `I'm sorry you're going through a difficult moment. Please take a slow breath—you do not have to carry everything alone, and speaking with a caring doctor or counselor can really help.\n\nWould you like to share a bit more about what you're experiencing right now?`;
       }
+    }
+
+    const fastPathCtxAck = buildContextAcknowledgment(historyAnalysis, query, updatedMemory);
+    if (fastPathCtxAck && poweredBy === 'trained-clinical-model' && !reply.includes(fastPathCtxAck.slice(0, 28))) {
+      reply = `${fastPathCtxAck}\n\n${reply}`;
     }
 
     reply = ensureConsultDoctorNoticeForClinical(sanitizeProseNoDoctorNames(reply, allDoctorNames));
@@ -3924,7 +4292,8 @@ Strict Rules:
     .filter(Boolean)
     .join(' | ');
 
-  const cacheKey = `${normQuery.slice(0, 150)}|${memorySummary}|${targetDeptId}|${urgency_hint}`;
+  const historyFingerprint = `${history?.length ?? 0}:${historyAnalysis.lastAssistantQuestion.slice(0, 60)}:${historyAnalysis.previousUserQuestions.length}`;
+  const cacheKey = `${normQuery.slice(0, 150)}|${memorySummary}|${targetDeptId}|${urgency_hint}|${historyFingerprint}`;
   const cachedReply = narrativeCache.get(cacheKey);
   if (cachedReply && cachedReply.expiresAt > Date.now()) {
     reply = cachedReply.reply;
@@ -3933,26 +4302,22 @@ Strict Rules:
 
   if (!reply && hasConfiguredGeminiKey()) {
     try {
-      const recentHistoryText = (history ?? [])
-        .slice(-4)
-        .map((t) => `${t.role === 'user' ? 'User' : 'Assistant'}: ${t.text}`)
-        .join('\n');
-
       const prompt = `You are LifePulse, an emotionally intelligent, medically responsible clinical healthcare assistant.
 Intent: ${intent}
 Tone cue (do not use emotion as clinical evidence): ${voiceEmotion} (${voiceProfile.label})
 Remembered clinical context: ${memorySummary || query}
 Recommended hospital department: ${recommendedDepartment?.name || 'General Medicine'} (available doctors are displayed separately in a structured table below your message).
-${recentHistoryText ? `Recent conversation:\n${recentHistoryText}\n\n` : ''}Latest user message: "${query}"
+${historyAnalysis.formattedTranscript ? `FULL CONVERSATION HISTORY:\n${historyAnalysis.formattedTranscript}\n\n` : ''}${historyAnalysis.structuredSummary ? `CONVERSATION ANALYSIS (analyze ALL prior questions AND previous answers):\n${historyAnalysis.structuredSummary}\n\n` : ''}Latest user message: "${query}"
 
 Format your response clearly in plain, warm English with these concise sections:
-1. Understanding the symptoms: Briefly acknowledge what they shared${updatedMemory.duration ? ` (${updatedMemory.duration})` : ''}.
+1. Context & understanding: Briefly analyze how this message connects to any previously asked questions, your previous answer${historyAnalysis.lastAssistantQuestion ? ` ("${historyAnalysis.lastAssistantQuestion}")` : ''}, and the symptoms shared${updatedMemory.duration ? ` (${updatedMemory.duration})` : ''}.
 2. Possible explanations: Separate Common causes vs Less common possibilities clearly. Do NOT claim a definite diagnosis.
-3. Safe next steps: Practical, safe self-care steps while arranging care.
+3. Safe next steps: Practical, safe self-care steps tailored to everything shared so far.
 4. When to consult a doctor: Note the recommended department (${recommendedDepartment?.name || 'General Medicine'}) and tell them available specialists and open slots are shown in the table below.
 5. Emergency warning signs: Clear red-flag signs where they should call 112 / 108 or go to the ER immediately.
 
 CRITICAL RULES:
+- Directly analyze and integrate the user's previous questions AND your previous answers — never treat a follow-up turn as an isolated first message.
 - NEVER write any doctor's name in your text sentences (all doctor names are shown ONLY in the UI table below).
 - NEVER repeat questions the patient already answered in the conversation.
 - NEVER mention internal risk percentages, confidence numbers, or database/model details.
@@ -4050,12 +4415,26 @@ CRITICAL RULES:
         'crushing chest pain, pain spreading to arm/jaw, cold sweats, or shortness of breath (call 112 immediately)';
     }
 
-    const needContextQuestion = !updatedMemory.existingConditions && !updatedMemory.questionsAsked.includes('conditions_meds');
+    const needContextQuestion =
+      !updatedMemory.existingConditions &&
+      !updatedMemory.currentMedications &&
+      !updatedMemory.questionsAsked.includes('conditions_meds');
     if (needContextQuestion) updatedMemory.questionsAsked.push('conditions_meds');
+
+    const ctxAck = buildContextAcknowledgment(historyAnalysis, query, updatedMemory);
+    const previousQuestionsNote =
+      historyAnalysis.previousUserQuestions.length > 0
+        ? ` Combined with your ${historyAnalysis.previousUserQuestions.length} earlier message(s)${
+            updatedMemory.existingConditions ? ` and reported conditions (${updatedMemory.existingConditions})` : ''
+          }${
+            updatedMemory.currentMedications ? ` / medications (${updatedMemory.currentMedications})` : ''
+          },`
+        : '';
 
     const deptName = recommendedDepartment?.name || 'General Medicine';
     reply = [
-      `Understanding your symptoms: You reported ${symptomPhrase}${durationPhrase}${severityPhrase}.`,
+      ctxAck,
+      `Understanding your symptoms:${previousQuestionsNote} you reported ${symptomPhrase}${durationPhrase}${severityPhrase}.`,
       `Possible explanations: Common causes include ${commonCauses}. Less common possibilities include ${lessCommonCauses}.`,
       needContextQuestion
         ? `Important question: Do you have any existing medical conditions or take any daily medications?`
