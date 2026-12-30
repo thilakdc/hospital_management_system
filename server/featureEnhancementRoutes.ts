@@ -381,7 +381,7 @@ export function registerFeatureEnhancementRoutes(
       .prepare(
         `SELECT r.*, d.full_name AS doctor_name, d.specialty AS doctor_specialty,
                 d.consultation_fee, d.photo_url AS doctor_photo_url,
-                d.phone AS doctor_phone, dept.department_name
+                d.phone AS doctor_phone, dept.name AS department_name
          FROM FamilyDoctorRequests r
          JOIN Doctors d ON d.doctor_id = r.doctor_id
          LEFT JOIN Departments dept ON dept.department_id = d.department_id
@@ -523,7 +523,7 @@ export function registerFeatureEnhancementRoutes(
     const created = db
       .prepare(
         `SELECT r.*, d.full_name AS doctor_name, d.specialty AS doctor_specialty, d.consultation_fee,
-                d.photo_url AS doctor_photo_url, dept.department_name
+                d.photo_url AS doctor_photo_url, dept.name AS department_name
          FROM FamilyDoctorRequests r
          JOIN Doctors d ON d.doctor_id = r.doctor_id
          LEFT JOIN Departments dept ON dept.department_id = d.department_id
@@ -779,7 +779,7 @@ export function registerFeatureEnhancementRoutes(
         `SELECT a.*, p.full_name AS patient_name, p.email AS patient_email, p.phone AS patient_phone,
                 p.age AS patient_age, p.gender AS patient_gender, p.blood_group AS patient_blood_group,
                 d.full_name AS doctor_name, d.specialty AS doctor_specialty, d.consultation_fee,
-                dept.department_name,
+                dept.name AS department_name,
                 pay.payment_status, pay.payment_method, pay.transaction_ref, pay.paid_at, pay.amount AS paid_amount
          FROM Appointments a
          JOIN Patients p ON p.patient_id = a.patient_id
@@ -861,7 +861,7 @@ export function registerFeatureEnhancementRoutes(
       .prepare(
         `SELECT m.*, p.full_name AS patient_name, p.age AS patient_age, p.gender AS patient_gender,
                 p.blood_group AS patient_blood_group, p.phone AS patient_phone,
-                d.full_name AS doctor_name, d.specialty AS doctor_specialty, dept.department_name
+                d.full_name AS doctor_name, d.specialty AS doctor_specialty, dept.name AS department_name
          FROM MedicalRecords m
          JOIN Patients p ON p.patient_id = m.patient_id
          JOIN Doctors d ON d.doctor_id = m.doctor_id

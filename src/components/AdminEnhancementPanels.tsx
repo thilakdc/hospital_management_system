@@ -8,7 +8,6 @@ import {
   ClipboardCheck,
   DollarSign,
   EyeOff,
-  FileCheck2,
   Image as ImageIcon,
   Layers,
   Loader2,
@@ -19,17 +18,14 @@ import {
   QrCode,
   RefreshCw,
   Save,
-  ShieldAlert,
   ShieldCheck,
   Star,
   Trash2,
-  Users,
   X,
 } from 'lucide-react';
 import { roleHospitalApi } from '../lib/roleApi';
 import type {
   CampusGuideEntry,
-  CaregiverAuthorizationItem,
   ContactEnquiryItem,
   HealthArticleItem,
   HospitalEventItem,
@@ -55,8 +51,7 @@ type SubTab =
   | 'reviews'
   | 'prep_quality'
   | 'events_media'
-  | 'enquiries_careers'
-  | 'caregivers_audit';
+  | 'enquiries_careers';
 
 const DEFAULT_SITE_FORM: Record<string, string> = {
   hospital_name: '',
@@ -122,8 +117,6 @@ export const AdminEnhancementPanels: React.FC<AdminEnhancementPanelsProps> = ({ 
   const [enquiries, setEnquiries] = useState<ContactEnquiryItem[]>([]);
   const [vacancies, setVacancies] = useState<JobVacancyItem[]>([]);
   const [applications, setApplications] = useState<Array<Record<string, unknown>>>([]);
-  const [caregivers, setCaregivers] = useState<CaregiverAuthorizationItem[]>([]);
-  const [auditLogs, setAuditLogs] = useState<Array<Record<string, unknown>>>([]);
   const [campusGuideEntries, setCampusGuideEntries] = useState<CampusGuideEntry[]>([]);
 
   // Campus Guide Form
@@ -243,8 +236,6 @@ export const AdminEnhancementPanels: React.FC<AdminEnhancementPanelsProps> = ({ 
         artRes,
         enqRes,
         carRes,
-        cgRes,
-        logRes,
         guideRes,
       ] = await Promise.all([
         roleHospitalApi.getPublicSiteSettings(),
@@ -260,8 +251,6 @@ export const AdminEnhancementPanels: React.FC<AdminEnhancementPanelsProps> = ({ 
         roleHospitalApi.getArticles(),
         roleHospitalApi.adminGetEnquiries(),
         roleHospitalApi.adminGetCareersOverview(),
-        roleHospitalApi.adminGetCaregivers(),
-        roleHospitalApi.adminGetAuditLogs(),
         roleHospitalApi.getCampusGuide(),
       ]);
       setSiteForm({ ...DEFAULT_SITE_FORM, ...(siteRes.settings || {}) });
@@ -279,8 +268,6 @@ export const AdminEnhancementPanels: React.FC<AdminEnhancementPanelsProps> = ({ 
       setEnquiries(enqRes.enquiries || []);
       setVacancies(carRes.vacancies || []);
       setApplications(carRes.applications || []);
-      setCaregivers(cgRes.authorizations || []);
-      setAuditLogs(logRes.logs || []);
       setCampusGuideEntries(guideRes.entries || []);
     } catch (err) {
       onNotify('error', err instanceof Error ? err.message : 'Unable to load hospital settings & content.');
@@ -419,7 +406,6 @@ export const AdminEnhancementPanels: React.FC<AdminEnhancementPanelsProps> = ({ 
     { id: 'prep_quality', label: 'Preparation & Policies', icon: ClipboardCheck },
     { id: 'events_media', label: 'Events & Media', icon: CalendarDays },
     { id: 'enquiries_careers', label: 'Enquiries & Careers', icon: Briefcase },
-    { id: 'caregivers_audit', label: 'Caregivers & Audit', icon: ShieldAlert },
   ];
 
   return (
@@ -2234,61 +2220,6 @@ export const AdminEnhancementPanels: React.FC<AdminEnhancementPanelsProps> = ({ 
                     ))}
                   </div>
                 )}
-              </div>
-            </div>
-          )}
-
-          {/* 8. CAREGIVERS & AUDIT LOGS */}
-          {subTab === 'caregivers_audit' && (
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-              <div className="space-y-3 rounded-2xl border border-[#CBE6F5] bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-                <h3 className="flex items-center gap-1.5 text-sm font-bold text-[#04395E] dark:text-white">
-                  <Users className="h-4 w-4 text-[#0D9488]" /> Active Caregiver Consent Authorizations ({caregivers.length})
-                </h3>
-                <div className="max-h-[420px] space-y-2 overflow-y-auto text-xs">
-                  {caregivers.length === 0 ? (
-                    <EmptyHint text="No caregiver authorizations registered yet." />
-                  ) : (
-                    caregivers.map((cg) => (
-                      <div key={cg.auth_id} className="rounded-xl border border-[#CBE6F5] bg-[#EBF5FB]/60 p-3 dark:border-slate-800 dark:bg-slate-800/40">
-                        <div className="flex items-center justify-between">
-                          <span className="font-semibold text-[#04395E] dark:text-white">
-                            {cg.caregiver_name} ({cg.relationship})
-                          </span>
-                          <span className={`font-semibold ${cg.is_revoked ? 'text-red-600' : 'text-[#0D9488]'}`}>
-                            {cg.is_revoked ? 'Revoked' : 'Active'}
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-[#4E6980] dark:text-slate-300">
-                          Patient: {cg.patient_name || cg.patient_id} · Email: {cg.caregiver_email}
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-
-              <div className="space-y-3 rounded-2xl border border-[#CBE6F5] bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-                <h3 className="flex items-center gap-1.5 text-sm font-bold text-[#04395E] dark:text-white">
-                  <FileCheck2 className="h-4 w-4 text-[#0D9488]" /> Coordinator Security &amp; Access Audit Trail ({auditLogs.length})
-                </h3>
-                <div className="max-h-[420px] space-y-2 overflow-y-auto text-xs">
-                  {auditLogs.length === 0 ? (
-                    <EmptyHint text="No audit events logged yet." />
-                  ) : (
-                    auditLogs.map((log) => (
-                      <div key={String(log.audit_id)} className="rounded-xl border border-[#CBE6F5] p-2.5 dark:border-slate-800">
-                        <div className="flex items-center justify-between font-mono text-[11px]">
-                          <span className="font-bold text-[#04395E] dark:text-sky-300">{String(log.action)}</span>
-                          <span className="text-slate-400">{String(log.created_at).slice(0, 16).replace('T', ' ')}</span>
-                        </div>
-                        <div className="mt-0.5 text-[11px] text-[#4E6980] dark:text-slate-300">
-                          {String(log.actor_role)} ({String(log.actor_user_id)}) · {String(log.entity_type)} {String(log.entity_id || '')}
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
               </div>
             </div>
           )}

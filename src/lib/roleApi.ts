@@ -66,25 +66,68 @@ export class ApiRequestError extends Error {
   }
 }
 
+async function wakeServerIfNeeded(): Promise<void> {
+  try {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 5000);
+    await fetch('/api/health', {
+      method: 'GET',
+      cache: 'no-store',
+      credentials: 'same-origin',
+      signal: controller.signal,
+    }).finally(() => window.clearTimeout(timer));
+  } catch {
+    // ignore wake-up probe errors
+  }
+}
+
 async function roleFetch<T>(url: string, options: RequestInit = {}, retryCount = 0): Promise<T> {
   const headers = new Headers(options.headers);
   if (options.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
   headers.set('X-Requested-With', 'XMLHttpRequest');
+  headers.set('Accept', 'application/json');
   if (inMemoryRoleToken) {
     headers.set('Authorization', `Bearer ${inMemoryRoleToken}`);
   }
 
+  const maxRetries = 3;
+  const isLongRequest = /\/api\/(ai|public\/ai-triage|patient\/ai-assistant)/.test(url);
+  const timeoutMs = isLongRequest ? 35_000 : 15_000;
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer =
+    controller && typeof window !== 'undefined'
+      ? window.setTimeout(() => controller.abort(), timeoutMs)
+      : null;
+
   let res: Response;
   try {
-    res = await fetch(url, { ...options, headers, credentials: 'include' });
+    const creds: RequestCredentials = retryCount >= 2 ? 'same-origin' : 'include';
+    res = await fetch(url, {
+      ...options,
+      headers,
+      credentials: creds,
+      cache: 'no-store',
+      signal: controller?.signal ?? options.signal,
+    });
   } catch {
-    if (retryCount < 1) {
-      await new Promise((r) => setTimeout(r, 650));
+    if (timer !== null) window.clearTimeout(timer);
+    if (retryCount < maxRetries) {
+      const backoffMs = Math.min(2000, 400 * Math.pow(2, retryCount));
+      await new Promise((r) => setTimeout(r, backoffMs));
+      if (retryCount === 0) {
+        await wakeServerIfNeeded();
+      }
       return roleFetch<T>(url, options, retryCount + 1);
     }
-    throw new ApiRequestError('Server is currently unreachable. Please try again in a moment.', 0, true);
+    throw new ApiRequestError(
+      'Unable to reach the server on your current connection. Please check your internet connection and tap Sign In again.',
+      0,
+      true
+    );
+  } finally {
+    if (timer !== null) window.clearTimeout(timer);
   }
 
   const text = await res.text();
@@ -93,18 +136,36 @@ async function roleFetch<T>(url: string, options: RequestInit = {}, retryCount =
     try {
       data = JSON.parse(text) as Record<string, unknown>;
     } catch {
-      if ((res.status === 404 || res.status === 502 || res.status === 503) && retryCount < 1) {
-        await new Promise((r) => setTimeout(r, 650));
+      const looksLikeTransientProxy =
+        res.status === 0 ||
+        res.status === 302 ||
+        res.status === 404 ||
+        res.status === 502 ||
+        res.status === 503 ||
+        res.status === 504 ||
+        /<html/i.test(text);
+      if (looksLikeTransientProxy && retryCount < maxRetries) {
+        const backoffMs = Math.min(2000, 450 * Math.pow(2, retryCount));
+        await new Promise((r) => setTimeout(r, backoffMs));
+        if (retryCount === 0) {
+          await wakeServerIfNeeded();
+        }
         return roleFetch<T>(url, options, retryCount + 1);
       }
       throw new ApiRequestError(
-        'Clinical service temporarily unavailable. Please try again in a moment.',
+        'The server is temporarily restarting. Please wait a moment and try again.',
         res.status,
         true
       );
     }
   }
   if (!res.ok) {
+    if ((res.status === 502 || res.status === 503 || res.status === 504) && retryCount < maxRetries) {
+      const backoffMs = Math.min(2000, 450 * Math.pow(2, retryCount));
+      await new Promise((r) => setTimeout(r, backoffMs));
+      await wakeServerIfNeeded();
+      return roleFetch<T>(url, options, retryCount + 1);
+    }
     throw new ApiRequestError(
       typeof data.error === 'string' ? data.error : `Request failed (${res.status})`,
       res.status,

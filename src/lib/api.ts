@@ -22,19 +22,37 @@ async function apiFetch<T>(url: string, options: RequestInit = {}, retryCount = 
     headers.set('Content-Type', 'application/json');
   }
   headers.set('X-Requested-With', 'XMLHttpRequest');
+  headers.set('Accept', 'application/json');
   if (inMemoryAdminToken) {
     headers.set('Authorization', `Bearer ${inMemoryAdminToken}`);
   }
 
+  const maxRetries = 3;
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer =
+    controller && typeof window !== 'undefined'
+      ? window.setTimeout(() => controller.abort(), 15_000)
+      : null;
+
   let res: Response;
   try {
-    res = await fetch(url, { ...options, headers, credentials: 'include' });
+    const creds: RequestCredentials = retryCount >= 2 ? 'same-origin' : 'include';
+    res = await fetch(url, {
+      ...options,
+      headers,
+      credentials: creds,
+      cache: 'no-store',
+      signal: controller?.signal ?? options.signal,
+    });
   } catch {
-    if (retryCount < 1) {
-      await new Promise((r) => setTimeout(r, 650));
+    if (timer !== null) window.clearTimeout(timer);
+    if (retryCount < maxRetries) {
+      await new Promise((r) => setTimeout(r, Math.min(2000, 400 * Math.pow(2, retryCount))));
       return apiFetch<T>(url, options, retryCount + 1);
     }
-    throw new Error('Server is currently unreachable. Please try again in a moment.');
+    throw new Error('Unable to reach the server on your current connection. Please check your internet and try again.');
+  } finally {
+    if (timer !== null) window.clearTimeout(timer);
   }
 
   const text = await res.text();
@@ -43,11 +61,11 @@ async function apiFetch<T>(url: string, options: RequestInit = {}, retryCount = 
     try {
       data = JSON.parse(text) as Record<string, unknown>;
     } catch {
-      if ((res.status === 404 || res.status === 502 || res.status === 503) && retryCount < 1) {
-        await new Promise((r) => setTimeout(r, 650));
+      if ((res.status === 0 || res.status === 302 || res.status === 404 || res.status === 502 || res.status === 503 || res.status === 504 || /<html/i.test(text)) && retryCount < maxRetries) {
+        await new Promise((r) => setTimeout(r, Math.min(2000, 450 * Math.pow(2, retryCount))));
         return apiFetch<T>(url, options, retryCount + 1);
       }
-      throw new Error(`Unexpected response from server (${res.status}).`);
+      throw new Error(`The server is temporarily restarting (${res.status}). Please try again in a moment.`);
     }
   }
   if (!res.ok) {

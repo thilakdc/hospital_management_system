@@ -1043,6 +1043,50 @@ async function startServer() {
     next();
   });
 
+  // Mobile & cross-origin proxy-friendly CORS + OPTIONS preflight handler for /api
+  app.use('/api', (req, res, next) => {
+    const origin = String(req.headers.origin || '').trim();
+    if (origin) {
+      let allowOrigin = false;
+      try {
+        const originUrl = new URL(origin);
+        const hostHeader = String(req.get('host') || '').split(',')[0].trim();
+        const forwardedHost = String(req.headers['x-forwarded-host'] || '').split(',')[0].trim();
+        const oHost = originUrl.host.toLowerCase();
+        const oHostname = originUrl.hostname.toLowerCase();
+        allowOrigin =
+          oHost === hostHeader.toLowerCase() ||
+          (Boolean(forwardedHost) && oHost === forwardedHost.toLowerCase()) ||
+          oHostname.endsWith('.run.app') ||
+          oHostname.endsWith('.aistudio.google.com') ||
+          oHostname === 'localhost' ||
+          oHostname === '127.0.0.1' ||
+          /^192\.168\.\d+\.\d+$/.test(oHostname) ||
+          /^10\.\d+\.\d+\.\d+$/.test(oHostname) ||
+          /^172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+$/.test(oHostname);
+      } catch {
+        allowOrigin = false;
+      }
+      if (allowOrigin) {
+        res.setHeader('Access-Control-Allow-Origin', origin);
+        res.setHeader('Vary', 'Origin');
+        res.setHeader('Access-Control-Allow-Credentials', 'true');
+        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+        res.setHeader(
+          'Access-Control-Allow-Headers',
+          'Content-Type, Authorization, X-Requested-With, Accept'
+        );
+        res.setHeader('Access-Control-Max-Age', '86400');
+      }
+    }
+    if (req.method.toUpperCase() === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
+
   // CSRF check for cookie-authenticated mutations when Bearer header is absent
   app.use('/api', (req, res, next) => {
     if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method.toUpperCase())) {
@@ -1064,11 +1108,12 @@ async function startServer() {
       return;
     }
     const originHeader = String(req.headers.origin || req.headers.referer || '');
-    const hostHeader = String(req.get('host') || '');
-    if (originHeader && hostHeader) {
+    const hostHeader = String(req.get('host') || '').split(',')[0].trim().toLowerCase();
+    const forwardedHost = String(req.headers['x-forwarded-host'] || '').split(',')[0].trim().toLowerCase();
+    if (originHeader && (hostHeader || forwardedHost)) {
       try {
-        const originHost = new URL(originHeader).host;
-        if (originHost === hostHeader) {
+        const originHost = new URL(originHeader).host.toLowerCase();
+        if (originHost === hostHeader || (Boolean(forwardedHost) && originHost === forwardedHost)) {
           next();
           return;
         }
@@ -1739,6 +1784,15 @@ async function startServer() {
     res.status(404).json({ error: 'Requested API endpoint was not found.' });
   });
 
+  // Ensure API errors always return JSON instead of HTML error pages
+  app.use('/api', (err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    console.error('[API Error]', err);
+    if (res.headersSent) return;
+    res.status(500).json({
+      error: err instanceof Error ? err.message : 'Unexpected server error. Please try again.',
+    });
+  });
+
   if (process.env.NODE_ENV === 'production') {
     app.use(express.static(path.resolve(__dirname, 'dist')));
     app.get('*', (_req, res) => {
@@ -1746,16 +1800,27 @@ async function startServer() {
     });
   } else {
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: { middlewareMode: true, allowedHosts: true },
       appType: 'spa',
     });
     app.use(vite.middlewares);
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`MedFlow Command listening on http://localhost:${PORT}`);
+  const httpServer = app.listen(PORT, '0.0.0.0', () => {
+    console.log(`MedFlow Command listening on http://0.0.0.0:${PORT}`);
   });
+  // Prevent premature connection drops on mobile cellular NAT and cloud proxies
+  httpServer.keepAliveTimeout = 65_000;
+  httpServer.headersTimeout = 66_000;
 }
+
+process.on('unhandledRejection', (reason) => {
+  console.error('[UnhandledRejection]', reason);
+});
+
+process.on('uncaughtException', (err) => {
+  console.error('[UncaughtException]', err);
+});
 
 startServer().catch((err) => {
   console.error('Failed to start server:', err);

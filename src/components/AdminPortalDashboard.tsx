@@ -44,7 +44,7 @@ import { CrowdCharts } from './CrowdCharts';
 import { LifePulseLogo } from './LifePulseLogo';
 import { MlInsightsPanel } from './MlInsightsPanel';
 import { ThemeToggle } from './ThemeToggle';
-const lifepulseOceanBackdrop = '/src/assets/images/lifepulse_horizon_backdrop_1798633883722.jpg';
+const lifepulseOceanBackdrop = '/src/assets/images/doctors_discussing_backdrop_1798652037983.jpg';
 
 type AdminTab =
   | 'overview'
@@ -537,11 +537,11 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
         src={lifepulseOceanBackdrop}
         alt=""
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 h-full w-full object-cover object-center opacity-80 dark:opacity-35"
+        className="pointer-events-none fixed inset-0 z-0 h-full w-full object-cover object-[68%_20%] opacity-90 dark:opacity-35"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-[1] bg-[#EBF5FB]/58 backdrop-blur-[0.5px] dark:bg-slate-950/76"
+        className="pointer-events-none fixed inset-0 z-[1] bg-gradient-to-r from-[#EBF5FB]/68 via-[#EBF5FB]/44 to-[#EBF5FB]/26 backdrop-blur-[0.5px] dark:from-slate-950/80 dark:via-slate-950/76 dark:to-slate-950/72"
       />
       {mobileNavOpen && (
         <div
@@ -1910,7 +1910,7 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
                   {/* Saved Reports Log */}
                   <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
                     <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                      Saved Audit Reports
+                      Saved Hospital Reports
                     </h3>
                     <div className="mt-3 divide-y divide-slate-100 text-xs dark:divide-slate-800">
                       {overview.reports.savedReports.length === 0 ? (

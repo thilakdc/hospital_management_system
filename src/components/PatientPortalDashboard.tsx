@@ -52,7 +52,7 @@ import { CriticalSymptomAiPanel } from './CriticalSymptomAiPanel';
 import { LifePulseLogo } from './LifePulseLogo';
 import { QrPaymentModal, type QrPaymentModalTarget } from './QrPaymentModal';
 import { ThemeToggle } from './ThemeToggle';
-const lifepulseOceanBackdrop = '/src/assets/images/lifepulse_horizon_backdrop_1798633883722.jpg';
+const lifepulseOceanBackdrop = '/src/assets/images/doctors_discussing_backdrop_1798652037983.jpg';
 
 type PatientTab =
   | 'overview'
@@ -387,23 +387,34 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
   }, []);
 
   const loadWellnessAndCaregivers = useCallback(async () => {
-    try {
-      const [assRes, famRes, payRes, evtRes] = await Promise.all([
-        roleHospitalApi.getPatientAssessments(),
-        roleHospitalApi.getPatientFamily(),
-        roleHospitalApi.getPatientPayments(),
-        roleHospitalApi.getPatientEventRegistrations(),
-      ]);
-      setAssessments(assRes.items);
-      setFamilyMembers(famRes.members || []);
-      setFamilyDoctorRequests(famRes.requests || []);
-      setPayments(payRes.payments || []);
-      setBankConfig(payRes.bank_config || null);
-      setEventRegistrations(evtRes.registrations);
-    } catch {
-      // non-fatal
+    const [assRes, famRes, payRes, evtRes] = await Promise.allSettled([
+      roleHospitalApi.getPatientAssessments(),
+      roleHospitalApi.getPatientFamily(),
+      roleHospitalApi.getPatientPayments(),
+      roleHospitalApi.getPatientEventRegistrations(),
+    ]);
+    if (assRes.status === 'fulfilled') {
+      setAssessments(assRes.value.items);
     }
-  }, []);
+    if (famRes.status === 'fulfilled') {
+      setFamilyMembers(famRes.value.members || []);
+      setFamilyDoctorRequests(famRes.value.requests || []);
+    } else {
+      onNotify(
+        'error',
+        famRes.reason instanceof Error
+          ? famRes.reason.message
+          : 'Unable to load family details right now.'
+      );
+    }
+    if (payRes.status === 'fulfilled') {
+      setPayments(payRes.value.payments || []);
+      setBankConfig(payRes.value.bank_config || null);
+    }
+    if (evtRes.status === 'fulfilled') {
+      setEventRegistrations(evtRes.value.registrations);
+    }
+  }, [onNotify]);
 
   const loadPayments = useCallback(async () => {
     try {
@@ -618,10 +629,21 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
         allergies: famAllergies.trim(),
       };
       if (editingMemberId) {
-        await roleHospitalApi.updateFamilyMember(editingMemberId, payload);
+        const res = await roleHospitalApi.updateFamilyMember(editingMemberId, payload);
+        if (res.member) {
+          setFamilyMembers((prev) =>
+            prev.map((m) => (m.member_id === res.member.member_id ? res.member : m))
+          );
+        }
         onNotify('success', `Updated family member profile for ${payload.full_name}.`);
       } else {
-        await roleHospitalApi.addFamilyMember(payload);
+        const res = await roleHospitalApi.addFamilyMember(payload);
+        if (res.member) {
+          setFamilyMembers((prev) => [
+            res.member,
+            ...prev.filter((m) => m.member_id !== res.member.member_id),
+          ]);
+        }
         onNotify('success', `Added ${payload.full_name} to Family Details & Healthcare.`);
       }
       resetFamilyMemberForm();
@@ -637,6 +659,7 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
     setBusyAction(true);
     try {
       await roleHospitalApi.deleteFamilyMember(memberId);
+      setFamilyMembers((prev) => prev.filter((m) => m.member_id !== memberId));
       onNotify('info', `Removed ${name} from family records.`);
       await loadWellnessAndCaregivers();
     } catch (err) {
@@ -891,11 +914,11 @@ export const PatientPortalDashboard: React.FC<PatientPortalDashboardProps> = ({ 
         src={lifepulseOceanBackdrop}
         alt=""
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 h-full w-full object-cover object-center opacity-80 dark:opacity-35"
+        className="pointer-events-none fixed inset-0 z-0 h-full w-full object-cover object-[68%_20%] opacity-90 dark:opacity-35"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-[1] bg-[#EBF5FB]/58 backdrop-blur-[0.5px] dark:bg-slate-950/76"
+        className="pointer-events-none fixed inset-0 z-[1] bg-gradient-to-r from-[#EBF5FB]/68 via-[#EBF5FB]/44 to-[#EBF5FB]/26 backdrop-blur-[0.5px] dark:from-slate-950/80 dark:via-slate-950/76 dark:to-slate-950/72"
       />
       {mobileNavOpen && (
         <div

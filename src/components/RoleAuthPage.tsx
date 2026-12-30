@@ -46,8 +46,8 @@ import {
 import { CriticalSymptomAiPanel } from './CriticalSymptomAiPanel';
 import { LifePulseLogo } from './LifePulseLogo';
 import { ThemeToggle } from './ThemeToggle';
-const lifepulseHeroBackdrop = '/src/assets/images/lifepulse_horizon_backdrop_1798633883722.jpg';
-const lifepulsePortalSanctuary = '/src/assets/images/lifepulse_horizon_backdrop_1798633883722.jpg';
+const lifepulseHeroBackdrop = '/src/assets/images/doctors_discussing_backdrop_1798652037983.jpg';
+const lifepulsePortalSanctuary = '/src/assets/images/doctors_discussing_backdrop_1798652037983.jpg';
 
 interface RoleAuthPageProps {
   onNotify: (kind: 'info' | 'error' | 'success', text: string) => void;
@@ -439,11 +439,11 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
         src={lifepulseHeroBackdrop}
         alt=""
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 h-full w-full object-cover object-center opacity-100 dark:opacity-45"
+        className="pointer-events-none fixed inset-0 z-0 h-full w-full object-cover object-[68%_20%] opacity-100 dark:opacity-45"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-[1] bg-gradient-to-b from-[#EDF6FC]/38 via-[#EBF5FB]/32 to-[#DCEEF8]/46 dark:from-[#06131D]/76 dark:via-[#081B29]/72 dark:to-[#04101A]/80"
+        className="pointer-events-none fixed inset-0 z-[1] bg-gradient-to-r from-[#EDF6FC]/58 via-[#EBF5FB]/36 to-[#DCEEF8]/20 dark:from-[#06131D]/76 dark:via-[#081B29]/72 dark:to-[#04101A]/80"
       />
       <AccessibilityBar />
       {/* Top Navigation Bar (Strict 3-zone header, click-to-view sections) */}
@@ -565,8 +565,8 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
           <section id="home" className="relative overflow-hidden bg-[#04395E] text-white">
             <img
               src={lifepulseHeroBackdrop}
-              alt="Sunlit coastal medical sanctuary atrium overlooking tranquil ocean reflection pool"
-              className="absolute inset-0 h-full w-full object-cover object-center opacity-90"
+              alt="Team of doctors discussing patient care in a sunlit modern hospital atrium"
+              className="absolute inset-0 h-full w-full object-cover object-[65%_22%] opacity-90"
             />
             <div
               aria-hidden="true"
@@ -1140,9 +1140,9 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                 <div className="relative flex flex-col justify-between overflow-hidden rounded-2xl bg-[#04395E] p-8 text-white shadow-lg lg:col-span-5">
                   <img
                     src={lifepulsePortalSanctuary}
-                    alt="LifePulse sunlit medical wellness sanctuary"
+                    alt="Doctors collaborating on patient care at LifePulse"
                     referrerPolicy="no-referrer"
-                    className="absolute inset-0 h-full w-full object-cover"
+                    className="absolute inset-0 h-full w-full object-cover object-[70%_20%]"
                   />
                   <div
                     aria-hidden="true"
@@ -1368,6 +1368,10 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                             <Mail className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
                             <input
                               type="email"
+                              autoCapitalize="none"
+                              autoCorrect="off"
+                              spellCheck={false}
+                              inputMode="email"
                               name="email"
                               autoComplete="email"
                               required
@@ -1433,6 +1437,10 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                           </label>
                           <input
                             type="email"
+                              autoCapitalize="none"
+                              autoCorrect="off"
+                              spellCheck={false}
+                              inputMode="email"
                             name="email"
                             autoComplete="email"
                             required
@@ -1529,6 +1537,10 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                             <Mail className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
                             <input
                               type="email"
+                              autoCapitalize="none"
+                              autoCorrect="off"
+                              spellCheck={false}
+                              inputMode="email"
                               name="email"
                               autoComplete="email"
                               required
@@ -1600,6 +1612,10 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                             <Mail className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
                             <input
                               type="email"
+                              autoCapitalize="none"
+                              autoCorrect="off"
+                              spellCheck={false}
+                              inputMode="email"
                               name="email"
                               autoComplete="email"
                               required
@@ -1672,6 +1688,10 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                             <Mail className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
                             <input
                               type="email"
+                              autoCapitalize="none"
+                              autoCorrect="off"
+                              spellCheck={false}
+                              inputMode="email"
                               name="email"
                               autoComplete="email"
                               required
@@ -1757,6 +1777,10 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                           <label className="block text-xs font-semibold text-[#04395E] dark:text-slate-200">Email</label>
                           <input
                             type="email"
+                              autoCapitalize="none"
+                              autoCorrect="off"
+                              spellCheck={false}
+                              inputMode="email"
                             name="email"
                             autoComplete="email"
                             required
@@ -1950,9 +1974,9 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
             <div className="relative hidden flex-col justify-between overflow-hidden bg-[#04395E] p-7 text-white lg:col-span-5 lg:flex">
               <img
                 src={lifepulsePortalSanctuary}
-                alt="LifePulse luminous healthcare sanctuary"
+                alt="Doctors collaborating on patient care at LifePulse"
                 referrerPolicy="no-referrer"
-                className="absolute inset-0 h-full w-full object-cover"
+                className="absolute inset-0 h-full w-full object-cover object-[70%_20%]"
               />
               <div
                 aria-hidden="true"
@@ -2106,6 +2130,10 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                       <label className="block text-xs font-semibold text-[#04395E] dark:text-slate-200">Email</label>
                       <input
                         type="email"
+                              autoCapitalize="none"
+                              autoCorrect="off"
+                              spellCheck={false}
+                              inputMode="email"
                         name="email"
                         autoComplete="email"
                         required
@@ -2167,6 +2195,10 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                       <Mail className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
                       <input
                         type="email"
+                              autoCapitalize="none"
+                              autoCorrect="off"
+                              spellCheck={false}
+                              inputMode="email"
                         name="email"
                         autoComplete="email"
                         autoFocus

@@ -141,8 +141,8 @@ const SECTION_HERO_META: Record<
     title: 'Compassionate Clinical Care Backed by Verified Transparency',
     subtitle:
       'Explore LifePulse clinical quality policies, patient rights, infection-control protocols, and verified patient feedback.',
-    image: '/src/assets/images/lifepulse_atrium_hero_1797424223786.jpg',
-    imageAlt: 'Bright modern LifePulse hospital atrium and clinical reception corridor',
+    image: '/src/assets/images/doctors_discussing_backdrop_1798652037983.jpg',
+    imageAlt: 'Team of doctors discussing patient care in a sunlit modern hospital atrium',
   },
   services: {
     breadcrumb: 'Treatment Costs',
@@ -159,8 +159,8 @@ const SECTION_HERO_META: Record<
     title: 'Find Trusted Physicians & Follow Live Consultation Queues',
     subtitle:
       'Filter specialists by department, experience, language, fee, or Online/Offline mode, view full credentials, and inspect live waiting tokens.',
-    image: '/src/assets/images/hospital_care_team_1797067686202.jpg',
-    imageAlt: 'LifePulse medical physicians and nursing team',
+    image: '/src/assets/images/doctors_discussing_backdrop_1798652037983.jpg',
+    imageAlt: 'LifePulse physicians collaborating on patient care in a sunlit hospital corridor',
   },
   appointments: {
     breadcrumb: 'Book Appointments',
@@ -174,9 +174,9 @@ const SECTION_HERO_META: Record<
   campus: {
     breadcrumb: 'Campus Map & Prep',
     badge: 'Indoor Wayfinding, Visit Prep & Wellness',
-    title: 'Navigate Every Floor, Prepare for Tests & Manage Family Consent',
+    title: 'Navigate Every Floor, Prepare for Tests & Manage Family Health',
     subtitle:
-      'Follow accessible indoor walking routes, review preparation checklists, check preventive wellness risk, or view caregiver-scoped records.',
+      'Follow accessible indoor walking routes, review preparation checklists, check preventive wellness risk, and manage family health records.',
     image: '/src/assets/images/hospital_triage_reception_1797067687382.jpg',
     imageAlt: 'Modern LifePulse hospital reception and indoor atrium',
   },
@@ -267,7 +267,7 @@ export const HospitalLandingSections: React.FC<HospitalLandingSectionsProps> = (
           src={heroMeta.image}
           alt={heroMeta.imageAlt}
           referrerPolicy="no-referrer"
-          className="absolute inset-0 h-full w-full object-cover object-center opacity-35"
+          className="absolute inset-0 h-full w-full object-cover object-[68%_22%] opacity-55"
         />
         <div
           aria-hidden="true"
