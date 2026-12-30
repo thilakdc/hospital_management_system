@@ -1,5 +1,5 @@
 import React from 'react';
-import { Contrast, Globe, PauseCircle, Volume2, VolumeX } from 'lucide-react';
+import { Globe, PauseCircle, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { useAccessibilityLanguage, type FontScaleMode } from '../context/AccessibilityLanguageContext';
 import { LANGUAGE_LABELS, type SupportedLanguage } from '../lib/i18n';
 
@@ -14,8 +14,6 @@ export const AccessibilityBar: React.FC<AccessibilityBarProps> = ({ pageSummaryT
     t,
     fontScale,
     setFontScale,
-    highContrast,
-    toggleHighContrast,
     reducedMotion,
     toggleReducedMotion,
     isSpeaking,
@@ -25,20 +23,20 @@ export const AccessibilityBar: React.FC<AccessibilityBarProps> = ({ pageSummaryT
 
   const summary =
     pageSummaryText ||
-    `${t('brandName')}. ${t('heroTitle')}. ${t('emergencyBannerTitle')}.`;
+    `${t('brandName')}. ${t('heroTitle')}. ${t('heroSubtitle')}`;
 
   return (
     <div
       role="region"
-      aria-label="Language and Accessibility Controls"
-      className="border-b border-[#CBE6F5] bg-[#E8F4FC] text-[#04395E] dark:border-sky-900/70 dark:bg-[#071926] dark:text-sky-100"
+      aria-label="Language and Reading Controls"
+      className="relative z-20 border-b border-[#CBE6F5] bg-[#E8F4FC]/95 backdrop-blur-xs text-[#04395E] dark:border-sky-900/70 dark:bg-[#071926]/95 dark:text-sky-100"
     >
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-1.5 text-xs sm:px-6">
         <div className="flex items-center gap-2 font-medium text-[#04395E] dark:text-sky-200">
-          <span className="inline-flex h-2 w-2 rounded-full bg-red-600 shrink-0" aria-hidden="true" />
-          <span className="font-bold text-red-700 dark:text-red-400">{t('emergencyBannerTitle')}</span>
+          <Sparkles className="h-3.5 w-3.5 text-[#0D9488] shrink-0" aria-hidden="true" />
+          <span className="font-semibold text-[#04395E] dark:text-sky-100">{t('welcomeStripTitle')}</span>
           <span className="hidden md:inline text-[#075B8E] dark:text-sky-200/80">
-            · {t('emergencyBannerSub')}
+            · {t('welcomeStripSub')}
           </span>
         </div>
 
@@ -66,21 +64,6 @@ export const AccessibilityBar: React.FC<AccessibilityBarProps> = ({ pageSummaryT
               </button>
             ))}
           </div>
-
-          {/* High Contrast */}
-          <button
-            type="button"
-            onClick={toggleHighContrast}
-            aria-pressed={highContrast}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 font-semibold transition-colors ${
-              highContrast
-                ? 'border-[#04395E] bg-[#04395E] text-white'
-                : 'border-[#CBE6F5] bg-white text-[#04395E] hover:bg-[#E8F4FC] dark:border-sky-800 dark:bg-sky-950 dark:text-sky-200'
-            }`}
-          >
-            <Contrast className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">{t('highContrast')}</span>
-          </button>
 
           {/* Reduced Motion */}
           <button

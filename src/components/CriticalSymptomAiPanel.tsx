@@ -491,56 +491,150 @@ export const CriticalSymptomAiPanel: React.FC<CriticalSymptomAiPanelProps> = ({
       stopVoicePlayback();
       setVoiceLoadingId(msgId);
 
-      const spokenInput = rawText.replace(/\n{2,}/g, '. ').trim();
+      // Clean markdown, symbols, and expand abbreviations for smooth natural speech
+      const spokenInput = rawText
+        .replace(/https?:\/\/\S+/g, '')
+        .replace(/\*\*([^*]+)\*\*/g, '$1')
+        .replace(/\*([^*]+)\*/g, '$1')
+        .replace(/^#{1,6}\s+/gm, '')
+        .replace(/^\s*[-*•]\s+/gm, '')
+        .replace(/\|/g, ', ')
+        .replace(/\n{2,}/g, '. ')
+        .replace(/\n/g, '. ')
+        .replace(/\s*\.\s*\./g, '.')
+        .replace(/\bDr\.\s*/g, 'Doctor ')
+        .replace(/\bDept\.\s*/g, 'Department ')
+        .replace(/\bmin\b/gi, 'minutes')
+        .replace(/\bhrs\b/gi, 'hours')
+        .replace(/\bOPD\b/g, 'O P D')
+        .replace(/\bIFSC\b/g, 'I F S C')
+        .replace(/\bUPI\b/g, 'U P I')
+        .replace(/\bPDF\b/g, 'P D F')
+        .replace(/\bQR\b/g, 'Q R')
+        .replace(/\s+/g, ' ')
+        .trim();
 
-      // 1. Try Gemini server English TTS first with selected voice gender & detected emotion
+      // 1. Try Gemini v1beta studio TTS (gemini-3.8-flash-lite-tts 24kHz WAV) first
       try {
         const res = await roleHospitalApi.speakAiText(spokenInput, voiceGender, emotion);
         if (res.audioBase64) {
-          const audio = new Audio(`data:${res.mimeType || 'audio/wav'};base64,${res.audioBase64}`);
+          let audioSrc = `data:${res.mimeType || 'audio/wav'};base64,${res.audioBase64}`;
+          let blobUrlToRevoke: string | null = null;
+          try {
+            const binaryStr = window.atob(res.audioBase64);
+            const len = binaryStr.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) bytes[i] = binaryStr.charCodeAt(i);
+            const blob = new Blob([bytes], { type: res.mimeType || 'audio/wav' });
+            blobUrlToRevoke = URL.createObjectURL(blob);
+            audioSrc = blobUrlToRevoke;
+          } catch {
+            // Fall back to direct data URI if Blob decoding fails
+          }
+
+          const audio = new Audio(audioSrc);
+          audio.preload = 'auto';
           audioRef.current = audio;
           setVoiceLoadingId(null);
           setSpeakingMsgId(msgId);
-          audio.onended = () => {
+          const cleanup = () => {
+            if (blobUrlToRevoke) {
+              URL.revokeObjectURL(blobUrlToRevoke);
+              blobUrlToRevoke = null;
+            }
             setSpeakingMsgId(null);
             audioRef.current = null;
           };
-          audio.onerror = () => {
-            setSpeakingMsgId(null);
-            audioRef.current = null;
-          };
+          audio.onended = cleanup;
+          audio.onerror = cleanup;
           await audio.play();
           return;
         }
       } catch {
-        // Cleanly fall back to browser Web Speech English voice matching emotion & gender
+        // Gracefully fall back to highest-quality neural browser voice
       }
 
-      // 2. Fallback to browser Web Speech API in English (en-US) with emotion-aware rate & pitch
+      // 2. Fallback: High-quality browser Web Speech API with neural voice scoring & sentence chunking
       setVoiceLoadingId(null);
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         try {
           window.speechSynthesis.cancel();
           const tuning = getWebSpeechTuning(emotion, voiceGender);
-          const utterance = new SpeechSynthesisUtterance(spokenInput);
-          utterance.lang = 'en-US';
-          utterance.rate = tuning.rate;
-          utterance.pitch = tuning.pitch;
-          const voices = window.speechSynthesis.getVoices();
+          const loadVoices = async (): Promise<SpeechSynthesisVoice[]> => {
+            const existing = window.speechSynthesis.getVoices();
+            if (existing.length > 0) return existing;
+            return new Promise((resolve) => {
+              const timer = window.setTimeout(() => resolve(window.speechSynthesis.getVoices()), 350);
+              window.speechSynthesis.onvoiceschanged = () => {
+                window.clearTimeout(timer);
+                resolve(window.speechSynthesis.getVoices());
+              };
+            });
+          };
+          const voices = await loadVoices();
           const enVoices = voices.filter((v) => v.lang.toLowerCase().startsWith('en'));
-          const genderRegex =
-            voiceGender === 'male'
-              ? /male|david|daniel|mark|alex|fred|george|guy|ryan|andrew|christopher|rishi/i
-              : /female|samantha|zira|victoria|karen|tessa|aria|jenny|ava|emma|allison|google us english/i;
-          const matchedVoice =
-            enVoices.find((v) => genderRegex.test(v.name)) ||
-            enVoices.find((v) => v.lang.toLowerCase().startsWith('en-us')) ||
-            enVoices[0];
-          if (matchedVoice) utterance.voice = matchedVoice;
-          utterance.onend = () => setSpeakingMsgId(null);
-          utterance.onerror = () => setSpeakingMsgId(null);
+
+          const scoreVoice = (v: SpeechSynthesisVoice): number => {
+            const n = v.name.toLowerCase();
+            let score = 0;
+            if (/natural|neural|online|enhanced|premium/.test(n)) score += 60;
+            if (/google us english|google uk english/.test(n)) score += 45;
+            if (/samantha|aria|jenny|ava|emma|allison|karen|tessa|daniel|guy|andrew|brian|christopher|ryan|george/.test(n)) score += 35;
+            if (v.lang.toLowerCase() === 'en-us') score += 15;
+            if (v.lang.toLowerCase() === 'en-gb' || v.lang.toLowerCase() === 'en-in') score += 10;
+            const wantsMale = voiceGender === 'male';
+            const isMale = /male|david|daniel|mark|alex|fred|george|guy|ryan|andrew|brian|christopher|rishi|uk english male/.test(n);
+            const isFemale = /female|samantha|zira|victoria|karen|tessa|aria|jenny|ava|emma|allison|google us english|uk english female/.test(n);
+            if (wantsMale && isMale) score += 50;
+            if (!wantsMale && isFemale) score += 50;
+            if (wantsMale && isFemale) score -= 25;
+            if (!wantsMale && isMale) score -= 25;
+            return score;
+          };
+
+          const matchedVoice = enVoices.sort((a, b) => scoreVoice(b) - scoreVoice(a))[0];
+
+          // Split into clean natural sentence chunks (prevents Chrome/Safari 15s cutoff)
+          const rawSentences = spokenInput.match(/[^.!?]+[.!?]*/g) || [spokenInput];
+          const chunks: string[] = [];
+          let current = '';
+          for (const s of rawSentences) {
+            const part = s.trim();
+            if (!part) continue;
+            if ((current + ' ' + part).trim().length <= 180) {
+              current = (current + ' ' + part).trim();
+            } else {
+              if (current) chunks.push(current);
+              current = part;
+            }
+          }
+          if (current) chunks.push(current);
+
+          let chunkIdx = 0;
           setSpeakingMsgId(msgId);
-          window.speechSynthesis.speak(utterance);
+
+          const speakNext = () => {
+            if (chunkIdx >= chunks.length) {
+              setSpeakingMsgId(null);
+              return;
+            }
+            const utterance = new SpeechSynthesisUtterance(chunks[chunkIdx++]);
+            utterance.lang = matchedVoice?.lang || 'en-US';
+            utterance.rate = Math.min(1.04, Math.max(0.9, tuning.rate));
+            utterance.pitch = Math.min(1.08, Math.max(0.92, tuning.pitch));
+            if (matchedVoice) utterance.voice = matchedVoice;
+            utterance.onend = () => {
+              if (chunkIdx < chunks.length) {
+                speakNext();
+              } else {
+                setSpeakingMsgId(null);
+              }
+            };
+            utterance.onerror = () => setSpeakingMsgId(null);
+            window.speechSynthesis.speak(utterance);
+          };
+
+          speakNext();
           return;
         } catch {
           // ignore if speechSynthesis throws

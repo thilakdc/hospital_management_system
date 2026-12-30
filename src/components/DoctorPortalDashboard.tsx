@@ -6,8 +6,10 @@ import {
   Camera,
   CheckCircle2,
   Clock,
+  Download,
   ExternalLink,
   FileText,
+  HeartHandshake,
   KeyRound,
   LayoutDashboard,
   Loader2,
@@ -27,21 +29,23 @@ import {
   X,
 } from 'lucide-react';
 import { useRoleAuth } from '../context/RoleAuthContext';
-import { roleHospitalApi } from '../lib/roleApi';
+import { downloadAuthenticatedPdf, roleHospitalApi } from '../lib/roleApi';
 import type {
   DoctorOverviewResponse,
+  FamilyDoctorRequestItem,
   RoleAppointmentItem,
   RoleEmergencyItem,
   SlotStatus,
 } from '../types/roleHospital';
 import { LifePulseLogo } from './LifePulseLogo';
 import { ThemeToggle } from './ThemeToggle';
-import lifepulseOceanBackdrop from '../assets/images/lifepulse_ocean_backdrop_1798477034391.jpg';
+const lifepulseOceanBackdrop = '/src/assets/images/lifepulse_horizon_backdrop_1798633883722.jpg';
 
 type DoctorTab =
   | 'overview'
   | 'registrations'
   | 'appointments'
+  | 'family_requests'
   | 'availability'
   | 'records'
   | 'profile'
@@ -79,6 +83,45 @@ function getLocalTomorrowDateString(): string {
   const m = String(now.getMonth() + 1).padStart(2, '0');
   const d = String(now.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+}
+
+function getAppointmentRowClass(
+  status: string,
+  queueStage: string | undefined,
+  isEmergency: boolean
+): string {
+  if (status === 'Completed') {
+    return 'bg-emerald-50/90 hover:bg-emerald-100/80 dark:bg-emerald-950/30 dark:hover:bg-emerald-950/50';
+  }
+  if (status === 'Cancelled') {
+    return 'bg-slate-100/85 hover:bg-slate-200/70 dark:bg-slate-800/60 dark:hover:bg-slate-800/80';
+  }
+  if (queueStage === 'In Consultation') {
+    return 'bg-teal-50/90 hover:bg-teal-100/80 dark:bg-teal-950/35 dark:hover:bg-teal-950/55';
+  }
+  if (isEmergency) {
+    return 'bg-red-50/85 hover:bg-red-100/80 dark:bg-red-950/35 dark:hover:bg-red-950/55';
+  }
+  if (status === 'Confirmed') {
+    return 'bg-sky-50/85 hover:bg-sky-100/80 dark:bg-sky-950/30 dark:hover:bg-sky-950/50';
+  }
+  return 'bg-amber-50/85 hover:bg-amber-100/80 dark:bg-amber-950/30 dark:hover:bg-amber-950/50';
+}
+
+function getStatusBadgeClass(status: string, queueStage?: string): string {
+  if (status === 'Completed') {
+    return 'border-emerald-300 bg-emerald-100 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-200';
+  }
+  if (status === 'Cancelled') {
+    return 'border-rose-300 bg-rose-100 text-rose-800 dark:border-rose-800 dark:bg-rose-900/50 dark:text-rose-200';
+  }
+  if (queueStage === 'In Consultation') {
+    return 'border-teal-300 bg-teal-100 text-teal-900 dark:border-teal-700 dark:bg-teal-900/60 dark:text-teal-200';
+  }
+  if (status === 'Confirmed') {
+    return 'border-sky-300 bg-sky-100 text-sky-900 dark:border-sky-700 dark:bg-sky-900/60 dark:text-sky-200';
+  }
+  return 'border-amber-300 bg-amber-100 text-amber-900 dark:border-amber-700 dark:bg-amber-900/60 dark:text-amber-200';
 }
 
 export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ onNotify }) => {
@@ -170,6 +213,11 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
   const [profileModes, setProfileModes] = useState('Online,Offline');
   const [profileHydrated, setProfileHydrated] = useState(false);
 
+  // Family Doctor Requests state
+  const [familyRequests, setFamilyRequests] = useState<FamilyDoctorRequestItem[]>([]);
+  const [familyResponseDraft, setFamilyResponseDraft] = useState<Record<string, string>>({});
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+
   const hydrateFromOverview = useCallback(
     (data: DoctorOverviewResponse) => {
       if (!availabilityHydrated && data.availability) {
@@ -200,10 +248,23 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
     [availabilityHydrated, profileHydrated]
   );
 
+  const fetchFamilyRequests = useCallback(async () => {
+    try {
+      const res = await roleHospitalApi.getDoctorFamilyRequests();
+      setFamilyRequests(res.requests || []);
+    } catch {
+      // Keep existing requests on silent refresh failure
+    }
+  }, []);
+
   const fetchOverview = useCallback(async () => {
     try {
-      const data = await roleHospitalApi.getDoctorOverview();
+      const [data, famRes] = await Promise.all([
+        roleHospitalApi.getDoctorOverview(),
+        roleHospitalApi.getDoctorFamilyRequests().catch(() => ({ requests: [] as FamilyDoctorRequestItem[] })),
+      ]);
       setOverview(data);
+      setFamilyRequests(famRes.requests || []);
       hydrateFromOverview(data);
     } catch (err) {
       onNotify('error', err instanceof Error ? err.message : 'Unable to load doctor dashboard.');
@@ -216,8 +277,9 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
     if (initialOverviewRef.current) {
       hydrateFromOverview(initialOverviewRef.current);
       initialOverviewRef.current = null;
+      void fetchFamilyRequests();
     } else {
-      fetchOverview();
+      void fetchOverview();
     }
     const timer = setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
@@ -225,9 +287,10 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
         .getDoctorOverview()
         .then(setOverview)
         .catch(() => {});
+      void fetchFamilyRequests();
     }, 10000);
     return () => clearInterval(timer);
-  }, [fetchOverview, hydrateFromOverview]);
+  }, [fetchFamilyRequests, fetchOverview, hydrateFromOverview]);
 
   useEffect(() => {
     if (!rescheduleTarget || !rescheduleDate || !overview?.doctor.doctor_id) return;
@@ -599,6 +662,37 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
     }
   }
 
+  async function handleRespondFamilyRequest(requestId: string, status: 'Accepted' | 'Declined') {
+    setBusy(true);
+    try {
+      const doctor_response = (familyResponseDraft[requestId] || '').trim();
+      await roleHospitalApi.respondFamilyDoctorRequest(requestId, { status, doctor_response });
+      onNotify(
+        'success',
+        `Family doctor request ${status.toLowerCase()}. The patient has been notified.`
+      );
+      await fetchFamilyRequests();
+      await fetchOverview();
+    } catch (err) {
+      onNotify('error', err instanceof Error ? err.message : 'Unable to respond to family doctor request.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDownloadPdf(id: string, url: string, filename: string) {
+    setDownloadingId(id);
+    try {
+      await downloadAuthenticatedPdf(url, filename);
+    } catch (err) {
+      onNotify('error', err instanceof Error ? err.message : 'Unable to download PDF document.');
+    } finally {
+      setDownloadingId(null);
+    }
+  }
+
+  const pendingFamilyRequestCount = familyRequests.filter((r) => r.status === 'Pending').length;
+
   const navItems: Array<{
     id: DoctorTab;
     label: string;
@@ -613,6 +707,12 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
       icon: CalendarClock,
       badge: activeEmergencies.length,
     },
+    {
+      id: 'family_requests',
+      label: 'Family Doctor Requests',
+      icon: HeartHandshake,
+      badge: pendingFamilyRequestCount,
+    },
     { id: 'availability', label: 'Availability & Breaks', icon: Clock },
     { id: 'records', label: 'Medical Records', icon: FileText },
     { id: 'profile', label: 'My Profile', icon: UserCheck },
@@ -622,16 +722,16 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
   const activeNav = navItems.find((n) => n.id === activeTab) ?? navItems[0];
 
   return (
-    <div className="relative isolate flex min-h-screen bg-[#EBF5FB] text-[#04395E] transition-colors dark:bg-slate-950 dark:text-slate-100">
+    <div className="relative isolate flex min-h-screen bg-[#EDF6FC] text-[#04395E] transition-colors dark:bg-[#06131D] dark:text-slate-100">
       <img
         src={lifepulseOceanBackdrop}
         alt=""
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 -z-20 h-full w-full object-cover opacity-48 dark:opacity-25"
+        className="pointer-events-none fixed inset-0 z-0 h-full w-full object-cover object-center opacity-80 dark:opacity-35"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 -z-10 bg-[#EBF5FB]/72 backdrop-blur-[1px] dark:bg-slate-950/84"
+        className="pointer-events-none fixed inset-0 z-[1] bg-[#EBF5FB]/58 backdrop-blur-[0.5px] dark:bg-slate-950/76"
       />
       {mobileNavOpen && (
         <div
@@ -722,7 +822,7 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
       </aside>
 
       {/* Main Content */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-[#CBE6F5] bg-white/95 backdrop-blur-xs px-5 dark:border-slate-800 dark:bg-slate-900/95 lg:px-8">
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -921,7 +1021,7 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
                     </div>
                     <div className="rounded-xl border border-sky-200 bg-sky-50/40 p-4 shadow-xs transition-shadow hover:shadow-sm dark:border-sky-800/60 dark:bg-sky-950/30">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-sky-800 dark:text-sky-300">Today&apos;s Appts</span>
+                        <span className="text-xs font-medium text-sky-800 dark:text-sky-300">Today&apos;s Appointments</span>
                         <div className="rounded-lg bg-sky-100 p-1.5 text-sky-700 dark:bg-sky-900/50 dark:text-sky-300">
                           <CalendarClock className="h-3.5 w-3.5" />
                         </div>
@@ -943,19 +1043,19 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
                       </div>
                       <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">Pending &amp; confirmed</div>
                     </div>
-                    <div className="rounded-xl border border-teal-200 bg-teal-50/40 p-4 shadow-xs transition-shadow hover:shadow-sm dark:border-teal-800/60 dark:bg-teal-950/30">
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 shadow-xs transition-shadow hover:shadow-sm dark:border-emerald-800/60 dark:bg-emerald-950/30">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-teal-800 dark:text-teal-300">Completed</span>
-                        <div className="rounded-lg bg-teal-100 p-1.5 text-teal-700 dark:bg-teal-900/50 dark:text-teal-300">
+                        <span className="text-xs font-medium text-emerald-800 dark:text-emerald-300">Completed</span>
+                        <div className="rounded-lg bg-emerald-100 p-1.5 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
                           <CheckCircle2 className="h-3.5 w-3.5" />
                         </div>
                       </div>
-                      <div className="mt-2 font-mono text-2xl font-semibold text-teal-700 tabular-nums dark:text-teal-300">
+                      <div className="mt-2 font-mono text-2xl font-semibold text-emerald-700 tabular-nums dark:text-emerald-300">
                         {overview.summary.completed_appointments}
                       </div>
-                      <div className="mt-1 text-xs text-teal-700 dark:text-teal-400">Visits closed</div>
+                      <div className="mt-1 text-xs text-emerald-700 dark:text-emerald-400">Consultations completed</div>
                     </div>
-                    <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-4 shadow-xs transition-shadow hover:shadow-sm dark:border-amber-800/60 dark:bg-amber-950/30">
+                    <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 shadow-xs transition-shadow hover:shadow-sm dark:border-amber-800/60 dark:bg-amber-950/30">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-medium text-amber-800 dark:text-amber-300">Pending Approval</span>
                         <div className="rounded-lg bg-amber-100 p-1.5 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">
@@ -965,7 +1065,7 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
                       <div className="mt-2 font-mono text-2xl font-semibold text-amber-700 tabular-nums dark:text-amber-300">
                         {overview.summary.pending_appointments}
                       </div>
-                      <div className="mt-1 text-xs text-amber-700 dark:text-amber-400">Awaiting confirm</div>
+                      <div className="mt-1 text-xs text-amber-700 dark:text-amber-400">Awaiting confirmation</div>
                     </div>
                     <div
                       className={`rounded-xl border p-4 shadow-xs transition-shadow hover:shadow-sm ${
@@ -1017,29 +1117,47 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
                         Open Full Schedule →
                       </button>
                     </div>
-                    <div className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
+                    <div className="mt-3 space-y-2">
                       {sortedAppointments.slice(0, 6).map((appt) => (
                         <div
                           key={appt.appointment_id}
-                          className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs"
+                          className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/70 px-4 py-3 text-xs transition ${getAppointmentRowClass(
+                            appt.status,
+                            appt.queue_stage,
+                            appt.appointment_type === 'Emergency'
+                          )}`}
                         >
                           <div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                               <span className="font-mono font-semibold text-slate-900 dark:text-white">
                                 {appt.queue_number || appt.appointment_id}
                               </span>
                               <span className="font-semibold text-slate-900 dark:text-slate-100">{appt.patient_name}</span>
+                              {appt.family_member_name && (
+                                <span className="rounded-md bg-teal-100 px-2 py-0.5 text-[11px] font-semibold text-teal-900">
+                                  Family Member: {appt.family_member_name} ({appt.family_relationship || 'Family'})
+                                </span>
+                              )}
                               {appt.appointment_type === 'Emergency' && (
                                 <span className="font-bold text-red-700 dark:text-red-400">HIGH PRIORITY</span>
                               )}
                             </div>
-                            <div className="mt-0.5 text-slate-500 dark:text-slate-400">
+                            <div className="mt-0.5 text-slate-600 dark:text-slate-300">
                               {appt.appointment_date} · {appt.time_slot} · Symptoms:{' '}
                               {appt.symptoms || appt.reason}
                             </div>
                           </div>
                           <div className="flex items-center gap-2">
-                            <span className="font-semibold text-slate-700 dark:text-slate-300">{appt.status}</span>
+                            <span
+                              className={`inline-flex items-center rounded-lg border px-2.5 py-1 text-[11px] font-bold ${getStatusBadgeClass(
+                                appt.status,
+                                appt.queue_stage
+                              )}`}
+                            >
+                              {appt.queue_stage === 'In Consultation' && appt.status !== 'Completed'
+                                ? 'In Consultation'
+                                : appt.status}
+                            </span>
                             {appt.status === 'Pending' && (
                               <button
                                 type="button"
@@ -1072,11 +1190,11 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
                     <table className="w-full text-left text-xs">
                       <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-800 dark:bg-slate-800/70 dark:text-slate-300">
                         <tr>
-                          <th className="px-4 py-3 font-semibold">Patient ID</th>
+                          <th className="px-4 py-3 font-semibold">Patient Identification</th>
                           <th className="px-4 py-3 font-semibold">Patient Name</th>
                           <th className="px-4 py-3 font-semibold">Age / Gender</th>
-                          <th className="px-4 py-3 font-semibold">Phone</th>
-                          <th className="px-4 py-3 font-semibold">Latest Appt</th>
+                          <th className="px-4 py-3 font-semibold">Phone Number</th>
+                          <th className="px-4 py-3 font-semibold">Latest Appointment</th>
                           <th className="px-4 py-3 font-semibold">Authorized Medical History</th>
                           <th className="px-4 py-3 font-semibold">Symptoms</th>
                           <th className="px-4 py-3 font-semibold">Priority</th>
@@ -1182,16 +1300,16 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
                       <table className="w-full text-left text-xs">
                         <thead className="border-b border-[#CBE6F5] bg-[#EBF5FB] text-[#04395E] dark:border-slate-800 dark:bg-slate-800/70 dark:text-slate-300">
                           <tr>
-                            <th className="px-4 py-3 font-semibold">Appt / Queue</th>
+                            <th className="px-4 py-3 font-semibold">Appointment / Queue Token</th>
                             <th className="px-4 py-3 font-semibold">Patient &amp; Contact</th>
-                            <th className="px-4 py-3 font-semibold">Date &amp; Slot</th>
+                            <th className="px-4 py-3 font-semibold">Date &amp; Time Slot</th>
                             <th className="px-4 py-3 font-semibold">Symptoms &amp; History</th>
                             <th className="px-4 py-3 font-semibold">Priority</th>
                             <th className="px-4 py-3 font-semibold">Status &amp; Stage</th>
                             <th className="px-4 py-3 font-semibold text-right">Actions</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800">
                           {sortedAppointments.length === 0 ? (
                             <tr>
                               <td colSpan={7} className="px-4 py-8 text-center text-slate-500 dark:text-slate-400">
@@ -1205,11 +1323,11 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
                               return (
                                 <tr
                                   key={appt.appointment_id}
-                                  className={
+                                  className={`transition-colors ${getAppointmentRowClass(
+                                    appt.status,
+                                    appt.queue_stage,
                                     appt.appointment_type === 'Emergency' && !isClosed
-                                      ? 'bg-red-50/40 dark:bg-red-950/20'
-                                      : 'hover:bg-[#EBF5FB]/50 dark:hover:bg-slate-800/50'
-                                  }
+                                  )}`}
                                 >
                                   <td className="px-4 py-3 font-mono tabular-nums">
                                     <div className="font-semibold text-slate-900 dark:text-white">
@@ -1223,8 +1341,13 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
                                     <div className="font-semibold text-slate-900 dark:text-slate-100">
                                       {appt.patient_name} ({appt.patient_id})
                                     </div>
-                                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                                      {appt.age ?? '—'} yrs · {appt.gender ?? '—'} · {appt.patient_phone || '—'}
+                                    {appt.family_member_name && (
+                                      <div className="mt-0.5 inline-flex rounded bg-teal-100 px-1.5 py-0.5 text-[10px] font-semibold text-teal-900">
+                                        For Family Member: {appt.family_member_name} ({appt.family_relationship || 'Family'})
+                                      </div>
+                                    )}
+                                    <div className="text-[11px] text-slate-600 dark:text-slate-300">
+                                      {appt.age ?? '—'} years · {appt.gender ?? '—'} · {appt.patient_phone || '—'}
                                     </div>
                                   </td>
                                   <td className="px-4 py-3 font-mono text-slate-700 tabular-nums dark:text-slate-300">
@@ -1234,7 +1357,7 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
                                   <td className="px-4 py-3 max-w-[230px]">
                                     <div className="text-slate-800 dark:text-slate-200">{appt.symptoms || appt.reason}</div>
                                     {appt.medical_history && (
-                                      <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                                      <div className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-400">
                                         History: {appt.medical_history}
                                       </div>
                                     )}
@@ -1249,106 +1372,117 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
                                     )}
                                   </td>
                                   <td className="px-4 py-3">
-                                    <div
-                                      className={`font-semibold ${
-                                        appt.status === 'Confirmed'
-                                          ? 'text-sky-700 dark:text-sky-400'
-                                          : appt.status === 'Completed'
-                                            ? 'text-[#04395E] dark:text-sky-300'
-                                            : appt.status === 'Cancelled'
-                                              ? 'text-slate-400'
-                                              : 'text-amber-700 dark:text-amber-400'
-                                      }`}
+                                    <span
+                                      className={`inline-flex items-center rounded-lg border px-2.5 py-1 text-[11px] font-bold ${getStatusBadgeClass(
+                                        appt.status,
+                                        appt.queue_stage
+                                      )}`}
                                     >
                                       {appt.status}
-                                    </div>
-                                    <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                                    </span>
+                                    <div className="mt-1 text-[11px] text-slate-600 dark:text-slate-300">
                                       Stage: {appt.queue_stage || 'Booked'}
                                       {Number(appt.delay_minutes || 0) > 0 && (
                                         <span className="ml-1 font-semibold text-[#991B1B] dark:text-rose-300">
-                                          (+{appt.delay_minutes}m delay)
+                                          (+{appt.delay_minutes} minutes delay)
                                         </span>
                                       )}
                                     </div>
                                   </td>
                                   <td className="px-4 py-3 text-right">
-                                    {!isClosed ? (
-                                      <div className="inline-flex flex-wrap justify-end gap-1.5">
-                                        {appt.status === 'Pending' && (
+                                    <div className="inline-flex flex-wrap justify-end gap-1.5">
+                                      {!isClosed && (
+                                        <>
+                                          {appt.status === 'Pending' && (
+                                            <button
+                                              type="button"
+                                              disabled={busy}
+                                              onClick={() => handleConfirmAppointment(appt.appointment_id)}
+                                              className="rounded-md bg-sky-600 px-2.5 py-1 font-semibold text-white hover:bg-sky-700"
+                                            >
+                                              Confirm
+                                            </button>
+                                          )}
                                           <button
                                             type="button"
                                             disabled={busy}
-                                            onClick={() => handleConfirmAppointment(appt.appointment_id)}
-                                            className="rounded-md bg-sky-600 px-2.5 py-1 font-semibold text-white hover:bg-sky-700"
+                                            onClick={() => handleQueueStageChange(appt.appointment_id, 'Checked In')}
+                                            className="rounded-md border border-[#CBE6F5] bg-[#E8F4FC] px-2 py-1 font-medium text-[#04395E] hover:bg-[#D5ECF7] dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-300"
                                           >
-                                            Confirm
+                                            Check In
                                           </button>
-                                        )}
-                                        <button
-                                          type="button"
-                                          disabled={busy}
-                                          onClick={() => handleQueueStageChange(appt.appointment_id, 'Checked In')}
-                                          className="rounded-md border border-[#CBE6F5] bg-[#E8F4FC] px-2 py-1 font-medium text-[#04395E] hover:bg-[#D5ECF7] dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-300"
-                                        >
-                                          Check In
-                                        </button>
-                                        <button
-                                          type="button"
-                                          disabled={busy}
-                                          onClick={() => handleQueueStageChange(appt.appointment_id, 'In Consultation')}
-                                          className="rounded-md border border-[#CBE6F5] bg-[#E8F4FC] px-2 py-1 font-medium text-[#04395E] hover:bg-[#D5ECF7] dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200"
-                                        >
-                                          In Consult
-                                        </button>
-                                        <button
-                                          type="button"
-                                          disabled={busy}
-                                          onClick={() =>
-                                            handleQueueStageChange(
-                                              appt.appointment_id,
-                                              appt.queue_stage || 'Checked In',
-                                              Number(appt.delay_minutes || 0) + 15,
-                                              'Extended clinical consultation in progress'
-                                            )
-                                          }
-                                          className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1 font-medium text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
-                                        >
-                                          +15m Delay
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            setRescheduleTarget(appt);
-                                            setRescheduleDate(appt.appointment_date);
-                                            setRescheduleSlot(appt.time_slot);
-                                          }}
-                                          className="rounded-md border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                                        >
-                                          Reschedule
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            setCompleteTarget(appt);
-                                            setDiagnosis('');
-                                            setPrescription('');
-                                            setNotes('');
-                                          }}
-                                          className="rounded-md bg-[#04395E] px-2.5 py-1 font-semibold text-white hover:bg-[#075B8E]"
-                                        >
-                                          Complete
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => setCancelTarget(appt)}
-                                          className="rounded-md border border-red-200 px-2.5 py-1 font-medium text-red-700 hover:bg-red-50 dark:border-red-800/70 dark:text-red-400 dark:hover:bg-red-950/30"
-                                        >
-                                          Cancel
-                                        </button>
-                                      </div>
-                                    ) : (
-                                      <span className="text-slate-400">Closed</span>
-                                    )}
+                                          <button
+                                            type="button"
+                                            disabled={busy}
+                                            onClick={() => handleQueueStageChange(appt.appointment_id, 'In Consultation')}
+                                            className="rounded-md border border-teal-300 bg-teal-100 px-2 py-1 font-semibold text-teal-900 hover:bg-teal-200 dark:border-teal-700 dark:bg-teal-900/50 dark:text-teal-200"
+                                          >
+                                            In Consultation
+                                          </button>
+                                          <button
+                                            type="button"
+                                            disabled={busy}
+                                            onClick={() =>
+                                              handleQueueStageChange(
+                                                appt.appointment_id,
+                                                appt.queue_stage || 'Checked In',
+                                                Number(appt.delay_minutes || 0) + 15,
+                                                'Extended clinical consultation in progress'
+                                              )
+                                            }
+                                            className="rounded-md border border-amber-300 bg-amber-100 px-2 py-1 font-medium text-amber-900 hover:bg-amber-200 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+                                          >
+                                            +15 Minutes Delay
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setRescheduleTarget(appt);
+                                              setRescheduleDate(appt.appointment_date);
+                                              setRescheduleSlot(appt.time_slot);
+                                            }}
+                                            className="rounded-md border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                                          >
+                                            Reschedule
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setCompleteTarget(appt);
+                                              setDiagnosis('');
+                                              setPrescription('');
+                                              setNotes('');
+                                            }}
+                                            className="rounded-md bg-emerald-700 px-2.5 py-1 font-semibold text-white hover:bg-emerald-800"
+                                          >
+                                            Complete
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => setCancelTarget(appt)}
+                                            className="rounded-md border border-red-200 bg-white px-2.5 py-1 font-medium text-red-700 hover:bg-red-50 dark:border-red-800/70 dark:text-red-400 dark:hover:bg-red-950/30"
+                                          >
+                                            Cancel
+                                          </button>
+                                        </>
+                                      )}
+                                      <button
+                                        type="button"
+                                        disabled={downloadingId === appt.appointment_id}
+                                        onClick={() =>
+                                          void handleDownloadPdf(
+                                            appt.appointment_id,
+                                            `/api/documents/appointment/${encodeURIComponent(appt.appointment_id)}/receipt.pdf`,
+                                            `LifePulse-Receipt-${appt.appointment_id}.pdf`
+                                          )
+                                        }
+                                        className="inline-flex items-center gap-1 rounded-md border border-[#CBE6F5] bg-white px-2 py-1 font-semibold text-[#075B8E] hover:bg-[#EBF5FB]"
+                                        title="Download Appointment Receipt PDF"
+                                      >
+                                        <Download className="h-3 w-3" />
+                                        Receipt PDF
+                                      </button>
+                                    </div>
                                   </td>
                                 </tr>
                               );
@@ -1667,13 +1801,204 @@ export const DoctorPortalDashboard: React.FC<DoctorPortalDashboardProps> = ({ on
                               </span>
                             </div>
                             {rec.prescription && (
-                              <p className="mt-1 text-sky-800 dark:text-sky-400">Rx: {rec.prescription}</p>
+                              <p className="mt-1 text-sky-800 dark:text-sky-400">Prescription: {rec.prescription}</p>
                             )}
                             {rec.notes && <p className="mt-0.5 text-slate-500 dark:text-slate-400">{rec.notes}</p>}
+                            <div className="mt-2">
+                              <button
+                                type="button"
+                                disabled={downloadingId === rec.record_id}
+                                onClick={() =>
+                                  void handleDownloadPdf(
+                                    rec.record_id,
+                                    `/api/documents/record/${encodeURIComponent(rec.record_id)}/report.pdf`,
+                                    `LifePulse-Medical-Report-${rec.record_id}.pdf`
+                                  )
+                                }
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-[#CBE6F5] bg-[#EBF5FB] px-3 py-1.5 text-[11px] font-semibold text-[#04395E] hover:bg-[#D5ECF7]"
+                              >
+                                <Download className="h-3.5 w-3.5 text-[#0D9488]" />
+                                {downloadingId === rec.record_id ? 'Preparing PDF...' : 'Download Medical Report PDF'}
+                              </button>
+                            </div>
                           </div>
                         ))
                       )}
                     </div>
+                  </div>
+                </div>
+              )}
+
+              {activeTab === 'family_requests' && (
+                <div className="space-y-5">
+                  <div className="rounded-2xl border border-[#CBE6F5] bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h2 className="text-lg font-bold text-[#04395E] dark:text-white">
+                          Family Doctor Requests
+                        </h2>
+                        <p className="mt-0.5 text-xs text-[#4E6980] dark:text-slate-400">
+                          Review incoming requests from patients asking you to serve as their Family Doctor. Once accepted, patients can book appointments for their family members directly with you.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void fetchFamilyRequests()}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#CBE6F5] bg-[#EBF5FB] px-3 py-2 text-xs font-semibold text-[#04395E] hover:bg-[#D5ECF7]"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" />
+                        Refresh Requests
+                      </button>
+                    </div>
+
+                    {familyRequests.length === 0 ? (
+                      <div className="mt-5 rounded-2xl border border-dashed border-[#CBE6F5] bg-[#EBF5FB]/50 px-5 py-10 text-center text-sm text-[#4E6980]">
+                        No family doctor requests received yet.
+                      </div>
+                    ) : (
+                      <div className="mt-5 space-y-4">
+                        {familyRequests.map((reqItem) => {
+                          const rowColor =
+                            reqItem.status === 'Accepted'
+                              ? 'border-emerald-200 bg-emerald-50/75'
+                              : reqItem.status === 'Declined'
+                                ? 'border-rose-200 bg-rose-50/70'
+                                : 'border-amber-200 bg-amber-50/80';
+                          const badgeColor =
+                            reqItem.status === 'Accepted'
+                              ? 'border-emerald-300 bg-emerald-100 text-emerald-900'
+                              : reqItem.status === 'Declined'
+                                ? 'border-rose-300 bg-rose-100 text-rose-800'
+                                : 'border-amber-300 bg-amber-100 text-amber-900';
+
+                          return (
+                            <article key={reqItem.request_id} className={`rounded-2xl border p-5 ${rowColor}`}>
+                              <div className="flex flex-wrap items-start justify-between gap-3">
+                                <div>
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <h3 className="text-base font-bold text-[#04395E]">
+                                      {reqItem.patient_name}
+                                    </h3>
+                                    <span className={`rounded-lg border px-2.5 py-0.5 text-[11px] font-bold ${badgeColor}`}>
+                                      {reqItem.status}
+                                    </span>
+                                  </div>
+                                  <p className="mt-1 text-xs text-[#4E6980]">
+                                    {reqItem.patient_age ?? '—'} years · {reqItem.patient_gender ?? '—'} · Blood Group:{' '}
+                                    {reqItem.patient_blood_group || 'Not specified'} · Phone: {reqItem.patient_phone || '—'}
+                                  </p>
+                                  {reqItem.patient_medical_history && (
+                                    <p className="mt-1 text-xs text-[#183247]">
+                                      Primary Patient Medical History: {reqItem.patient_medical_history}
+                                    </p>
+                                  )}
+                                  {reqItem.patient_note && (
+                                    <p className="mt-2 rounded-xl border border-white/80 bg-white/80 px-3 py-2 text-xs text-[#04395E]">
+                                      <span className="font-semibold">Patient Note:</span> {reqItem.patient_note}
+                                    </p>
+                                  )}
+                                </div>
+                                <button
+                                  type="button"
+                                  disabled={downloadingId === reqItem.patient_id}
+                                  onClick={() =>
+                                    void handleDownloadPdf(
+                                      reqItem.patient_id,
+                                      `/api/documents/patient/${encodeURIComponent(reqItem.patient_id)}/health-summary.pdf`,
+                                      `LifePulse-Health-Summary-${reqItem.patient_id}.pdf`
+                                    )
+                                  }
+                                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#CBE6F5] bg-white px-3 py-1.5 text-xs font-semibold text-[#075B8E] hover:bg-[#EBF5FB]"
+                                >
+                                  <Download className="h-3.5 w-3.5" />
+                                  Family Health Summary PDF
+                                </button>
+                              </div>
+
+                              <div className="mt-4">
+                                <h4 className="text-xs font-bold uppercase tracking-wider text-[#04395E]">
+                                  Family Members ({reqItem.family_members?.length || 0})
+                                </h4>
+                                {!reqItem.family_members || reqItem.family_members.length === 0 ? (
+                                  <p className="mt-1 text-xs text-[#4E6980]">No family members added to this account yet.</p>
+                                ) : (
+                                  <div className="mt-2 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                                    {reqItem.family_members.map((member) => (
+                                      <div
+                                        key={member.member_id}
+                                        className="rounded-xl border border-[#CBE6F5] bg-white/95 p-3 text-xs"
+                                      >
+                                        <p className="font-bold text-[#04395E]">
+                                          {member.full_name} · {member.relationship}
+                                        </p>
+                                        <p className="mt-0.5 text-[#4E6980]">
+                                          {member.age} years · {member.gender} · Blood Group: {member.blood_group || 'Not specified'}
+                                        </p>
+                                        {member.health_conditions && (
+                                          <p className="mt-1 text-[#183247]">
+                                            <span className="font-semibold">Conditions:</span> {member.health_conditions}
+                                          </p>
+                                        )}
+                                        {member.allergies && (
+                                          <p className="mt-0.5 text-rose-700">
+                                            <span className="font-semibold">Allergies:</span> {member.allergies}
+                                          </p>
+                                        )}
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+
+                              {reqItem.status === 'Pending' ? (
+                                <div className="mt-4 space-y-2.5 border-t border-amber-200/80 pt-4">
+                                  <label className="block text-xs font-semibold text-[#04395E]">
+                                    Your Response Message to the Patient
+                                  </label>
+                                  <textarea
+                                    rows={2}
+                                    value={familyResponseDraft[reqItem.request_id] || ''}
+                                    onChange={(e) =>
+                                      setFamilyResponseDraft((prev) => ({
+                                        ...prev,
+                                        [reqItem.request_id]: e.target.value,
+                                      }))
+                                    }
+                                    placeholder="Example: Happy to care for your family. Please book appointments for any member when needed."
+                                    className="w-full rounded-xl border border-[#CBE6F5] bg-white px-3 py-2 text-xs text-[#04395E] focus:border-[#075B8E] focus:outline-none"
+                                  />
+                                  <div className="flex flex-wrap gap-2">
+                                    <button
+                                      type="button"
+                                      disabled={busy}
+                                      onClick={() => void handleRespondFamilyRequest(reqItem.request_id, 'Accepted')}
+                                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+                                    >
+                                      <CheckCircle2 className="h-3.5 w-3.5" />
+                                      Accept Family Doctor Request
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={busy}
+                                      onClick={() => void handleRespondFamilyRequest(reqItem.request_id, 'Declined')}
+                                      className="inline-flex items-center gap-1.5 rounded-xl border border-rose-300 bg-white px-4 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-60"
+                                    >
+                                      <X className="h-3.5 w-3.5" />
+                                      Decline Request
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <p className="mt-3 rounded-xl border border-white/80 bg-white/85 px-3 py-2 text-xs text-[#04395E]">
+                                  <span className="font-semibold">Recorded Response:</span>{' '}
+                                  {reqItem.doctor_response || `Marked as ${reqItem.status}.`}
+                                </p>
+                              )}
+                            </article>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}

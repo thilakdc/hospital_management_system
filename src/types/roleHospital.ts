@@ -85,6 +85,9 @@ export interface RoleAppointmentItem {
   queue_stage?: string;
   delay_minutes?: number;
   delay_reason?: string;
+  family_member_id?: string;
+  family_member_name?: string;
+  family_relationship?: string;
   created_at: string;
 }
 
@@ -676,4 +679,86 @@ export interface JobVacancyItem {
   is_open: number;
   posted_at: string;
 }
+
+export interface BankPaymentConfig {
+  hospital_name: string;
+  bank_account_name: string;
+  bank_name: string;
+  bank_account_number: string;
+  bank_ifsc_code: string;
+  bank_upi_id: string;
+  bank_qr_image_url: string;
+}
+
+export interface AppointmentPaymentItem {
+  appointment_id: string;
+  patient_id: string;
+  doctor_id: string;
+  doctor_name?: string;
+  doctor_specialty?: string;
+  appointment_date?: string;
+  time_slot?: string;
+  queue_number?: string;
+  appointment_status?: string;
+  amount: number;
+  payment_method: string;
+  payment_status: 'Pending Payment' | 'Paid';
+  transaction_ref: string;
+  paid_for_member: string;
+  family_member_name?: string;
+  family_relationship?: string;
+  paid_at: string | null;
+  created_at: string;
+}
+
+export interface CampusGuideEntry {
+  guide_id: string;
+  title: string;
+  floor_wing: string;
+  directions: string;
+  visiting_hours: string;
+  accessibility_note: string;
+  display_order: number;
+  updated_at: string;
+}
+
+export interface FamilyMemberItem {
+  member_id: string;
+  patient_id: string;
+  full_name: string;
+  relationship: string;
+  age: number;
+  gender: string;
+  blood_group: string;
+  phone: string;
+  health_conditions: string;
+  allergies: string;
+  created_at: string;
+}
+
+export interface FamilyDoctorRequestItem {
+  request_id: string;
+  patient_id: string;
+  doctor_id: string;
+  status: 'Pending' | 'Accepted' | 'Declined';
+  patient_note: string;
+  doctor_response: string;
+  created_at: string;
+  responded_at: string | null;
+  doctor_name?: string;
+  doctor_specialty?: string;
+  consultation_fee?: number;
+  doctor_photo_url?: string;
+  doctor_phone?: string;
+  department_name?: string;
+  patient_name?: string;
+  patient_age?: number;
+  patient_gender?: string;
+  patient_phone?: string;
+  patient_email?: string;
+  patient_blood_group?: string;
+  patient_medical_history?: string;
+  family_members?: FamilyMemberItem[];
+}
+
 

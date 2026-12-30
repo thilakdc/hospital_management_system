@@ -38,7 +38,6 @@ import type {
   UserRole,
 } from '../types/roleHospital';
 import { AccessibilityBar } from './AccessibilityBar';
-import { EmergencyHelpCenter } from './HospitalEngagementPortals';
 import {
   HospitalLandingSections,
   LifePulseFooter,
@@ -47,9 +46,8 @@ import {
 import { CriticalSymptomAiPanel } from './CriticalSymptomAiPanel';
 import { LifePulseLogo } from './LifePulseLogo';
 import { ThemeToggle } from './ThemeToggle';
-import lifepulseHeroBackdrop from '../assets/images/lifepulse_ocean_backdrop_1798477034391.jpg';
-import lifepulseAtriumHero from '../assets/images/lifepulse_atrium_hero_1797424223786.jpg';
-import lifepulsePortalSanctuary from '../assets/images/lifepulse_portal_sanctuary_1797424223756.jpg';
+const lifepulseHeroBackdrop = '/src/assets/images/lifepulse_horizon_backdrop_1798633883722.jpg';
+const lifepulsePortalSanctuary = '/src/assets/images/lifepulse_horizon_backdrop_1798633883722.jpg';
 
 interface RoleAuthPageProps {
   onNotify: (kind: 'info' | 'error' | 'success', text: string) => void;
@@ -426,31 +424,30 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
   const navItems: Array<{ id: PublicPageSection; label: string }> = [
     { id: 'home', label: t('navHome') },
     { id: 'doctors', label: t('navDoctors') },
-    { id: 'services', label: 'Costs & Insurance' },
-    { id: 'campus', label: 'Map & Prep' },
-    { id: 'community', label: 'Camps & Gallery' },
-    { id: 'about', label: 'Quality' },
-    { id: 'contact', label: t('navContact') },
+    { id: 'services', label: t('navServices') },
+    { id: 'campus', label: t('navCampus') },
+    { id: 'community', label: t('navCommunity') },
+    { id: 'about', label: t('navAbout') },
   ];
 
   const openFloatingSlots = previewSlots.filter((s) => s.available);
 
   return (
-    <div className="relative flex min-h-screen flex-col text-[#04395E] transition-colors dark:text-slate-100">
+    <div className="relative isolate flex min-h-screen flex-col text-[#04395E] transition-colors dark:text-slate-100">
       {/* Full-Website Fixed Ocean-Blue Hospital Background Image */}
       <img
         src={lifepulseHeroBackdrop}
         alt=""
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 -z-20 h-full w-full object-cover object-center opacity-78 dark:opacity-35"
+        className="pointer-events-none fixed inset-0 z-0 h-full w-full object-cover object-center opacity-100 dark:opacity-45"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 -z-10 bg-gradient-to-b from-[#EDF6FC]/62 via-[#E8F4FC]/54 to-[#D5ECF7]/66 backdrop-blur-[0.5px] dark:from-[#06131D]/84 dark:via-[#081B29]/82 dark:to-[#04101A]/88"
+        className="pointer-events-none fixed inset-0 z-[1] bg-gradient-to-b from-[#EDF6FC]/38 via-[#EBF5FB]/32 to-[#DCEEF8]/46 dark:from-[#06131D]/76 dark:via-[#081B29]/72 dark:to-[#04101A]/80"
       />
       <AccessibilityBar />
       {/* Top Navigation Bar (Strict 3-zone header, click-to-view sections) */}
-      <header className="sticky top-0 z-30 border-b border-[#CBE6F5] bg-white/88 shadow-xs backdrop-blur-md transition-colors dark:border-slate-800 dark:bg-slate-950/88">
+      <header className="sticky top-0 z-30 border-b border-[#CBE6F5]/80 bg-white/80 shadow-xs backdrop-blur-xl transition-colors dark:border-slate-800 dark:bg-slate-950/85">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-6 py-3.5">
           {/* Zone 1: Single-line brand lockup */}
           <button
@@ -563,25 +560,29 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
 
       {/* HOME VIEW ONLY: Full-Bleed Colorful Background Hero + Quick Finder + Role Sign-In */}
       {activeSection === 'home' ? (
-        <main className="flex-1">
+        <main className="relative z-10 flex-1">
           {/* Photographic Ocean-Blue Hospital Hero Section */}
           <section id="home" className="relative overflow-hidden bg-[#04395E] text-white">
             <img
               src={lifepulseHeroBackdrop}
-              alt="Sunlit modern ocean-blue hospital campus and courtyard garden"
-              className="absolute inset-0 h-full w-full object-cover object-center opacity-58"
+              alt="Sunlit coastal medical sanctuary atrium overlooking tranquil ocean reflection pool"
+              className="absolute inset-0 h-full w-full object-cover object-center opacity-90"
             />
             <div
               aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-r from-[#04395E]/86 via-[#075B8E]/72 to-[#0D9488]/60"
+              className="absolute inset-0 bg-gradient-to-r from-[#04395E]/84 via-[#04395E]/58 to-[#0D9488]/30"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#04395E]/40 to-transparent"
             />
 
-            <div className="relative mx-auto max-w-7xl px-6 pt-12 pb-14 lg:pt-14 lg:pb-18">
+            <div className="relative mx-auto max-w-7xl px-6 pt-14 pb-16 lg:pt-18 lg:pb-20">
               <div className="grid grid-cols-1 items-stretch gap-10 lg:grid-cols-12">
                 {/* Left Hero Copy */}
-                <div className="animate-fade-up flex flex-col justify-center space-y-5 lg:col-span-6">
-                  <div className="inline-flex items-center gap-2.5 text-xs font-semibold tracking-wide text-[#7EF0DF]">
-                    <span className="h-px w-6 bg-[#7EF0DF]" aria-hidden="true" />
+                <div className="animate-fade-up flex flex-col justify-center space-y-6 lg:col-span-6">
+                  <div className="inline-flex items-center gap-2.5 text-xs font-semibold tracking-wider text-[#7EF0DF] uppercase">
+                    <span className="h-px w-8 bg-[#7EF0DF]" aria-hidden="true" />
                     <span>
                       {siteSettings.hospital_name
                         ? `${siteSettings.hospital_name} · ${siteSettings.hero_badge || t('heroEyebrow')}`
@@ -589,16 +590,16 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                     </span>
                   </div>
 
-                  <div className="space-y-2.5">
-                    <h1 className="font-display text-balance text-3xl font-extrabold tracking-tight text-white sm:text-4xl lg:text-[46px] lg:leading-[1.08]">
+                  <div className="space-y-3">
+                    <h1 className="font-display text-balance text-3xl font-extrabold tracking-tight text-white drop-shadow-sm sm:text-5xl lg:text-[52px] lg:leading-[1.06]">
                       {t('heroTitle')}
                     </h1>
-                    <p className="font-display text-base font-semibold text-[#7EF0DF] sm:text-lg">
-                      {siteSettings.tagline || 'Trusted Specialists · Instant Booking · Intelligent Guidance'}
+                    <p className="font-display text-base font-semibold tracking-wide text-[#7EF0DF] sm:text-lg">
+                      {siteSettings.tagline || 'Every Appointment Planned Around Peace of Mind'}
                     </p>
                   </div>
 
-                  <p className="max-w-xl text-base leading-relaxed text-[#E8F4FC] sm:text-lg">
+                  <p className="max-w-xl text-base leading-relaxed text-[#EBF5FB] sm:text-lg">
                     {siteSettings.hero_description || t('heroSubtitle')}
                   </p>
 
@@ -606,7 +607,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                     <button
                       type="button"
                       onClick={() => handleNavigateSection('appointments')}
-                      className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-xl bg-white px-5 py-3 text-sm font-bold text-[#04395E] shadow-md transition-colors hover:bg-[#E8F4FC]"
+                      className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-xl bg-white px-5 py-3 text-sm font-bold text-[#04395E] shadow-lg transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#E8F4FC]"
                     >
                       <CalendarPlus className="h-4 w-4 text-[#0D9488]" />
                       {t('bookNow')}
@@ -614,7 +615,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                     <button
                       type="button"
                       onClick={() => handleNavigateSection('doctors')}
-                      className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-xl border border-[#7EF0DF]/50 bg-[#075B8E]/85 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#0D9488]"
+                      className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-xl border border-white/35 bg-[#075B8E]/75 px-5 py-3 text-sm font-semibold text-white backdrop-blur-md transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#0D9488]"
                     >
                       <Stethoscope className="h-4 w-4 text-[#7EF0DF]" />
                       Smart Doctor Finder
@@ -625,15 +626,15 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                         setQuickAiPrompt(null);
                         setAiTriageOpen(true);
                       }}
-                      className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-xl border border-[#7EF0DF]/60 bg-[#0D9488] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#0A6B61]"
+                      className="inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-xl border border-[#7EF0DF]/55 bg-[#0D9488]/90 px-5 py-3 text-sm font-semibold text-white backdrop-blur-md transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#0A6B61]"
                     >
                       <Bot className="h-4 w-4" />
                       Symptom &amp; Campus AI
                     </button>
                   </div>
 
-                  {/* Trust & Red Emergency Strip (Dynamic from Admin Site Settings + live DB counts) */}
-                  <div className="grid grid-cols-1 gap-4 border-t border-white/20 pt-5 sm:grid-cols-3">
+                  {/* Meaningful Live Care Strip */}
+                  <div className="grid grid-cols-1 gap-4 rounded-2xl border border-white/20 bg-[#04395E]/40 p-4 backdrop-blur-md sm:grid-cols-3">
                     <div className="flex items-center gap-2.5 text-xs">
                       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15 text-[#7EF0DF]">
                         <Stethoscope className="h-4 w-4" />
@@ -644,7 +645,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                             ? `${siteSettings.stat_1_value} ${siteSettings.stat_1_label || ''}`.trim()
                             : `${catalog?.stats.active_doctors ?? 0} ${siteSettings.stat_1_label || 'Verified Doctors'}`}
                         </div>
-                        <div className="text-[#D5ECF7]/85">Live slot inventory</div>
+                        <div className="text-[#D5ECF7]/85">Dedicated specialists</div>
                       </div>
                     </div>
 
@@ -658,21 +659,19 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                             ? `${siteSettings.stat_2_value} ${siteSettings.stat_2_label || ''}`.trim()
                             : `${catalog?.stats.departments_count ?? 0} ${siteSettings.stat_2_label || 'Specialties'}`}
                         </div>
-                        <div className="text-[#D5ECF7]/85">Real-time queue stages</div>
+                        <div className="text-[#D5ECF7]/85">Coordinated departments</div>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-2.5 text-xs">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-red-600 text-white shadow-sm ring-1 ring-red-400/60">
-                        <PhoneCall className="h-4 w-4" />
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0D9488] text-white shadow-sm ring-1 ring-[#7EF0DF]/50">
+                        <Clock className="h-4 w-4" />
                       </div>
                       <div>
-                        <div className="font-bold text-red-100">
-                          {siteSettings.stat_3_label || '24/7 Emergency'}
+                        <div className="font-semibold text-white tabular-nums">
+                          {catalog?.stats.open_slots_today ?? 0} Open Slots Today
                         </div>
-                        <div className="font-mono font-semibold text-red-200 tabular-nums">
-                          {siteSettings.stat_3_value || siteSettings.emergency_phone || 'Set in Admin'}
-                        </div>
+                        <div className="text-[#D5ECF7]/85">Instant confirmation</div>
                       </div>
                     </div>
                   </div>
@@ -680,7 +679,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
 
                 {/* Right Quick Appointment Finder Card over Hero */}
                 <div className="relative flex flex-col justify-center lg:col-span-6">
-                  <div className="overflow-hidden rounded-2xl border border-[#CBE6F5] bg-white p-6 text-[#04395E] shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+                  <div className="overflow-hidden rounded-3xl border border-white/65 bg-white/92 p-6 text-[#04395E] shadow-[0_24px_64px_-16px_rgba(4,57,94,0.42)] backdrop-blur-xl dark:border-slate-700 dark:bg-slate-900/92 dark:text-slate-100">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D5ECF7] pb-4 dark:border-slate-800">
                       <div className="flex items-center gap-3">
                         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#075B8E] text-white shadow-sm">
@@ -796,72 +795,67 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
             </div>
           </section>
 
-          {/* Smart Hospital Quick Module Explorer + No-Login Emergency Help Center */}
-          <section className="border-b border-[#CBE6F5]/80 bg-[#EBF5FB]/52 py-10 backdrop-blur-[2px] dark:border-slate-800 dark:bg-slate-900/55">
+          {/* Thoughtful Care Pathways & Direct Visitor Tools */}
+          <section className="border-b border-[#CBE6F5]/80 bg-[#EBF5FB]/45 py-12 backdrop-blur-[1.5px] dark:border-slate-800 dark:bg-slate-900/50">
             <div className="mx-auto max-w-7xl space-y-6 px-6">
-              <EmergencyHelpCenter
-                onOpenMap={() => handleNavigateSection('campus')}
-                siteSettings={siteSettings}
-              />
-
               <div>
                 <div className="flex flex-wrap items-end justify-between gap-2">
                   <div>
                     <div className="text-xs font-semibold uppercase tracking-wide text-[#0D9488] dark:text-teal-300">
-                      Smart Campus Services
+                      Guided Care Experience
                     </div>
-                    <h2 className="mt-1 font-display text-2xl font-bold text-[#04395E] dark:text-white">
-                      Direct Patient &amp; Visitor Tools
+                    <h2 className="mt-1 font-display text-2xl font-bold text-[#04395E] sm:text-3xl dark:text-white">
+                      Everything You Need for a Calm, Informed Visit
                     </h2>
                   </div>
-                  <p className="text-xs text-[#4E6980] dark:text-slate-400">
-                    Click any service module to explore live schedules, campus directions, cost estimates, or family tools
+                  <p className="max-w-md text-xs leading-relaxed text-[#4E6980] sm:text-sm dark:text-slate-400">
+                    Choose a pathway below to explore trusted specialists, prepare ahead, understand expected costs, or follow your visit step by step.
                   </p>
                 </div>
 
-                <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                <div className="mt-5 grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-6">
                   {[
                     {
                       section: 'doctors' as PublicPageSection,
                       icon: Stethoscope,
-                      title: 'Smart Doctor Finder',
-                      sub: 'Filter mode, fee & slots',
-                      rose: false,
+                      title: 'Find a Specialist',
+                      sub: 'Match care, language & slots',
+                      accent: false,
                     },
                     {
                       section: 'campus' as PublicPageSection,
                       icon: Compass,
-                      title: 'Floor Map & Routes',
-                      sub: 'Accessible navigation',
-                      rose: true,
+                      title: 'Campus Wayfinding',
+                      sub: 'Floor-by-floor guidance',
+                      accent: true,
                     },
                     {
                       section: 'doctors' as PublicPageSection,
                       icon: Clock,
-                      title: 'Live Queue Tracker',
-                      sub: 'Wait & stage updates',
-                      rose: false,
+                      title: 'Live Queue Clarity',
+                      sub: 'Calm waiting-time updates',
+                      accent: false,
                     },
                     {
                       section: 'services' as PublicPageSection,
                       icon: Calculator,
-                      title: 'Cost & Insurance',
-                      sub: 'Estimates & cashless TPA',
-                      rose: true,
+                      title: 'Treatment Costs',
+                      sub: 'Honest procedure estimates',
+                      accent: true,
                     },
                     {
                       section: 'campus' as PublicPageSection,
                       icon: FileCheck2,
                       title: 'Before You Visit',
-                      sub: '9-category prep & risk',
-                      rose: false,
+                      sub: 'Simple prep & wellness tips',
+                      accent: false,
                     },
                     {
                       section: 'community' as PublicPageSection,
                       icon: HeartHandshake,
-                      title: 'Camps & Careers',
-                      sub: 'Health events & jobs',
-                      rose: true,
+                      title: 'Health Camps',
+                      sub: 'Community care & learning',
+                      accent: true,
                     },
                   ].map((card) => {
                     const Icon = card.icon;
@@ -870,19 +864,19 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                         key={card.title}
                         type="button"
                         onClick={() => handleNavigateSection(card.section)}
-                        className={`rounded-2xl border p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-sm ${
-                          card.rose
-                            ? 'border-[#CBE6F5] bg-[#E8F4FC] hover:border-[#075B8E] dark:border-sky-800/60 dark:bg-sky-950/35'
-                            : 'border-[#CBE6F5] bg-white hover:border-[#0D9488] dark:border-slate-800 dark:bg-slate-900'
+                        className={`rounded-2xl border p-4 text-left shadow-xs transition-all duration-200 hover:-translate-y-1 hover:shadow-md ${
+                          card.accent
+                            ? 'border-[#CBE6F5] bg-[#E8F4FC]/95 hover:border-[#075B8E] dark:border-sky-800/60 dark:bg-sky-950/35'
+                            : 'border-[#CBE6F5] bg-white/95 hover:border-[#0D9488] dark:border-slate-800 dark:bg-slate-900'
                         }`}
                       >
-                        <Icon
-                          className={`h-5 w-5 ${card.rose ? 'text-[#0D9488] dark:text-teal-300' : 'text-[#075B8E] dark:text-sky-400'}`}
-                        />
-                        <div className="mt-2.5 font-display text-sm font-bold text-[#04395E] dark:text-white">
+                        <div className={`inline-flex h-9 w-9 items-center justify-center rounded-xl ${card.accent ? 'bg-[#0D9488]/12 text-[#0D9488] dark:text-teal-300' : 'bg-[#075B8E]/10 text-[#075B8E] dark:text-sky-400'}`}>
+                          <Icon className="h-4.5 w-4.5" />
+                        </div>
+                        <div className="mt-3 font-display text-sm font-bold text-[#04395E] dark:text-white">
                           {card.title}
                         </div>
-                        <div className="mt-0.5 text-[11px] text-[#4E6980] dark:text-slate-400">{card.sub}</div>
+                        <div className="mt-1 text-[11px] leading-snug text-[#4E6980] dark:text-slate-400">{card.sub}</div>
                       </button>
                     );
                   })}
@@ -893,15 +887,15 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
 
           {/* Featured Specialists & Highlighted Doctor Availability Table */}
           {featuredDoctors.length > 0 && (
-            <section className="relative overflow-hidden border-b border-[#CBE6F5]/80 bg-white/58 py-14 backdrop-blur-[2px] dark:border-slate-800 dark:bg-slate-950/65">
+            <section className="relative overflow-hidden border-b border-[#CBE6F5]/80 bg-white/50 py-14 backdrop-blur-[1.5px] dark:border-slate-800 dark:bg-slate-950/60">
               <div className="relative mx-auto max-w-7xl px-6">
                 <div className="flex flex-wrap items-end justify-between gap-4">
                   <div>
                     <div className="text-xs font-semibold uppercase tracking-wide text-[#0D9488] dark:text-teal-300">
-                      Verified Clinical Faculty · Real-Time Slots
+                      Trusted Specialists · Real-Time Availability
                     </div>
                     <h2 className="mt-2 font-display text-balance text-2xl font-bold tracking-tight text-[#04395E] sm:text-3xl dark:text-white">
-                      Active LifePulse Physicians &amp; Live Consultation Table
+                      Meet Our Dedicated Physicians &amp; Today&apos;s Open Schedule
                     </h2>
                   </div>
 
@@ -1134,18 +1128,18 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
               src={lifepulsePortalSanctuary}
               alt=""
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-42 dark:opacity-25"
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-52 dark:opacity-28"
             />
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#EBF5FB]/82 via-white/76 to-[#D5ECF7]/84 dark:from-slate-950/88 dark:via-slate-950/82 dark:to-slate-900/88"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#EBF5FB]/64 via-white/56 to-[#D5ECF7]/66 dark:from-slate-950/84 dark:via-slate-950/78 dark:to-slate-900/84"
             />
             <div className="relative mx-auto max-w-7xl px-6">
               <div className="grid w-full grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
                 {/* Left Portal Guide Card with Sanctuary Architectural Backdrop */}
                 <div className="relative flex flex-col justify-between overflow-hidden rounded-2xl bg-[#04395E] p-8 text-white shadow-lg lg:col-span-5">
                   <img
-                    src="/src/assets/images/lifepulse_portal_sanctuary_1797424223756.jpg"
+                    src={lifepulsePortalSanctuary}
                     alt="LifePulse sunlit medical wellness sanctuary"
                     referrerPolicy="no-referrer"
                     className="absolute inset-0 h-full w-full object-cover"
@@ -1158,13 +1152,13 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
                   <div className="relative">
                     <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-[#CBE6F5]">
                       <ShieldCheck className="h-4 w-4 text-[#7EF0DF]" />
-                      <span>LifePulse Role-Secured Portals</span>
+                      <span>Private &amp; Secure Care Portals</span>
                     </div>
                     <h2 className="mt-4 font-display text-balance text-2xl font-bold sm:text-3xl">
-                      Sign In to Manage Appointments, Clinical Queues &amp; Care
+                      One Calm Workspace for Patients, Physicians &amp; Care Teams
                     </h2>
                     <p className="mt-2.5 text-sm leading-relaxed text-[#E8F4FC]/95">
-                      Select your role portal on the right. Patients can register in seconds; physicians and the Head-Coordinator sign in with Gmail credentials under hardened session cookies.
+                      Step inside your personal portal to reserve appointments, follow live consultation progress, and review care guidance in complete privacy.
                     </p>
 
                     {pendingBookingNotice && (
@@ -1955,7 +1949,7 @@ export const RoleAuthPage: React.FC<RoleAuthPageProps> = ({ onNotify, onPreloadP
             {/* Left Sanctuary Image Column */}
             <div className="relative hidden flex-col justify-between overflow-hidden bg-[#04395E] p-7 text-white lg:col-span-5 lg:flex">
               <img
-                src="/src/assets/images/lifepulse_portal_sanctuary_1797424223756.jpg"
+                src={lifepulsePortalSanctuary}
                 alt="LifePulse luminous healthcare sanctuary"
                 referrerPolicy="no-referrer"
                 className="absolute inset-0 h-full w-full object-cover"

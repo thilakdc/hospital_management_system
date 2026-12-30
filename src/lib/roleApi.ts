@@ -2,6 +2,9 @@ import { setAdminToken } from './api';
 import type {
   AdminOverviewResponse,
   AiVoiceGender,
+  AppointmentPaymentItem,
+  BankPaymentConfig,
+  CampusGuideEntry,
   CaregiverAuthorizationItem,
   ClinicalModelStatsResponse,
   ContactEnquiryItem,
@@ -10,6 +13,8 @@ import type {
   DoctorAvailabilityConfig,
   DoctorInvitationDetails,
   DoctorOverviewResponse,
+  FamilyDoctorRequestItem,
+  FamilyMemberItem,
   HealthArticleItem,
   HealthAssessmentItem,
   HospitalEventItem,
@@ -260,6 +265,7 @@ export const roleHospitalApi = {
       queue_number: string;
       estimated_wait_minutes: number;
       doctor_name: string;
+      consultation_fee?: number;
     }>('/api/patient/appointments', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -837,6 +843,153 @@ export const roleHospitalApi = {
       body: JSON.stringify(payload),
     }),
   adminGetAuditLogs: () => roleFetch<{ logs: Array<Record<string, unknown>> }>('/api/admin/audit-logs'),
+
+  // QR Code Payment Endpoints
+  getPaymentConfig: () => roleFetch<BankPaymentConfig>('/api/public/payment-config'),
+  getPatientPayments: () =>
+    roleFetch<{ payments: AppointmentPaymentItem[]; bank_config: BankPaymentConfig }>('/api/patient/payments'),
+  confirmQrPayment: (appointmentId: string, transaction_ref: string) =>
+    roleFetch<{ ok: boolean; payment: AppointmentPaymentItem }>(
+      `/api/patient/payments/${encodeURIComponent(appointmentId)}/confirm`,
+      { method: 'POST', body: JSON.stringify({ transaction_ref }) }
+    ),
+
+  // Campus Guide Endpoints (Head-Coordinator & Public)
+  getCampusGuide: () => roleFetch<{ entries: CampusGuideEntry[] }>('/api/public/campus-guide'),
+  adminAddCampusGuide: (payload: {
+    title: string;
+    floor_wing: string;
+    directions: string;
+    visiting_hours?: string;
+    accessibility_note?: string;
+    display_order?: number;
+  }) =>
+    roleFetch<{ ok: boolean; entry: CampusGuideEntry }>('/api/admin/campus-guide', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  adminUpdateCampusGuide: (
+    guideId: string,
+    payload: Partial<{
+      title: string;
+      floor_wing: string;
+      directions: string;
+      visiting_hours: string;
+      accessibility_note: string;
+      display_order: number;
+    }>
+  ) =>
+    roleFetch<{ ok: boolean; entry: CampusGuideEntry }>(
+      `/api/admin/campus-guide/${encodeURIComponent(guideId)}`,
+      { method: 'PATCH', body: JSON.stringify(payload) }
+    ),
+  adminDeleteCampusGuide: (guideId: string) =>
+    roleFetch<{ ok: boolean }>(`/api/admin/campus-guide/${encodeURIComponent(guideId)}`, {
+      method: 'DELETE',
+    }),
+
+  // Family Details, Healthcare & Family Doctor Requests
+  getPatientFamily: () =>
+    roleFetch<{ members: FamilyMemberItem[]; requests: FamilyDoctorRequestItem[] }>('/api/patient/family'),
+  addFamilyMember: (payload: {
+    full_name: string;
+    relationship: string;
+    age: number;
+    gender: string;
+    blood_group?: string;
+    phone?: string;
+    health_conditions?: string;
+    allergies?: string;
+  }) =>
+    roleFetch<{ ok: boolean; member: FamilyMemberItem }>('/api/patient/family/members', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateFamilyMember: (
+    memberId: string,
+    payload: Partial<{
+      full_name: string;
+      relationship: string;
+      age: number;
+      gender: string;
+      blood_group: string;
+      phone: string;
+      health_conditions: string;
+      allergies: string;
+    }>
+  ) =>
+    roleFetch<{ ok: boolean; member: FamilyMemberItem }>(
+      `/api/patient/family/members/${encodeURIComponent(memberId)}`,
+      { method: 'PATCH', body: JSON.stringify(payload) }
+    ),
+  deleteFamilyMember: (memberId: string) =>
+    roleFetch<{ ok: boolean }>(`/api/patient/family/members/${encodeURIComponent(memberId)}`, {
+      method: 'DELETE',
+    }),
+  sendFamilyDoctorRequest: (payload: { doctor_id: string; patient_note?: string }) =>
+    roleFetch<{ ok: boolean; request: FamilyDoctorRequestItem }>('/api/patient/family/doctor-request', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getDoctorFamilyRequests: () =>
+    roleFetch<{ requests: FamilyDoctorRequestItem[] }>('/api/doctor/family-requests'),
+  respondFamilyDoctorRequest: (
+    requestId: string,
+    payload: { status: 'Accepted' | 'Declined'; doctor_response?: string }
+  ) =>
+    roleFetch<{ ok: boolean; request: FamilyDoctorRequestItem }>(
+      `/api/doctor/family-requests/${encodeURIComponent(requestId)}`,
+      { method: 'PATCH', body: JSON.stringify(payload) }
+    ),
+  bookFamilyAppointment: (payload: {
+    member_id: string;
+    doctor_id: string;
+    appointment_date: string;
+    time_slot: string;
+    consultation_mode: 'Online' | 'Offline';
+    symptoms: string;
+  }) =>
+    roleFetch<{
+      appointment_id: string;
+      queue_number: string;
+      estimated_wait_minutes: number;
+      doctor_name: string;
+      consultation_fee: number;
+      family_member_name: string;
+      family_relationship: string;
+    }>('/api/patient/family/book-appointment', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 };
+
+export async function downloadAuthenticatedPdf(url: string, filename: string): Promise<void> {
+  const headers = new Headers();
+  headers.set('X-Requested-With', 'XMLHttpRequest');
+  if (inMemoryRoleToken) {
+    headers.set('Authorization', `Bearer ${inMemoryRoleToken}`);
+  }
+  const res = await fetch(url, { method: 'GET', headers, credentials: 'include' });
+  if (!res.ok) {
+    let errMsg = `Unable to download document (${res.status}).`;
+    try {
+      const json = (await res.json()) as { error?: string };
+      if (json.error) errMsg = json.error;
+    } catch {
+      // keep default error message
+    }
+    throw new ApiRequestError(errMsg, res.status);
+  }
+  const blob = await res.blob();
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+}
+
 
 

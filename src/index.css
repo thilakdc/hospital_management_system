@@ -55,21 +55,6 @@
     color: #E8F4FC;
   }
 
-  html.a11y-high-contrast body {
-    background-color: #ffffff !important;
-    color: #000000 !important;
-  }
-
-  html.a11y-high-contrast a,
-  html.a11y-high-contrast button {
-    outline-offset: 2px;
-  }
-
-  html.a11y-high-contrast *:focus-visible {
-    outline: 3px solid #DC2626 !important;
-    outline-offset: 2px;
-  }
-
   h1, h2, h3, h4, .font-display {
     font-family: var(--font-display);
     font-variation-settings: "opsz" 36;

@@ -1103,15 +1103,27 @@ async function startServer() {
   );
   app.use(['/api/ai', '/api/public/ai-triage', '/api/patient/ai-assistant'], aiRateLimiter);
 
-  app.use(
-    '/src/assets/images',
-    express.static(path.resolve(__dirname, 'src', 'assets', 'images'), {
-      maxAge: '1d',
-      setHeaders: (res) => {
-        res.setHeader('Cache-Control', 'public, max-age=86400');
-      },
-    })
-  );
+  const srcImagesStatic = express.static(path.resolve(__dirname, 'src', 'assets', 'images'), {
+    maxAge: '1d',
+    setHeaders: (res) => {
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+    },
+  });
+  app.use('/src/assets/images', (req, res, next) => {
+    // Let Vite transform ES module asset queries (?import, ?url, ?raw, ?inline)
+    // instead of serving raw binary bytes with image/jpeg MIME type.
+    if (
+      'import' in req.query ||
+      'url' in req.query ||
+      'raw' in req.query ||
+      'inline' in req.query
+    ) {
+      res.setHeader('Cache-Control', 'no-store');
+      next();
+      return;
+    }
+    srcImagesStatic(req, res, next);
+  });
 
   app.get('/api/health', (_req, res) => {
     try {

@@ -9,8 +9,6 @@ interface AccessibilityLanguageContextValue {
   t: (key: string) => string;
   fontScale: FontScaleMode;
   setFontScale: (mode: FontScaleMode) => void;
-  highContrast: boolean;
-  toggleHighContrast: () => void;
   reducedMotion: boolean;
   toggleReducedMotion: () => void;
   isSpeaking: boolean;
@@ -25,7 +23,6 @@ const A11Y_STORAGE_KEY = 'lifepulse_a11y_prefs';
 export const AccessibilityLanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [language, setLanguageState] = useState<SupportedLanguage>('en');
   const [fontScale, setFontScaleState] = useState<FontScaleMode>('normal');
-  const [highContrast, setHighContrast] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
 
@@ -36,7 +33,6 @@ export const AccessibilityLanguageProvider: React.FC<{ children: React.ReactNode
         const parsed = JSON.parse(saved) as Partial<{
           language: SupportedLanguage;
           fontScale: FontScaleMode;
-          highContrast: boolean;
           reducedMotion: boolean;
         }>;
         if (parsed.language && ['en', 'kn', 'hi'].includes(parsed.language)) {
@@ -45,7 +41,6 @@ export const AccessibilityLanguageProvider: React.FC<{ children: React.ReactNode
         if (parsed.fontScale && ['normal', 'large', 'xlarge'].includes(parsed.fontScale)) {
           setFontScaleState(parsed.fontScale);
         }
-        if (typeof parsed.highContrast === 'boolean') setHighContrast(parsed.highContrast);
         if (typeof parsed.reducedMotion === 'boolean') setReducedMotion(parsed.reducedMotion);
       }
     } catch {
@@ -57,7 +52,7 @@ export const AccessibilityLanguageProvider: React.FC<{ children: React.ReactNode
     try {
       localStorage.setItem(
         A11Y_STORAGE_KEY,
-        JSON.stringify({ language, fontScale, highContrast, reducedMotion })
+        JSON.stringify({ language, fontScale, reducedMotion })
       );
     } catch {
       // ignore storage errors
@@ -65,12 +60,11 @@ export const AccessibilityLanguageProvider: React.FC<{ children: React.ReactNode
 
     const root = document.documentElement;
     root.lang = language;
-    root.classList.remove('a11y-text-large', 'a11y-text-xlarge');
+    root.classList.remove('a11y-text-large', 'a11y-text-xlarge', 'a11y-high-contrast');
     if (fontScale === 'large') root.classList.add('a11y-text-large');
     if (fontScale === 'xlarge') root.classList.add('a11y-text-xlarge');
-    root.classList.toggle('a11y-high-contrast', highContrast);
     root.classList.toggle('a11y-reduced-motion', reducedMotion);
-  }, [language, fontScale, highContrast, reducedMotion]);
+  }, [language, fontScale, reducedMotion]);
 
   const setLanguage = useCallback((lang: SupportedLanguage) => {
     setLanguageState(lang);
@@ -78,10 +72,6 @@ export const AccessibilityLanguageProvider: React.FC<{ children: React.ReactNode
 
   const setFontScale = useCallback((mode: FontScaleMode) => {
     setFontScaleState(mode);
-  }, []);
-
-  const toggleHighContrast = useCallback(() => {
-    setHighContrast((prev) => !prev);
   }, []);
 
   const toggleReducedMotion = useCallback(() => {
@@ -120,8 +110,6 @@ export const AccessibilityLanguageProvider: React.FC<{ children: React.ReactNode
         t,
         fontScale,
         setFontScale,
-        highContrast,
-        toggleHighContrast,
         reducedMotion,
         toggleReducedMotion,
         isSpeaking,

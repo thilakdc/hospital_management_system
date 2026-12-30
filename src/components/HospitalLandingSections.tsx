@@ -19,10 +19,16 @@ import {
   Stethoscope,
   UserCheck,
 } from 'lucide-react';
-import type { PublicCatalogResponse, PublicDoctorCard, SlotStatus, UserRole } from '../types/roleHospital';
+import { roleHospitalApi } from '../lib/roleApi';
+import type {
+  CampusGuideEntry,
+  PublicCatalogResponse,
+  PublicDoctorCard,
+  SlotStatus,
+  UserRole,
+} from '../types/roleHospital';
 import { LifePulseLogo } from './LifePulseLogo';
 import {
-  InsurancePortalSection,
   InteractiveHospitalMap,
   LiveQueueTrackerPanel,
   SmartDoctorFinder,
@@ -32,8 +38,6 @@ import {
 import {
   BeforeYouVisitPortal,
   CaregiverVerificationPortal,
-  ContactAndCareersSection,
-  EmergencyHelpCenter,
   EventsHealthCampsSection,
   FacilitiesGalleryAndKnowledge,
   PreventiveHealthAssessmentTool,
@@ -47,8 +51,7 @@ export type PublicPageSection =
   | 'doctors'
   | 'appointments'
   | 'campus'
-  | 'community'
-  | 'contact';
+  | 'community';
 
 interface HospitalLandingSectionsProps {
   activeSection: Exclude<PublicPageSection, 'home'>;
@@ -88,8 +91,8 @@ const FAQS = [
     a: 'Use the 24/7 Emergency Help Center (108 / 112) immediately without login, or sign in to submit a priority Emergency Care request routed directly to clinical triage.',
   },
   {
-    q: 'Can I view my medical records, queue status, and caregiver access?',
-    a: 'Yes. Inside your LifePulse Patient Dashboard, you can track your live consultation stage, submit verified reviews after completed visits, manage caregiver & family consent tokens, and review prescriptions.',
+    q: 'Can I view my medical records, queue status, and family healthcare details?',
+    a: 'Yes. Inside your LifePulse Patient Dashboard, you can track your live consultation stage, manage family details and healthcare records, request a family doctor, book appointments for family members, and download PDF receipts and medical reports.',
   },
   {
     q: 'How do authorized doctors access the Doctor Portal?',
@@ -142,18 +145,18 @@ const SECTION_HERO_META: Record<
     imageAlt: 'Bright modern LifePulse hospital atrium and clinical reception corridor',
   },
   services: {
-    breadcrumb: 'Services, Costs & Insurance',
-    badge: 'Departments, Estimates & Cashless Help',
-    title: 'Specialized Care, Itemized Cost Estimates & Insurance Support',
+    breadcrumb: 'Treatment Costs',
+    badge: 'Transparent Procedure Guidance',
+    title: 'Clear Department Schedules & Honest Cost Estimates',
     subtitle:
-      'Review live department flow, estimate non-guaranteed procedural charges transparently, and verify TPA & cashless documentation.',
+      'Explore clinical departments and preview clear, itemized procedure estimates before your consultation begins.',
     image: '/src/assets/images/lifepulse_diagnostic_ambient_1797424223566.jpg',
     imageAlt: 'LifePulse clinical diagnostic operations and patient care suite',
   },
   doctors: {
     breadcrumb: 'Doctors & Live Queue',
     badge: 'Smart Doctor Finder & Queue Tracker',
-    title: 'Find Verified LifePulse Physicians & Track Live Consultation Queues',
+    title: 'Find Trusted Physicians & Follow Live Consultation Queues',
     subtitle:
       'Filter specialists by department, experience, language, fee, or Online/Offline mode, view full credentials, and inspect live waiting tokens.',
     image: '/src/assets/images/hospital_care_team_1797067686202.jpg',
@@ -173,27 +176,18 @@ const SECTION_HERO_META: Record<
     badge: 'Indoor Wayfinding, Visit Prep & Wellness',
     title: 'Navigate Every Floor, Prepare for Tests & Manage Family Consent',
     subtitle:
-      'Follow accessible indoor walking routes, download test preparation checklists, check preventive wellness risk, or view caregiver-scoped records.',
+      'Follow accessible indoor walking routes, review preparation checklists, check preventive wellness risk, or view caregiver-scoped records.',
     image: '/src/assets/images/hospital_triage_reception_1797067687382.jpg',
     imageAlt: 'Modern LifePulse hospital reception and indoor atrium',
   },
   community: {
-    breadcrumb: 'Camps, Gallery & Knowledge',
-    badge: 'Health Camps, Campus Facilities & Education',
+    breadcrumb: 'Health Camps & Library',
+    badge: 'Wellness Camps, Campus Spaces & Education',
     title: 'Join Preventive Health Camps & Explore Our Clinical Campus',
     subtitle:
-      'Reserve seats in upcoming community screening camps, tour our diagnostic and emergency facilities, and read physician-reviewed health articles.',
+      'Reserve seats in upcoming community screening camps, tour our campus facilities, and read physician-reviewed health articles.',
     image: '/src/assets/images/clinical_command_suite_1797067686325.jpg',
     imageAlt: 'LifePulse clinical care suite and wellness community workspace',
-  },
-  contact: {
-    breadcrumb: 'Emergency, Contact & Careers',
-    badge: '24/7 Emergency Help, Enquiries & Recruitment',
-    title: 'Immediate Emergency Helplines, Enquiries, Grievances & Careers',
-    subtitle:
-      'Access 108/112 emergency triage numbers without login, submit department enquiries or grievances, or apply to open clinical roles.',
-    image: '/src/assets/images/lifepulse_atrium_hero_1797424223786.jpg',
-    imageAlt: 'Sunlit glass atrium at LifePulse Medical Campus',
   },
 };
 
@@ -232,7 +226,7 @@ export const HospitalLandingSections: React.FC<HospitalLandingSectionsProps> = (
   const heroMeta = SECTION_HERO_META[activeSection];
 
   return (
-    <div className="flex-1 bg-gradient-to-b from-[#EBF5FB] via-white to-[#EBF5FB] transition-colors dark:from-slate-950 dark:via-slate-950 dark:to-slate-900">
+    <div className="relative z-10 flex-1 bg-transparent transition-colors">
       {/* Compact Breadcrumb Navigation Bar */}
       <nav
         aria-label="Breadcrumb"
@@ -532,17 +526,10 @@ export const HospitalLandingSections: React.FC<HospitalLandingSectionsProps> = (
             </div>
           </section>
 
-          {/* Feature 4: Treatment Cost Estimator */}
+          {/* Treatment Cost Estimator */}
           <section className="border-y border-[#CBE6F5]/80 bg-white/58 py-12 backdrop-blur-[2px] dark:border-slate-800 dark:bg-slate-900/45">
             <div className="mx-auto max-w-7xl px-6">
               <TreatmentCostEstimator />
-            </div>
-          </section>
-
-          {/* Feature 5: Insurance & Cashless Help */}
-          <section className="bg-[#E8F4FC]/48 py-12 backdrop-blur-[1px] dark:bg-slate-950/58">
-            <div className="mx-auto max-w-7xl px-6">
-              <InsurancePortalSection />
             </div>
           </section>
 
@@ -887,6 +874,10 @@ export const HospitalLandingSections: React.FC<HospitalLandingSectionsProps> = (
       {activeSection === 'campus' && (
         <div className="space-y-12 py-12 lg:py-14">
           <section className="mx-auto max-w-7xl px-6">
+            <CampusGuideDirectory />
+          </section>
+
+          <section className="mx-auto max-w-7xl px-6">
             <InteractiveHospitalMap />
           </section>
 
@@ -923,101 +914,88 @@ export const HospitalLandingSections: React.FC<HospitalLandingSectionsProps> = (
         </div>
       )}
 
-      {/* CONTACT, EMERGENCY HELP CENTER, GRIEVANCE & CAREERS SECTION */}
-      {activeSection === 'contact' && (
-        <section className="py-12 lg:py-14">
-          <div className="mx-auto max-w-7xl space-y-10 px-6">
-            <EmergencyHelpCenter
-              onOpenMap={() => onNavigateSection('campus')}
-              siteSettings={siteSettings}
-            />
+    </div>
+  );
+};
 
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-              <div className="relative flex flex-col justify-between overflow-hidden rounded-3xl border-2 border-red-400/60 bg-red-700 p-8 text-white shadow-md lg:col-span-6">
-                <div>
-                  <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-red-100">
-                    <Siren className="h-4 w-4 text-white" />
-                    <span>24/7 Emergency Triage &amp; Trauma Desk</span>
-                  </div>
-                  <h2 className="mt-4 font-display text-balance text-2xl font-bold sm:text-3xl">
-                    Immediate Clinical Assistance When Every Minute Matters
-                  </h2>
-                  <p className="mt-2.5 text-sm leading-relaxed text-red-50">
-                    {siteSettings.emergency_note ||
-                      'Patients with urgent symptoms should call the emergency helpline immediately or submit a priority emergency request directly from the Patient Portal.'}
+const CampusGuideDirectory: React.FC = () => {
+  const [entries, setEntries] = useState<CampusGuideEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    roleHospitalApi
+      .getCampusGuide()
+      .then((res) => {
+        if (active) setEntries(res.entries || []);
+      })
+      .catch(() => {
+        if (active) setEntries([]);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  return (
+    <div className="rounded-3xl border border-[#CBE6F5] bg-white/95 p-6 shadow-sm sm:p-8 dark:border-slate-800 dark:bg-slate-900">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E8F4FC] px-3 py-1 text-xs font-semibold text-[#075B8E] dark:bg-slate-800 dark:text-sky-300">
+            <MapPin className="h-3.5 w-3.5 text-[#0D9488]" />
+            Hospital Campus Guide Directory
+          </span>
+          <h2 className="mt-2 font-display text-2xl font-bold text-[#04395E] dark:text-white">
+            Directions, Wings &amp; Visitor Guidance
+          </h2>
+          <p className="mt-1 text-sm text-[#4E6980] dark:text-slate-300">
+            Maintained directly by the Head-Coordinator to help patients and families navigate departments smoothly.
+          </p>
+        </div>
+      </div>
+
+      {loading ? (
+        <p className="py-6 text-center text-sm text-[#4E6980]">Loading campus guide details...</p>
+      ) : entries.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-[#CBE6F5] bg-[#EBF5FB]/60 px-5 py-8 text-center text-sm text-[#4E6980] dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-300">
+          Campus guide directions are currently being updated by the Head-Coordinator. Please check back shortly or use the interactive floor map below.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {entries.map((entry) => (
+            <article
+              key={entry.guide_id}
+              className="flex flex-col justify-between rounded-2xl border border-[#CBE6F5] bg-[#EBF5FB]/55 p-5 transition hover:border-[#0D9488]/50 hover:shadow-md dark:border-slate-800 dark:bg-slate-800/50"
+            >
+              <div>
+                <div className="flex items-start justify-between gap-2">
+                  <h3 className="text-base font-bold text-[#04395E] dark:text-white">{entry.title}</h3>
+                  <span className="shrink-0 rounded-lg bg-[#04395E] px-2.5 py-1 text-[11px] font-semibold text-[#7EF0DF]">
+                    {entry.floor_wing}
+                  </span>
+                </div>
+                <p className="mt-3 text-sm leading-relaxed text-[#183247] dark:text-slate-200">{entry.directions}</p>
+              </div>
+              <div className="mt-4 space-y-1.5 border-t border-[#CBE6F5]/80 pt-3 text-xs text-[#4E6980] dark:border-slate-700 dark:text-slate-300">
+                {entry.visiting_hours && (
+                  <p className="flex items-center gap-1.5">
+                    <Clock className="h-3.5 w-3.5 text-[#075B8E]" />
+                    <span>Visiting Hours: {entry.visiting_hours}</span>
                   </p>
-                </div>
-
-                <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="rounded-2xl border border-white/25 bg-red-900/45 p-4">
-                    <div className="text-xs text-red-100">Emergency Helpline</div>
-                    <div className="mt-1 flex items-center gap-2 font-mono text-lg font-bold tabular-nums">
-                      <PhoneCall className="h-4 w-4 text-white" />
-                      {siteSettings.emergency_phone || 'Not configured yet'}
-                    </div>
-                  </div>
-                  <div className="rounded-2xl border border-white/25 bg-red-900/45 p-4">
-                    <div className="text-xs text-red-100">Emergency Desk Location</div>
-                    <div className="mt-1 text-sm font-semibold">
-                      {siteSettings.emergency_location || 'Set in Admin Portal → Site Info'}
-                    </div>
-                  </div>
-                </div>
+                )}
+                {entry.accessibility_note && (
+                  <p className="flex items-center gap-1.5">
+                    <ShieldCheck className="h-3.5 w-3.5 text-[#0D9488]" />
+                    <span>Accessibility: {entry.accessibility_note}</span>
+                  </p>
+                )}
               </div>
-
-              <div className="flex flex-col justify-between rounded-3xl border border-[#CBE6F5] bg-white p-8 shadow-xs lg:col-span-6 dark:border-slate-800 dark:bg-slate-900">
-                <div>
-                  <div className="text-xs font-semibold uppercase tracking-wide text-[#0D9488] dark:text-teal-300">
-                    Campus &amp; Reception
-                  </div>
-                  <h2 className="mt-2 font-display text-balance text-2xl font-bold text-[#04395E] dark:text-white">
-                    {siteSettings.hospital_name || 'LifePulse Medical Campus'}
-                  </h2>
-                  <div className="mt-5 space-y-4 text-sm text-[#4E6980] dark:text-slate-300">
-                    <div className="flex items-start gap-3">
-                      <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#0D9488]" />
-                      <span>{siteSettings.contact_address || 'Address can be added in Admin Portal → Site Info & Stats.'}</span>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <PhoneCall className="h-4 w-4 shrink-0 text-[#075B8E]" />
-                      <span className="font-mono">{siteSettings.ambulance_phone || siteSettings.emergency_phone || 'Phone can be added in Admin Portal.'}</span>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <Mail className="h-4 w-4 shrink-0 text-[#0D9488]" />
-                      <span>{siteSettings.contact_email || 'care@lifepulse-hospital.org'}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-6 flex flex-wrap gap-3 border-t border-[#D5ECF7] pt-5 dark:border-slate-800">
-                  <button
-                    type="button"
-                    onClick={() => onOpenPortalRole('patient', 'login')}
-                    className="rounded-xl bg-[#075B8E] px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#04395E]"
-                  >
-                    Open Patient Portal
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onOpenPortalRole('doctor')}
-                    className="rounded-xl border border-[#CBE6F5] bg-[#E8F4FC] px-4 py-2.5 text-xs font-semibold text-[#04395E] transition-colors hover:bg-[#D5ECF7] dark:border-slate-700 dark:bg-slate-800 dark:text-sky-300"
-                  >
-                    Doctor Portal
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onOpenPortalRole('admin')}
-                    className="rounded-xl border border-[#CBE6F5] bg-white px-4 py-2.5 text-xs font-semibold text-[#075B8E] transition-colors hover:bg-[#E8F4FC] dark:border-sky-800 dark:bg-sky-950/30 dark:text-sky-300"
-                  >
-                    Head-Coordinator
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <ContactAndCareersSection departments={departments} />
-          </div>
-        </section>
+            </article>
+          ))}
+        </div>
       )}
     </div>
   );
@@ -1035,7 +1013,7 @@ export const LifePulseFooter: React.FC<LifePulseFooterProps> = ({
   onOpenPortalRole,
 }) => {
   return (
-    <footer className="border-t border-[#CBE6F5] bg-[#04395E] py-10 text-white">
+    <footer className="relative z-10 border-t border-[#CBE6F5] bg-[#04395E] py-10 text-white">
       <div className="mx-auto max-w-7xl space-y-6 px-6 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -1048,12 +1026,11 @@ export const LifePulseFooter: React.FC<LifePulseFooterProps> = ({
           <div className="flex flex-wrap items-center gap-4 text-[#D5ECF7]">
             {[
               { id: 'home', label: 'Home' },
-              { id: 'doctors', label: 'Doctors & Queue' },
-              { id: 'services', label: 'Costs & Insurance' },
-              { id: 'campus', label: 'Map & Prep' },
-              { id: 'community', label: 'Camps & Gallery' },
-              { id: 'about', label: 'Quality & Reviews' },
-              { id: 'contact', label: 'Emergency & Careers' },
+              { id: 'doctors', label: 'Doctor Finder' },
+              { id: 'services', label: 'Treatment Costs' },
+              { id: 'campus', label: 'Campus Guide' },
+              { id: 'community', label: 'Health Camps' },
+              { id: 'about', label: 'Quality & Voices' },
             ].map((item) => (
               <button
                 key={item.id}
@@ -1075,25 +1052,8 @@ export const LifePulseFooter: React.FC<LifePulseFooterProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/15 pt-5 text-xs text-[#CBE6F5]">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-md bg-red-600 px-2 py-0.5 font-bold text-white">
-              <Siren className="h-3.5 w-3.5" />
-              EMERGENCY
-            </span>
-            <span>
-              Helpline: <strong className="font-mono text-white">{siteSettings.emergency_phone || 'Not configured'}</strong>
-              {siteSettings.ambulance_phone && (
-                <>
-                  {' · '}Ambulance: <strong className="font-mono text-white">{siteSettings.ambulance_phone}</strong>
-                </>
-              )}
-              {siteSettings.emergency_location && (
-                <>
-                  {' · '}
-                  {siteSettings.emergency_location}
-                </>
-              )}
-            </span>
+          <div className="text-[#D5ECF7]">
+            Thoughtful care, transparent schedules, and trusted clinical expertise — every single day.
           </div>
           <div>
             {siteSettings.footer_copyright || `© ${new Date().getFullYear()} ${siteSettings.hospital_name || 'LifePulse Smart Hospital'}.`}

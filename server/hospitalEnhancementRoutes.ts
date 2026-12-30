@@ -395,6 +395,12 @@ export function registerHospitalEnhancementRoutes(
     'footer_copyright',
     'contact_address',
     'contact_email',
+    'bank_account_name',
+    'bank_name',
+    'bank_account_number',
+    'bank_ifsc_code',
+    'bank_upi_id',
+    'bank_qr_image_url',
   ];
 
   function readSiteSettingsMap(): Record<string, string> {
@@ -423,7 +429,8 @@ export function registerHospitalEnhancementRoutes(
     const now = isoNow();
     for (const key of ALLOWED_SITE_SETTING_KEYS) {
       if (Object.prototype.hasOwnProperty.call(incoming, key)) {
-        const val = String(incoming[key] ?? '').trim().slice(0, 400);
+        const maxLen = key === 'bank_qr_image_url' ? 1_500_000 : 400;
+        const val = String(incoming[key] ?? '').trim().slice(0, maxLen);
         upsert.run(key, val, now);
       }
     }

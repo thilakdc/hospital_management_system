@@ -44,7 +44,7 @@ import { CrowdCharts } from './CrowdCharts';
 import { LifePulseLogo } from './LifePulseLogo';
 import { MlInsightsPanel } from './MlInsightsPanel';
 import { ThemeToggle } from './ThemeToggle';
-import lifepulseOceanBackdrop from '../assets/images/lifepulse_ocean_backdrop_1798477034391.jpg';
+const lifepulseOceanBackdrop = '/src/assets/images/lifepulse_horizon_backdrop_1798633883722.jpg';
 
 type AdminTab =
   | 'overview'
@@ -532,16 +532,16 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
   }, [overview, reportWindow]);
 
   return (
-    <div className="relative isolate flex min-h-screen bg-[#EBF5FB] text-[#04395E] transition-colors dark:bg-slate-950 dark:text-slate-100">
+    <div className="relative isolate flex min-h-screen bg-[#EDF6FC] text-[#04395E] transition-colors dark:bg-[#06131D] dark:text-slate-100">
       <img
         src={lifepulseOceanBackdrop}
         alt=""
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 -z-20 h-full w-full object-cover opacity-48 dark:opacity-25"
+        className="pointer-events-none fixed inset-0 z-0 h-full w-full object-cover object-center opacity-80 dark:opacity-35"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 -z-10 bg-[#EBF5FB]/72 backdrop-blur-[1px] dark:bg-slate-950/84"
+        className="pointer-events-none fixed inset-0 z-[1] bg-[#EBF5FB]/58 backdrop-blur-[0.5px] dark:bg-slate-950/76"
       />
       {mobileNavOpen && (
         <div
@@ -644,7 +644,7 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
       </aside>
 
       {/* Main Content */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-[#CBE6F5] bg-white/95 backdrop-blur-xs px-5 dark:border-slate-800 dark:bg-slate-900/95 lg:px-8">
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -1345,17 +1345,6 @@ export const AdminPortalDashboard: React.FC<AdminPortalDashboardProps> = ({ onNo
                             >
                               Edit Details &amp; Photo
                             </button>
-                            {doc.email && doc.is_active === 1 && (
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() => handleResendInvite(doc)}
-                                className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100 whitespace-nowrap dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300 dark:hover:bg-teal-900/60"
-                              >
-                                <Send className="h-3 w-3" />
-                                Invite
-                              </button>
-                            )}
                             {doc.is_active === 1 && (
                               <button
                                 type="button"

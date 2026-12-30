@@ -16,6 +16,7 @@ import {
   MessageSquare,
   Pencil,
   Plus,
+  QrCode,
   RefreshCw,
   Save,
   ShieldAlert,
@@ -27,6 +28,7 @@ import {
 } from 'lucide-react';
 import { roleHospitalApi } from '../lib/roleApi';
 import type {
+  CampusGuideEntry,
   CaregiverAuthorizationItem,
   ContactEnquiryItem,
   HealthArticleItem,
@@ -50,7 +52,6 @@ type SubTab =
   | 'site_settings'
   | 'map'
   | 'pricing'
-  | 'insurance'
   | 'reviews'
   | 'prep_quality'
   | 'events_media'
@@ -75,6 +76,12 @@ const DEFAULT_SITE_FORM: Record<string, string> = {
   contact_address: '',
   contact_email: '',
   footer_copyright: '',
+  bank_account_name: '',
+  bank_name: '',
+  bank_account_number: '',
+  bank_ifsc_code: '',
+  bank_upi_id: '',
+  bank_qr_image_url: '',
 };
 
 const INPUT_CLASS =
@@ -117,6 +124,16 @@ export const AdminEnhancementPanels: React.FC<AdminEnhancementPanelsProps> = ({ 
   const [applications, setApplications] = useState<Array<Record<string, unknown>>>([]);
   const [caregivers, setCaregivers] = useState<CaregiverAuthorizationItem[]>([]);
   const [auditLogs, setAuditLogs] = useState<Array<Record<string, unknown>>>([]);
+  const [campusGuideEntries, setCampusGuideEntries] = useState<CampusGuideEntry[]>([]);
+
+  // Campus Guide Form
+  const [editingGuideId, setEditingGuideId] = useState<string | null>(null);
+  const [guideTitle, setGuideTitle] = useState('');
+  const [guideFloorWing, setGuideFloorWing] = useState('');
+  const [guideDirections, setGuideDirections] = useState('');
+  const [guideVisitingHours, setGuideVisitingHours] = useState('');
+  const [guideAccessNote, setGuideAccessNote] = useState('');
+  const [guideOrder, setGuideOrder] = useState(0);
 
   // Floor Form
   const [editingFloorNum, setEditingFloorNum] = useState<number | null>(null);
@@ -228,6 +245,7 @@ export const AdminEnhancementPanels: React.FC<AdminEnhancementPanelsProps> = ({ 
         carRes,
         cgRes,
         logRes,
+        guideRes,
       ] = await Promise.all([
         roleHospitalApi.getPublicSiteSettings(),
         roleHospitalApi.getNavigationMap(),
@@ -244,6 +262,7 @@ export const AdminEnhancementPanels: React.FC<AdminEnhancementPanelsProps> = ({ 
         roleHospitalApi.adminGetCareersOverview(),
         roleHospitalApi.adminGetCaregivers(),
         roleHospitalApi.adminGetAuditLogs(),
+        roleHospitalApi.getCampusGuide(),
       ]);
       setSiteForm({ ...DEFAULT_SITE_FORM, ...(siteRes.settings || {}) });
       setFloors(mapRes.floors || []);
@@ -262,6 +281,7 @@ export const AdminEnhancementPanels: React.FC<AdminEnhancementPanelsProps> = ({ 
       setApplications(carRes.applications || []);
       setCaregivers(cgRes.authorizations || []);
       setAuditLogs(logRes.logs || []);
+      setCampusGuideEntries(guideRes.entries || []);
     } catch (err) {
       onNotify('error', err instanceof Error ? err.message : 'Unable to load hospital settings & content.');
     } finally {
@@ -381,13 +401,22 @@ export const AdminEnhancementPanels: React.FC<AdminEnhancementPanelsProps> = ({ 
     setJobSummary('');
   }
 
+  function resetGuideForm() {
+    setEditingGuideId(null);
+    setGuideTitle('');
+    setGuideFloorWing('');
+    setGuideDirections('');
+    setGuideVisitingHours('');
+    setGuideAccessNote('');
+    setGuideOrder(campusGuideEntries.length);
+  }
+
   const subTabs: Array<{ id: SubTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
-    { id: 'site_settings', label: 'Site Info & Stats', icon: Building2 },
-    { id: 'map', label: 'Floors & Map', icon: MapPin },
+    { id: 'site_settings', label: 'Site Information & Payment QR', icon: Building2 },
+    { id: 'map', label: 'Campus Guide & Map', icon: MapPin },
     { id: 'pricing', label: 'Cost Estimates', icon: DollarSign },
-    { id: 'insurance', label: 'Insurance', icon: ShieldCheck },
     { id: 'reviews', label: 'Reviews', icon: Star },
-    { id: 'prep_quality', label: 'Prep & Policies', icon: ClipboardCheck },
+    { id: 'prep_quality', label: 'Preparation & Policies', icon: ClipboardCheck },
     { id: 'events_media', label: 'Events & Media', icon: CalendarDays },
     { id: 'enquiries_careers', label: 'Enquiries & Careers', icon: Briefcase },
     { id: 'caregivers_audit', label: 'Caregivers & Audit', icon: ShieldAlert },
@@ -641,6 +670,115 @@ export const AdminEnhancementPanels: React.FC<AdminEnhancementPanelsProps> = ({ 
                     className={INPUT_CLASS}
                   />
                 </label>
+              </div>
+
+              <div className="space-y-4 rounded-xl border border-[#CBE6F5] bg-[#EBF5FB]/60 p-4 dark:border-slate-800 dark:bg-slate-800/40">
+                <div className="flex items-center gap-2">
+                  <QrCode className="h-4 w-4 text-[#0D9488]" />
+                  <div>
+                    <h4 className="text-sm font-bold text-[#04395E] dark:text-white">
+                      Hospital Bank Account &amp; QR Code Payment Settings
+                    </h4>
+                    <p className="text-[11px] text-[#4E6980] dark:text-slate-400">
+                      Displayed after every appointment booking so patients can pay by scanning the hospital bank QR code. If no custom QR image is uploaded, a scannable QR code is generated automatically from the UPI Identification below.
+                    </p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                  <label className="block space-y-1 text-xs">
+                    <span className="font-semibold text-[#04395E] dark:text-slate-200">Account Holder Name</span>
+                    <input
+                      type="text"
+                      value={siteForm.bank_account_name || ''}
+                      onChange={(e) => setSiteForm((p) => ({ ...p, bank_account_name: e.target.value }))}
+                      placeholder="LifePulse Hospital Care Account"
+                      className={INPUT_CLASS}
+                    />
+                  </label>
+                  <label className="block space-y-1 text-xs">
+                    <span className="font-semibold text-[#04395E] dark:text-slate-200">Bank Name</span>
+                    <input
+                      type="text"
+                      value={siteForm.bank_name || ''}
+                      onChange={(e) => setSiteForm((p) => ({ ...p, bank_name: e.target.value }))}
+                      placeholder="National Care Bank"
+                      className={INPUT_CLASS}
+                    />
+                  </label>
+                  <label className="block space-y-1 text-xs">
+                    <span className="font-semibold text-[#04395E] dark:text-slate-200">UPI Identification</span>
+                    <input
+                      type="text"
+                      value={siteForm.bank_upi_id || ''}
+                      onChange={(e) => setSiteForm((p) => ({ ...p, bank_upi_id: e.target.value }))}
+                      placeholder="lifepulsehospital@upi"
+                      className={INPUT_CLASS}
+                    />
+                  </label>
+                  <label className="block space-y-1 text-xs">
+                    <span className="font-semibold text-[#04395E] dark:text-slate-200">Bank Account Number</span>
+                    <input
+                      type="text"
+                      value={siteForm.bank_account_number || ''}
+                      onChange={(e) => setSiteForm((p) => ({ ...p, bank_account_number: e.target.value }))}
+                      placeholder="Enter official account number"
+                      className={INPUT_CLASS}
+                    />
+                  </label>
+                  <label className="block space-y-1 text-xs">
+                    <span className="font-semibold text-[#04395E] dark:text-slate-200">Branch / IFSC Code</span>
+                    <input
+                      type="text"
+                      value={siteForm.bank_ifsc_code || ''}
+                      onChange={(e) => setSiteForm((p) => ({ ...p, bank_ifsc_code: e.target.value }))}
+                      placeholder="Enter IFSC or routing code"
+                      className={INPUT_CLASS}
+                    />
+                  </label>
+                  <label className="block space-y-1 text-xs">
+                    <span className="font-semibold text-[#04395E] dark:text-slate-200">Upload Custom Bank QR Image (Optional)</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        if (file.size > 1_000_000) {
+                          onNotify('error', 'QR image file must be under 1 MB.');
+                          return;
+                        }
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          if (typeof reader.result === 'string') {
+                            setSiteForm((p) => ({ ...p, bank_qr_image_url: reader.result as string }));
+                          }
+                        };
+                        reader.readAsDataURL(file);
+                      }}
+                      className="w-full rounded-xl border border-[#CBE6F5] bg-white px-2.5 py-1.5 text-[11px] text-[#183247]"
+                    />
+                  </label>
+                </div>
+                {siteForm.bank_qr_image_url && (
+                  <div className="flex items-center gap-4 rounded-xl border border-[#CBE6F5] bg-white p-3">
+                    <img
+                      src={siteForm.bank_qr_image_url}
+                      alt="Uploaded hospital bank QR code preview"
+                      className="h-20 w-20 rounded-lg border border-[#CBE6F5] object-contain"
+                    />
+                    <div className="text-xs text-[#4E6980]">
+                      <p className="font-semibold text-[#04395E]">Custom QR code image active</p>
+                      <button
+                        type="button"
+                        onClick={() => setSiteForm((p) => ({ ...p, bank_qr_image_url: '' }))}
+                        className="mt-1 inline-flex items-center gap-1 rounded-lg border border-red-200 px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-50"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        Remove Image &amp; Use Auto-Generated QR
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </form>
           )}
@@ -1009,6 +1147,184 @@ export const AdminEnhancementPanels: React.FC<AdminEnhancementPanelsProps> = ({ 
                   )}
                 </div>
               </div>
+
+              {/* Head-Coordinator Campus Guide Entries */}
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const payload = {
+                      title: guideTitle.trim(),
+                      floor_wing: guideFloorWing.trim(),
+                      directions: guideDirections.trim(),
+                      visiting_hours: guideVisitingHours.trim(),
+                      accessibility_note: guideAccessNote.trim(),
+                      display_order: Number(guideOrder) || 0,
+                    };
+                    if (!payload.title || !payload.floor_wing || !payload.directions) {
+                      onNotify('error', 'Section title, floor or wing, and directions are required.');
+                      return;
+                    }
+                    void runMutation(
+                      () =>
+                        editingGuideId
+                          ? roleHospitalApi.adminUpdateCampusGuide(editingGuideId, payload)
+                          : roleHospitalApi.adminAddCampusGuide(payload),
+                      editingGuideId ? 'Campus guide entry updated.' : 'Campus guide entry added.'
+                    ).then((ok) => {
+                      if (ok) resetGuideForm();
+                    });
+                  }}
+                  className="space-y-3 rounded-2xl border border-[#CBE6F5] bg-white p-5 lg:col-span-4 dark:border-slate-800 dark:bg-slate-900"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold text-[#04395E] dark:text-white">
+                      {editingGuideId ? 'Edit Campus Guide Entry' : 'Add Campus Guide Detail'}
+                    </h3>
+                    {editingGuideId && (
+                      <button type="button" onClick={resetGuideForm} className="text-xs font-semibold text-[#075B8E]">
+                        Cancel
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-[#4E6980] dark:text-slate-400">
+                    Entries added here by the Head-Coordinator appear immediately on the public Campus Guide page for patients and visitors.
+                  </p>
+                  <label className="block space-y-1 text-xs">
+                    <span className="font-semibold text-[#04395E] dark:text-slate-200">Section / Facility Title</span>
+                    <input
+                      type="text"
+                      required
+                      value={guideTitle}
+                      onChange={(e) => setGuideTitle(e.target.value)}
+                      placeholder="Example: Main Reception & Outpatient Desk"
+                      className={INPUT_CLASS}
+                    />
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    <label className="col-span-2 block space-y-1 text-xs">
+                      <span className="font-semibold text-[#04395E] dark:text-slate-200">Floor / Wing</span>
+                      <input
+                        type="text"
+                        required
+                        value={guideFloorWing}
+                        onChange={(e) => setGuideFloorWing(e.target.value)}
+                        placeholder="Ground Floor, East Wing"
+                        className={INPUT_CLASS}
+                      />
+                    </label>
+                    <label className="block space-y-1 text-xs">
+                      <span className="font-semibold text-[#04395E] dark:text-slate-200">Order</span>
+                      <input
+                        type="number"
+                        value={guideOrder}
+                        onChange={(e) => setGuideOrder(Number(e.target.value))}
+                        className={INPUT_CLASS}
+                      />
+                    </label>
+                  </div>
+                  <label className="block space-y-1 text-xs">
+                    <span className="font-semibold text-[#04395E] dark:text-slate-200">Step-by-Step Directions</span>
+                    <textarea
+                      required
+                      rows={3}
+                      value={guideDirections}
+                      onChange={(e) => setGuideDirections(e.target.value)}
+                      placeholder="Describe landmarks, elevators, and hallway turns..."
+                      className={INPUT_CLASS}
+                    />
+                  </label>
+                  <label className="block space-y-1 text-xs">
+                    <span className="font-semibold text-[#04395E] dark:text-slate-200">Visiting Hours (Optional)</span>
+                    <input
+                      type="text"
+                      value={guideVisitingHours}
+                      onChange={(e) => setGuideVisitingHours(e.target.value)}
+                      placeholder="08:00 AM - 08:00 PM Daily"
+                      className={INPUT_CLASS}
+                    />
+                  </label>
+                  <label className="block space-y-1 text-xs">
+                    <span className="font-semibold text-[#04395E] dark:text-slate-200">Accessibility Note (Optional)</span>
+                    <input
+                      type="text"
+                      value={guideAccessNote}
+                      onChange={(e) => setGuideAccessNote(e.target.value)}
+                      placeholder="Wheelchair ramp & lift access available"
+                      className={INPUT_CLASS}
+                    />
+                  </label>
+                  <button type="submit" disabled={busy} className={`${BTN_PRIMARY} w-full`}>
+                    {editingGuideId ? <Save className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+                    {editingGuideId ? 'Update Campus Guide Entry' : 'Save Campus Guide Entry'}
+                  </button>
+                </form>
+
+                <div className="rounded-2xl border border-[#CBE6F5] bg-white p-5 lg:col-span-8 dark:border-slate-800 dark:bg-slate-900">
+                  <h3 className="mb-3 text-sm font-bold text-[#04395E] dark:text-white">
+                    Published Campus Guide Details ({campusGuideEntries.length})
+                  </h3>
+                  {campusGuideEntries.length === 0 ? (
+                    <EmptyHint text="No campus guide entries published yet. Use the form on the left to guide patients and visitors through the hospital." />
+                  ) : (
+                    <div className="max-h-[420px] space-y-2.5 overflow-y-auto pr-1 text-xs">
+                      {campusGuideEntries.map((entry) => (
+                        <div
+                          key={entry.guide_id}
+                          className="flex items-start justify-between gap-3 rounded-xl border border-[#CBE6F5] bg-[#EBF5FB]/70 p-3.5 dark:border-slate-800 dark:bg-slate-800/50"
+                        >
+                          <div className="space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-bold text-[#04395E] dark:text-white">{entry.title}</span>
+                              <span className="rounded-md bg-[#0D9488]/15 px-2 py-0.5 text-[11px] font-semibold text-[#0D9488]">
+                                {entry.floor_wing}
+                              </span>
+                              <span className="text-[11px] text-[#4E6980]">Order #{entry.display_order}</span>
+                            </div>
+                            <p className="text-[#183247] dark:text-slate-200">{entry.directions}</p>
+                            <div className="flex flex-wrap gap-3 text-[11px] text-[#4E6980] dark:text-slate-400">
+                              {entry.visiting_hours && <span>Hours: {entry.visiting_hours}</span>}
+                              {entry.accessibility_note && <span>Accessibility: {entry.accessibility_note}</span>}
+                            </div>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingGuideId(entry.guide_id);
+                                setGuideTitle(entry.title);
+                                setGuideFloorWing(entry.floor_wing);
+                                setGuideDirections(entry.directions);
+                                setGuideVisitingHours(entry.visiting_hours || '');
+                                setGuideAccessNote(entry.accessibility_note || '');
+                                setGuideOrder(entry.display_order || 0);
+                              }}
+                              className="rounded-lg border border-[#CBE6F5] bg-white p-1.5 text-[#075B8E] hover:bg-[#D5ECF7]"
+                              title="Edit campus guide entry"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() =>
+                                void runMutation(
+                                  () => roleHospitalApi.adminDeleteCampusGuide(entry.guide_id),
+                                  `Removed campus guide entry: ${entry.title}.`
+                                )
+                              }
+                              className="rounded-lg border border-red-200 p-1.5 text-red-700 hover:bg-red-50"
+                              title="Delete campus guide entry"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
           )}
 
@@ -1167,181 +1483,6 @@ export const AdminEnhancementPanels: React.FC<AdminEnhancementPanelsProps> = ({ 
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* 3. INSURANCE & ENQUIRIES */}
-          {subTab === 'insurance' && (
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const payload = {
-                    provider_name: insName,
-                    plan_types: insPlans,
-                    cashless_available: insCashless,
-                    claim_steps: insSteps,
-                    desk_phone: insPhone,
-                  };
-                  const promise = editingInsuranceId
-                    ? runMutation(
-                        () => roleHospitalApi.adminUpdateInsurance(editingInsuranceId, payload),
-                        `Updated insurer "${insName}".`
-                      )
-                    : runMutation(
-                        () => roleHospitalApi.adminAddInsurance(payload),
-                        `Added insurer "${insName}".`
-                      );
-                  void promise.then((ok) => {
-                    if (ok) resetInsuranceForm();
-                  });
-                }}
-                className="space-y-3 rounded-2xl border border-[#CBE6F5] bg-white p-5 lg:col-span-4 dark:border-slate-800 dark:bg-slate-900"
-              >
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-[#04395E] dark:text-white">
-                    {editingInsuranceId ? 'Edit Insurance Partner' : 'Add Insurance Partner'}
-                  </h3>
-                  {editingInsuranceId && (
-                    <button type="button" onClick={resetInsuranceForm} className="text-xs font-semibold text-[#075B8E] hover:underline">
-                      Cancel
-                    </button>
-                  )}
-                </div>
-                <input
-                  type="text"
-                  required
-                  value={insName}
-                  onChange={(e) => setInsName(e.target.value)}
-                  placeholder="Provider Name"
-                  className={INPUT_CLASS}
-                />
-                <input
-                  type="text"
-                  required
-                  value={insPlans}
-                  onChange={(e) => setInsPlans(e.target.value)}
-                  placeholder="Plan Types (e.g., Family Floater, Corporate)"
-                  className={INPUT_CLASS}
-                />
-                <input
-                  type="text"
-                  required
-                  value={insPhone}
-                  onChange={(e) => setInsPhone(e.target.value)}
-                  placeholder="TPA Desk Phone"
-                  className={INPUT_CLASS}
-                />
-                <textarea
-                  rows={2}
-                  required
-                  value={insSteps}
-                  onChange={(e) => setInsSteps(e.target.value)}
-                  placeholder="Claim steps summary..."
-                  className={INPUT_CLASS}
-                />
-                <label className="flex items-center gap-2 text-xs text-[#183247] dark:text-slate-200">
-                  <input
-                    type="checkbox"
-                    checked={insCashless}
-                    onChange={(e) => setInsCashless(e.target.checked)}
-                  />
-                  Cashless Pre-Authorization Available
-                </label>
-                <button type="submit" disabled={busy} className={`${BTN_PRIMARY} w-full`}>
-                  {editingInsuranceId ? <Save className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
-                  {editingInsuranceId ? 'Update Provider' : 'Add Provider'}
-                </button>
-              </form>
-
-              <div className="space-y-3 rounded-2xl border border-[#CBE6F5] bg-white p-5 lg:col-span-8 dark:border-slate-800 dark:bg-slate-900">
-                <h3 className="text-sm font-bold text-[#04395E] dark:text-white">
-                  Insurance Desk Partners ({insurers.length}) &amp; Verification Enquiries ({insEnquiries.length})
-                </h3>
-                {insurers.length === 0 ? (
-                  <EmptyHint text="No insurance partners added yet. Add accepted TPA/insurance providers on the left." />
-                ) : (
-                  <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
-                    {insurers.map((ins) => (
-                      <div
-                        key={ins.provider_id}
-                        className="flex items-start justify-between gap-2 rounded-xl border border-[#CBE6F5] bg-[#EBF5FB]/60 p-3 dark:border-slate-800 dark:bg-slate-800/50"
-                      >
-                        <div>
-                          <div className="font-semibold text-[#04395E] dark:text-white">{ins.provider_name}</div>
-                          <div className="text-[11px] text-[#4E6980] dark:text-slate-300">{ins.plan_types}</div>
-                          <div className="text-[11px] font-medium text-[#0D9488]">
-                            {ins.cashless_available ? 'Cashless Eligible' : 'Reimbursement Only'} · {ins.desk_phone}
-                          </div>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingInsuranceId(ins.provider_id);
-                              setInsName(ins.provider_name);
-                              setInsPlans(ins.plan_types || '');
-                              setInsSteps(ins.claim_steps || '');
-                              setInsPhone(ins.desk_phone || '');
-                              setInsCashless(Boolean(ins.cashless_available));
-                            }}
-                            className="rounded-lg border border-[#CBE6F5] bg-white p-1.5 text-[#075B8E] hover:bg-[#D5ECF7]"
-                            title="Edit insurer"
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void runMutation(
-                                () => roleHospitalApi.adminDeleteInsurance(ins.provider_id),
-                                `Removed insurer ${ins.provider_name}.`
-                              )
-                            }
-                            className="rounded-lg border border-red-200 p-1.5 text-red-700 hover:bg-red-50"
-                            title="Delete insurer"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                {insEnquiries.length > 0 && (
-                  <div className="space-y-2 border-t border-[#CBE6F5] pt-3 text-xs dark:border-slate-800">
-                    {insEnquiries.slice(0, 8).map((eq) => (
-                      <div
-                        key={String(eq.enquiry_id)}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#CBE6F5] p-3 dark:border-slate-800"
-                      >
-                        <div>
-                          <div className="font-semibold text-[#04395E] dark:text-white">
-                            {String(eq.applicant_name)} · {String(eq.provider_name || 'General Query')} ({String(eq.status)})
-                          </div>
-                          <div className="text-[11px] text-[#4E6980] dark:text-slate-300">{String(eq.message)}</div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void runMutation(
-                              () =>
-                                roleHospitalApi.adminUpdateInsuranceEnquiry(String(eq.enquiry_id), {
-                                  status: 'Desk Verified',
-                                  admin_notes: 'Reviewed by TPA Coordinator',
-                                }),
-                              `Marked enquiry ${String(eq.enquiry_id)} as Desk Verified.`
-                            )
-                          }
-                          className={BTN_PRIMARY}
-                        >
-                          Mark Verified
-                        </button>
                       </div>
                     ))}
                   </div>

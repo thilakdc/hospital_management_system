@@ -3,6 +3,10 @@ import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
+import {
+  buildLiveHospitalKnowledgeSnapshot,
+  matchBasicPatientFaq,
+} from './hospitalLiveKnowledge.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -318,6 +322,11 @@ const MAX_TTS_CACHE = 40;
 const TTS_TTL_MS = 10 * 60 * 1000;
 const ttsAudioCache = new Map<string, TtsCacheEntry>();
 
+export function clearClinicalAiNarrativeCache(): void {
+  narrativeCache.clear();
+  ttsAudioCache.clear();
+}
+
 export function hasConfiguredGeminiKey(): boolean {
   const key = (process.env.GEMINI_API_KEY || '').trim();
   return Boolean(key) && !key.startsWith('MY_');
@@ -384,6 +393,9 @@ export function normalizeSpokenOrTypedText(raw: string): string {
     [/\bparacetmol\b|\bparacetomal\b|\bparacetemol\b|\bparacitamol\b/g, 'paracetamol'],
     [/\bacetaminofen\b/g, 'acetaminophen'],
     [/\bibuprofin\b|\bibuprufen\b|\bibuprophen\b/g, 'ibuprofen'],
+    [/\bsudenly\b|\bsuddenlly\b|\bsuden\b|\bsuddnly\b/g, 'suddenly'],
+    [/\bgradualy\b|\bgraduallyy\b|\bgraduelly\b/g, 'gradually'],
+    [/\bdirently\b|\bdrectly\b|\bdirecty\b/g, 'directly'],
     [/\bfeaver\b|\bfevr\b|\bfiver\b/g, 'fever'],
     [/\bcoff\b|\bcaugh\b|\bkough\b/g, 'cough'],
     [/\bpane\b/g, 'pain'],
@@ -697,10 +709,10 @@ function analyzeConversationHistory(
     !GOODBYE_PATTERNS.some((re) => re.test(norm)) &&
     !GREETING_PATTERNS.some((re) => re.test(norm)) &&
     !/^(what is the capital|who invented|who is the|calculate|what is \d+)\b/.test(norm) &&
-    (/^(yes|no|nope|yeah|yep|none|neither|nothing|not really|normal|healthy|adult|child|kid|me|myself|my \w+|i have|i am|i'm|i take|taking|no allergies|no medications|no conditions|no existing|since |for |about |\d+|mild|moderate|severe|both|sometimes|always|never|daily|weekly|getting )/.test(
+    (/^(yes|no|nope|yeah|yep|none|neither|nothing|not really|normal|healthy|adult|child|kid|me|myself|my \w+|i have|i am|i'm|i take|taking|no allergies|no medications|no conditions|no existing|since |for |about |\d+|mild|moderate|severe|both|sometimes|always|never|daily|weekly|getting |sudden|suddenly|gradual|gradually|slow|slowly|direct|directly|abrupt|abruptly|all at once|all of a sudden|over time|today|yesterday|tonight|this morning|last night|last week|just now|right now|a few|couple|sharp|dull|throbbing|burning|stabbing|aching|constant|intermittent|on and off|comes and goes|left|right|front|back|top|whole)/.test(
       norm
     ) ||
-      norm.split(/\s+/).length <= 10);
+      norm.split(/\s+/).length <= 12);
 
   const formattedTranscript = turns
     .slice(-16)
@@ -850,9 +862,14 @@ function buildContextAcknowledgment(
           `Thank you for answering my previous question ("${analysis.lastAssistantQuestion.slice(0, 120)}"). Taking "${currentQuery.trim().slice(0, 120)}" into account alongside your earlier question is important for safe guidance — please double-check any drug interactions or condition-specific risks with your doctor.`
         );
       }
-    } else if (/how long|duration|when did|started|symptom|worse|better|adult or child|who is this/.test(qLower)) {
+    } else if (/gradual|sudden|onset|how long|duration|when did|started|symptom|worse|better|adult or child|who is this/.test(qLower)) {
+      const onsetNote = /\b(sudden|suddenly|abrupt|abruptly|directly|all at once|all of a sudden)\b/.test(norm)
+        ? ` — noted as sudden onset${memory.activeTopic ? ` for your ${memory.activeTopic}` : ''}. Because sudden onset can sometimes need closer medical attention if severe or worsening, I've tailored the guidance below directly to that.`
+        : /\b(gradual|gradually|slow|slowly|over time|built up)\b/.test(norm)
+          ? ` — noted as gradual onset${memory.activeTopic ? ` for your ${memory.activeTopic}` : ''}. I've updated the guidance below directly for this pattern.`
+          : `, I've updated the guidance below for ${memory.activeTopic || 'your current symptoms'}.`;
       parts.push(
-        `Connecting your reply ("${currentQuery.trim().slice(0, 120)}") to my previous question ("${analysis.lastAssistantQuestion.slice(0, 120)}"), I've updated the context below.`
+        `Thank you for answering my previous question ("${analysis.lastAssistantQuestion.slice(0, 120)}") with "${currentQuery.trim().slice(0, 120)}"${onsetNote}`
       );
     } else {
       parts.push(
@@ -913,7 +930,7 @@ export function classifyIntent(params: {
     const lastAiAskedQuestion = Boolean(lastAssistantMsg && /\?/.test(lastAssistantMsg.text));
 
     const isShortFollowUpAnswer =
-      /^(yes|no|nope|yeah|yep|not really|none|neither|it is |it's |mine is |the pain is |mild|moderate|severe|very severe|since |for |about |started |around |maybe |getting |worse|better|still |only |just |no other|nothing else|no fever|no vomiting|no allergies|no medications|no conditions|\d+(\s*\/\s*10|\s+out of\s+10)?(\s+pain)?)/.test(
+      /^(yes|no|nope|yeah|yep|not really|none|neither|it is |it's |mine is |the pain is |mild|moderate|severe|very severe|since |for |about |started |around |maybe |getting |worse|better|still |only |just |no other|nothing else|no fever|no vomiting|no allergies|no medications|no conditions|sudden|suddenly|gradual|gradually|slow|slowly|direct|directly|abrupt|abruptly|all at once|all of a sudden|over time|today|yesterday|tonight|this morning|last night|last week|just now|right now|a few|couple|sharp|dull|throbbing|burning|stabbing|aching|constant|continuous|intermittent|on and off|comes and goes|left|right|both|front|back|top|whole|\d+(\s*\/\s*10|\s+out of\s+10)?(\s+pain)?)/.test(
         norm
       ) ||
       /^(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+(hour|hours|day|days|week|weeks|month|months)\b/.test(
@@ -923,14 +940,20 @@ export function classifyIntent(params: {
         norm
       ) ||
       (lastAiAskedQuestion &&
-        /\b(i have|i take|i am taking|for myself|for my |adult|child|no known|allergic to|diabetes|hypertension|asthma|thyroid|liver|kidney|pregnant|blood thinner)\b/.test(
+        /\b(sudden|suddenly|gradual|gradually|slow|slowly|direct|directly|abrupt|abruptly|all at once|all of a sudden|over time|yesterday|today|this morning|last night|just now|right now|mild|moderate|severe|i have|i take|i am taking|for myself|for my |adult|child|no known|allergic to|diabetes|hypertension|asthma|thyroid|liver|kidney|pregnant|blood thinner)\b/.test(
           norm
         ));
 
     const hasNewFullTopic =
-      /^(what is the capital|who invented|who is the|calculate|what is \d+|hi|hello|bye)/.test(norm);
+      /^(what is the capital|who invented|who is the|calculate|what is \d+|hi|hello|bye|visiting hours?|how to pay|qr code|download|family doctor|campus guide|where is )/.test(norm);
 
-    if (isShortFollowUpAnswer && !hasNewFullTopic) {
+    const isDirectShortReplyToAgentQuestion =
+      lastAiAskedQuestion &&
+      !hasNewFullTopic &&
+      norm.split(/\s+/).length <= 8 &&
+      !/\b(what|where|when|who|why|how)\b.*\?/.test(norm);
+
+    if ((isShortFollowUpAnswer || isDirectShortReplyToAgentQuestion) && !hasNewFullTopic) {
       return 'Follow-up question';
     }
   }
@@ -1297,6 +1320,12 @@ export function mergeConversationMemory(params: {
         if (askedQ && !base.questionsAsked.includes(askedQ.slice(0, 120))) {
           base.questionsAsked.push(askedQ.slice(0, 120));
         }
+        if (/when did it start|gradually or suddenly|how long/i.test(turn.text) && !base.questionsAsked.includes('duration')) {
+          base.questionsAsked.push('duration');
+        }
+        if (/how severe|severity|mild, moderate, or severe|red[- ]flag/i.test(turn.text) && !base.questionsAsked.includes('severity_red_flags')) {
+          base.questionsAsked.push('severity_red_flags');
+        }
         if (/existing.*condition|daily medication|other medicine/i.test(turn.text) && !base.questionsAsked.includes('conditions_meds')) {
           base.questionsAsked.push('conditions_meds');
         }
@@ -1335,7 +1364,29 @@ export function mergeConversationMemory(params: {
   }
 
   const dur = extractDurationFromText(norm);
-  if (dur) base.duration = dur;
+  const onsetMatch = norm.match(/\b(suddenly|sudden|abruptly|abrupt|directly|all at once|all of a sudden|gradually|gradual|slowly|slow|over time|built up)\b/);
+  const onsetLabel = onsetMatch
+    ? /\b(sudden|suddenly|abrupt|abruptly|directly|all at once|all of a sudden)\b/.test(onsetMatch[1])
+      ? 'sudden onset'
+      : 'gradual onset'
+    : null;
+
+  if (dur && onsetLabel) {
+    base.duration = `${dur} (${onsetLabel})`;
+  } else if (dur) {
+    if (base.duration && /onset/.test(base.duration) && !dur.includes('onset')) {
+      const existingOnset = base.duration.match(/(sudden onset|gradual onset)/)?.[1];
+      base.duration = existingOnset ? `${dur} (${existingOnset})` : dur;
+    } else {
+      base.duration = dur;
+    }
+  } else if (onsetLabel) {
+    if (base.duration && !base.duration.includes(onsetLabel)) {
+      base.duration = `${base.duration} (${onsetLabel})`;
+    } else if (!base.duration) {
+      base.duration = onsetLabel;
+    }
+  }
 
   const sev = extractSeverityFromText(norm);
   if (sev) base.severity = sev;
@@ -3147,6 +3198,45 @@ Rules:
     };
   }
 
+  // Live real-time SQLite hospital snapshot — updates immediately as Head-Coordinator edits data
+  const liveSnapshot = buildLiveHospitalKnowledgeSnapshot(db);
+
+  // =========================================================================
+  // FAST PATH 0: Live Hospital & Basic Patient Questions (Hours, Booking,
+  // QR Bank Payment, PDF Downloads, Family Doctor, Campus Guide, Queue, Costs)
+  // Skip when the user is directly answering a clinical follow-up question asked by the agent!
+  // =========================================================================
+  const isAnsweringClinicalAgentQuestion =
+    intent === 'Follow-up question' &&
+    historyAnalysis.isAnsweringLastQuestion &&
+    updatedMemory.symptoms.length > 0 &&
+    !/\b(visiting hours?|qr code|how to pay|bank account|download|pdf|family doctor|campus guide|where is)\b/.test(
+      normalizeSpokenOrTypedText(query)
+    );
+
+  if (criticalRedFlags.length === 0 && !isAnsweringClinicalAgentQuestion) {
+    const faqMatch = matchBasicPatientFaq(query, liveSnapshot);
+    if (faqMatch) {
+      return {
+        reply: faqMatch.reply,
+        detected_intent: faqMatch.intent,
+        voice_emotion: 'normal',
+        show_clinical_details: false,
+        updated_memory: updatedMemory,
+        urgency_hint: 'Routine',
+        risk_score_pct: 0,
+        critical_red_flags: [],
+        matched_conditions: [],
+        trained_dataset_insights: [],
+        recommended_department: null,
+        recommended_doctors: [],
+        model_summary: modelSummary,
+        powered_by: 'trained-clinical-model',
+        disclaimer: '',
+      };
+    }
+  }
+
   // =========================================================================
   // FAST PATH 1: Non-clinical conversational & general knowledge intents
   // NEVER activate medical diagnosis scoring or doctor tables for these!
@@ -3162,9 +3252,11 @@ Rules:
 
     if (!reply && intent === 'General knowledge' && hasConfiguredGeminiKey()) {
       try {
-        const prompt = `You are a helpful, friendly, intelligent assistant.
+        const prompt = `You are a helpful, friendly, intelligent healthcare assistant for ${liveSnapshot.hospital_name}.
+${liveSnapshot.prompt_context}
+
 ${historyAnalysis.formattedTranscript ? `FULL CONVERSATION SO FAR:\n${historyAnalysis.formattedTranscript}\n\n` : ''}${historyAnalysis.structuredSummary ? `CONVERSATION ANALYSIS:\n${historyAnalysis.structuredSummary}\n\n` : ''}User question: "${query}"
-Analyze any previously asked questions and previous answers above before replying. Answer accurately, clearly, and concisely in plain English (1-3 sentences). Do NOT add medical disclaimers, doctor names, or clinical advice because this is a general knowledge question. If you are uncertain of an exact fact, say so honestly.`;
+Analyze any previously asked questions and previous answers above before replying. Use the live hospital snapshot above whenever the question touches hospital details, services, hours, doctors, payments, campus directions, family doctor features, or documents. Answer accurately, clearly, and concisely in plain English (1-3 sentences). If you are uncertain of an exact fact, say so honestly.`;
         const aiRes = await Promise.race([
           geminiClient.models.generateContent({
             model: 'gemini-4-hydrogen',
@@ -3838,6 +3930,8 @@ Analyze any previously asked questions and previous answers above before replyin
     if (!reply && !isSyntheticOrCodeTopic && hasConfiguredGeminiKey()) {
       try {
         const prompt = `You are LifePulse, a compassionate, medically responsible healthcare AI assistant.
+${liveSnapshot.prompt_context}
+
 Detected intent: ${intent}
 Detected emotional tone (for empathetic tone only—never treat as diagnosis): ${voiceEmotion} (${voiceProfile.label})
 ${historyAnalysis.formattedTranscript ? `FULL CONVERSATION HISTORY:\n${historyAnalysis.formattedTranscript}\n\n` : ''}${historyAnalysis.structuredSummary ? `CONVERSATION ANALYSIS (review prior questions AND previous answers):\n${historyAnalysis.structuredSummary}\n\n` : ''}User message: "${query}"
@@ -4016,7 +4110,19 @@ Strict Rules:
               ? 'shortness of breath, chest pain, or severe fatigue'
               : 'fever, shortness of breath, dizziness, or other new symptoms';
 
-      const followUpReply = `Thank you—knowing it has been going on ${updatedMemory.duration || 'recently'} helps. How severe is the ${symptomLabel} right now (mild, moderate, or severe), and are you having any ${redFlagExample}?`;
+      const durText = updatedMemory.duration || '';
+      const onsetLead =
+        durText === 'sudden onset'
+          ? `Thank you for answering — knowing your ${symptomLabel} came on suddenly is very important. Because sudden-onset symptoms can occasionally need prompt medical evaluation if severe or worsening, let's check one quick thing:`
+          : durText === 'gradual onset'
+            ? `Thank you for answering — knowing your ${symptomLabel} came on gradually helps narrow things down.`
+            : /sudden onset/.test(durText)
+              ? `Thank you for sharing that your ${symptomLabel} started ${durText.replace(/\s*\(sudden onset\)/, '')} with a sudden onset.`
+              : /gradual onset/.test(durText)
+                ? `Thank you for sharing that your ${symptomLabel} started ${durText.replace(/\s*\(gradual onset\)/, '')} and developed gradually.`
+                : `Thank you—knowing it has been going on ${durText || 'recently'} helps.`;
+
+      const followUpReply = `${onsetLead} How severe is the ${symptomLabel} right now (mild, moderate, or severe), and are you having any ${redFlagExample}?`;
       return {
         reply: followUpReply,
         detected_intent: intent,
@@ -4317,7 +4423,7 @@ Format your response clearly in plain, warm English with these concise sections:
 5. Emergency warning signs: Clear red-flag signs where they should call 112 / 108 or go to the ER immediately.
 
 CRITICAL RULES:
-- Directly analyze and integrate the user's previous questions AND your previous answers — never treat a follow-up turn as an isolated first message.
+- Directly analyze and integrate the user's previous questions AND your previous answers — especially the exact question you just asked${historyAnalysis.lastAssistantQuestion ? ` ("${historyAnalysis.lastAssistantQuestion}")` : ''}. Never jump to a new topic when the patient answers your question (for example, if you asked whether symptoms started gradually or suddenly and they answer "suddenly" or "directly", stay on those exact symptoms and incorporate that sudden onset into your reasoning and urgency advice).
 - NEVER write any doctor's name in your text sentences (all doctor names are shown ONLY in the UI table below).
 - NEVER repeat questions the patient already answered in the conversation.
 - NEVER mention internal risk percentages, confidence numbers, or database/model details.
@@ -4470,8 +4576,46 @@ CRITICAL RULES:
 }
 
 // ---------------------------------------------------------------------------
-// Module 4: Emotionally Intelligent Voice Synthesis (Female / Male + Emotion)
+// Module 4: High-Quality Emotionally Intelligent Voice Synthesis
+// Uses v1beta Interactions API with gemini-3.8-flash-lite-tts (24kHz WAV)
 // ---------------------------------------------------------------------------
+function prepareCleanSpokenText(rawText: string, maxChars = 1400): string {
+  let s = rawText
+    .replace(/https?:\/\/\S+/g, '') // drop raw URLs
+    .replace(/```[\s\S]*?```/g, '') // drop code blocks
+    .replace(/`([^`]+)`/g, '$1') // unwrap inline code
+    .replace(/\*\*([^*]+)\*\*/g, '$1') // strip bold markdown
+    .replace(/\*([^*]+)\*/g, '$1') // strip italic markdown
+    .replace(/^#{1,6}\s+/gm, '') // strip headings
+    .replace(/^\s*[-*•]\s+/gm, '') // strip bullet markers
+    .replace(/^\s*\d+\.\s+/gm, (m) => `${m.trim()} `)
+    .replace(/\|/g, ', ')
+    .replace(/\n{2,}/g, '. ')
+    .replace(/\n/g, '. ')
+    .replace(/\s*\.\s*\./g, '.')
+    // Expand common healthcare & portal abbreviations for natural speech flow
+    .replace(/\bDr\.\s*/g, 'Doctor ')
+    .replace(/\bDept\.\s*/g, 'Department ')
+    .replace(/\bmin\b/gi, 'minutes')
+    .replace(/\bhrs\b/gi, 'hours')
+    .replace(/\bSpO2\b/gi, 'oxygen saturation')
+    .replace(/\bBP\b/g, 'blood pressure')
+    .replace(/\bOPD\b/g, 'O P D')
+    .replace(/\bICU\b/g, 'I C U')
+    .replace(/\bIFSC\b/g, 'I F S C')
+    .replace(/\bUPI\b/g, 'U P I')
+    .replace(/\bPDF\b/g, 'P D F')
+    .replace(/\bQR\b/g, 'Q R')
+    .replace(/\bID\b/g, 'I D')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (s.length <= maxChars) return s;
+  const slice = s.slice(0, maxChars);
+  const lastPeriod = Math.max(slice.lastIndexOf('. '), slice.lastIndexOf('? '), slice.lastIndexOf('! '));
+  return (lastPeriod > maxChars * 0.55 ? slice.slice(0, lastPeriod + 1) : slice).trim();
+}
+
 export async function synthesizeEnglishVoice(
   text: string,
   voiceGender: AiVoiceGender = 'female',
@@ -4504,9 +4648,9 @@ export async function synthesizeEnglishVoice(
     throw err;
   }
 
-  // Clean whitespace and cap length cleanly for spoken delivery
-  const spokenText = text.replace(/\n{2,}/g, '. ').replace(/\s+/g, ' ').trim().slice(0, 1400);
-  const ttsKey = `${normalizedGender}:${normalizedEmotion}:${spokenText}`;
+  // Preprocess markdown, symbols & abbreviations cleanly and trim at sentence boundary
+  const spokenText = prepareCleanSpokenText(text, 1400);
+  const ttsKey = `v2:${normalizedGender}:${normalizedEmotion}:${spokenText}`;
   const cachedTts = ttsAudioCache.get(ttsKey);
   if (cachedTts && cachedTts.expiresAt > Date.now()) {
     return {
@@ -4519,40 +4663,65 @@ export async function synthesizeEnglishVoice(
     };
   }
 
-  const voiceName = normalizedGender === 'male' ? 'Fenrir' : 'Kore';
+  // Kore (warm, clear female) and Puck (natural, articulate male)
+  const voiceName = normalizedGender === 'male' ? 'Puck' : 'Kore';
 
-  const response = await ttsAi.models.generateContent({
-    model: 'gemini-3.8-flash-lite-tts',
-    contents: [
-      {
-        role: 'user',
-        parts: [
-          {
-            text: spokenText,
-            speechMetadata: {
-              style: profile.ttsStyle,
+  let base64Audio: string | undefined;
+
+  // Primary: v1beta Interactions API with gemini-3.8-flash-lite-tts (unary returns complete 24kHz WAV)
+  try {
+    const interaction = await ttsAi.interactions.create({
+      model: 'gemini-3.8-flash-lite-tts',
+      input: [
+        {
+          type: 'text',
+          text: spokenText,
+          annotations: [
+            {
+              type: 'speech_metadata',
+              style: `${profile.ttsStyle}, studio-clean warm healthcare concierge narration, crisp natural pacing, smooth pauses between sentences`,
             },
+          ],
+        },
+      ],
+      response_format: { type: 'audio' },
+      generation_config: {
+        speech_config: [
+          {
+            language: 'en-US',
+            voice: voiceName,
           },
         ],
       },
-    ],
-    config: {
-      responseModalities: ['AUDIO'],
-      speechConfig: {
-        voiceConfig: {
-          prebuiltVoiceConfig: { voiceName },
-        },
-      },
-    },
-  });
-
-  const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
-  if (!base64Audio) {
-    const err = new Error('Voice synthesis returned empty audio.') as Error & { status?: number };
-    err.status = 502;
+      store: false,
+    });
+    base64Audio = interaction.output_audio?.data;
+  } catch (interactionErr) {
+    // Throw so route cleanly handles quota/availability or delegates to tuned browser neural voice
+    const err = (interactionErr instanceof Error ? interactionErr : new Error(String(interactionErr))) as Error & {
+      status?: number;
+      voiceProfile?: { rate: number; pitchOffset: number; label: string };
+      emotion?: VoiceEmotionStyle;
+    };
+    err.status = err.status || (/429|quota|RESOURCE_EXHAUSTED/i.test(err.message) ? 429 : 502);
+    err.voiceProfile = profile;
+    err.emotion = normalizedEmotion;
     throw err;
   }
 
+  if (!base64Audio) {
+    const err = new Error('Voice synthesis returned empty audio.') as Error & {
+      status?: number;
+      voiceProfile?: { rate: number; pitchOffset: number; label: string };
+      emotion?: VoiceEmotionStyle;
+    };
+    err.status = 502;
+    err.voiceProfile = profile;
+    err.emotion = normalizedEmotion;
+    throw err;
+  }
+
+  // Unary gemini-3.8-flash-lite-tts already includes a 44-byte RIFF WAV header (24kHz mono 16-bit)
   const entry: TtsCacheEntry = {
     audioBase64: base64Audio,
     mimeType: 'audio/wav',

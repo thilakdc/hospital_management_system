@@ -1158,7 +1158,7 @@ export const ContactAndCareersSection: React.FC<{ departments: PublicDepartmentS
               aria-label="Enquiry type"
               className="rounded-xl border border-sky-200 bg-[#EBF5FB] px-3 py-2 text-xs font-semibold text-[#04395E]"
             >
-              {['General', 'Department', 'Appointment', 'Insurance', 'Feedback', 'Grievance'].map((opt) => (
+              {['General', 'Department', 'Appointment', 'Feedback', 'Grievance'].map((opt) => (
                 <option key={opt} value={opt}>
                   {opt} Enquiry
                 </option>

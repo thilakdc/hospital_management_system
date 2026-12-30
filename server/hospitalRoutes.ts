@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Express, NextFunction, Request, Response } from 'express';
 import {
+  clearClinicalAiNarrativeCache,
   loadTrainedClinicalArtifact,
   runClinicalTriageAgent,
   synthesizeEnglishVoice,
@@ -11,7 +12,13 @@ import {
   type SymptomProfileInput,
   type VoiceEmotionStyle,
 } from './clinicalAiEngine.ts';
+import {
+  buildLiveHospitalKnowledgeSnapshot,
+  getLastKnowledgeSyncAt,
+  markLiveKnowledgeSynced,
+} from './hospitalLiveKnowledge.ts';
 import { registerHospitalEnhancementRoutes } from './hospitalEnhancementRoutes.ts';
+import { registerFeatureEnhancementRoutes } from './featureEnhancementRoutes.ts';
 
 export type UserRole = 'patient' | 'doctor' | 'admin';
 
@@ -462,7 +469,8 @@ export function initializeAndRegisterHospitalRoutes(
     ).run();
   }
 
-  // Seed Dr. Shashi Kiran (DOC-609), Dr. Vineeth (DOC-610), and Head-Coordinator (DOC-611)
+  // Ensure ONLY Head-Coordinator (DOC-611 / thilakdc.ad25@bmsce.ac.in) is auto-provisioned at startup.
+  // Never re-seed deleted sample doctors or patients; newly invited/registered accounts persist normally.
   const activeDoctorsSeed: Array<{
     doctorId: string;
     userId: string;
@@ -480,40 +488,6 @@ export function initializeAndRegisterHospitalRoutes(
     langs: string;
     bio: string;
   }> = [
-    {
-      doctorId: 'DOC-609',
-      userId: 'USR-DOC-609',
-      fullName: 'Dr. Shashi Kiran',
-      email: 'shashikiran.gen.lifepulse@gmail.com',
-      specialty: 'General Medicine & Infectious Diseases',
-      deptId: 'DEPT-GEN',
-      exp: 12,
-      fee: 110,
-      avgMin: 14,
-      phone: '+91-98450-10609',
-      status: 'Available',
-      address: 'Wing A, Floor 1, Suite 104 — General Medicine & Fever Clinic',
-      qual: 'MD Internal Medicine',
-      langs: 'English, Kannada, Hindi, Telugu',
-      bio: 'Senior internal medicine physician focused on viral fevers, dengue/typhoid evaluation, respiratory infections, and adult preventive care.',
-    },
-    {
-      doctorId: 'DOC-610',
-      userId: 'USR-DOC-610',
-      fullName: 'Dr. Vineeth',
-      email: 'vineeth.ortho.lifepulse@gmail.com',
-      specialty: 'Orthopedics, Spine & Sports Medicine',
-      deptId: 'DEPT-ORT',
-      exp: 10,
-      fee: 135,
-      avgMin: 15,
-      phone: '+91-98450-10610',
-      status: 'Available',
-      address: 'Wing B, Floor 2, Suite 212 — Orthopedics & Joint Rehabilitation',
-      qual: 'MS Orthopedics, DNB',
-      langs: 'English, Kannada, Hindi',
-      bio: 'Orthopedic and spine specialist treating sciatica, sports ligament injuries, joint arthritis, and fracture rehabilitation.',
-    },
     {
       doctorId: 'DOC-611',
       userId: 'USR-THILAK',
@@ -533,7 +507,6 @@ export function initializeAndRegisterHospitalRoutes(
     },
   ];
 
-  let docDefaultPassHash: string | null = null;
   for (const d of activeDoctorsSeed) {
     const existingDoc = db.prepare('SELECT doctor_id FROM Doctors WHERE doctor_id = ?').get(d.doctorId);
     if (!existingDoc) {
@@ -569,90 +542,9 @@ export function initializeAndRegisterHospitalRoutes(
          WHERE doctor_id = ?`
       ).run(d.userId, d.email, d.doctorId);
     }
-    const existingDocUser = db.prepare('SELECT user_id FROM Users WHERE user_id = ? OR lower(email) = ?').get(d.userId, d.email.toLowerCase());
-    if (!existingDocUser) {
-      if (!docDefaultPassHash) {
-        docDefaultPassHash = hashPassword('LifePulse@Doc2026');
-      }
-      db.prepare(
-        `INSERT OR IGNORE INTO Users (user_id, email, password_hash, full_name, allowed_roles, patient_id, doctor_id, is_active, created_at)
-         VALUES (?, ?, ?, ?, ?, NULL, ?, 1, ?)`
-      ).run(d.userId, d.email, docDefaultPassHash, d.fullName, JSON.stringify(['doctor']), d.doctorId, isoNow(-45));
-    }
-  }
-
-  for (const d of activeDoctorsSeed) {
     const meta = doctorMetaMap[d.doctorId];
     if (meta) {
       updateDocMeta.run(DOCTOR_PHOTOS[d.doctorId], meta.exp, meta.fee, meta.address, meta.qual, meta.langs, meta.bio, d.doctorId);
-    }
-  }
-
-  // Purge all other doctors and their dependent rows so only Dr. Shashi Kiran (DOC-609), Dr. Vineeth (DOC-610), and Head-Coordinator (DOC-611) remain
-  const staleDocsCount = (
-    db.prepare("SELECT COUNT(*) AS c FROM Doctors WHERE doctor_id NOT IN ('DOC-609', 'DOC-610', 'DOC-611')").get() as { c: number }
-  ).c;
-  const staleDocUsersCount = (
-    db
-      .prepare("SELECT COUNT(*) AS c FROM Users WHERE doctor_id IS NOT NULL AND doctor_id NOT IN ('DOC-609', 'DOC-610', 'DOC-611')")
-      .get() as { c: number }
-  ).c;
-
-  if (staleDocsCount > 0 || staleDocUsersCount > 0) {
-    db.exec('BEGIN IMMEDIATE');
-    try {
-      db.prepare("DELETE FROM DoctorInvitations WHERE doctor_id IS NOT NULL AND doctor_id NOT IN ('DOC-609', 'DOC-610', 'DOC-611')").run();
-      db.prepare("DELETE FROM DoctorAvailability WHERE doctor_id NOT IN ('DOC-609', 'DOC-610', 'DOC-611')").run();
-      db.prepare("DELETE FROM Notifications WHERE target_doctor_id IS NOT NULL AND target_doctor_id NOT IN ('DOC-609', 'DOC-610', 'DOC-611')").run();
-      db.prepare("DELETE FROM MedicalRecords WHERE doctor_id NOT IN ('DOC-609', 'DOC-610', 'DOC-611')").run();
-      db.prepare("DELETE FROM PatientVisits WHERE doctor_id IS NOT NULL AND doctor_id NOT IN ('DOC-609', 'DOC-610', 'DOC-611')").run();
-      db.prepare("DELETE FROM StaffSchedules WHERE staff_role = 'Doctor' AND staff_id NOT IN ('DOC-609', 'DOC-610', 'DOC-611')").run();
-      db.prepare("DELETE FROM EmergencyRequests WHERE doctor_id IS NOT NULL AND doctor_id NOT IN ('DOC-609', 'DOC-610', 'DOC-611')").run();
-      db.prepare("UPDATE EmergencyRecords SET assigned_doctor_id = 'DOC-609' WHERE assigned_doctor_id IS NOT NULL AND assigned_doctor_id NOT IN ('DOC-609', 'DOC-610', 'DOC-611')").run();
-      db.prepare("UPDATE QueueTokens SET doctor_id = NULL WHERE doctor_id IS NOT NULL AND doctor_id NOT IN ('DOC-609', 'DOC-610', 'DOC-611')").run();
-      db.prepare("DELETE FROM Appointments WHERE doctor_id NOT IN ('DOC-609', 'DOC-610', 'DOC-611')").run();
-      db.prepare(
-        "DELETE FROM DoctorInvitations WHERE user_id IN (SELECT user_id FROM Users WHERE doctor_id IS NOT NULL AND doctor_id NOT IN ('DOC-609', 'DOC-610', 'DOC-611') AND user_id != 'USR-THILAK')"
-      ).run();
-      db.prepare(
-        "DELETE FROM Users WHERE doctor_id IS NOT NULL AND doctor_id NOT IN ('DOC-609', 'DOC-610', 'DOC-611') AND user_id != 'USR-THILAK'"
-      ).run();
-      db.prepare("DELETE FROM Doctors WHERE doctor_id NOT IN ('DOC-609', 'DOC-610', 'DOC-611')").run();
-      db.exec('COMMIT');
-    } catch (err) {
-      db.exec('ROLLBACK');
-      throw err;
-    }
-  }
-
-  // Ensure initial sample patients for Shashi Kiran & Vineeth exist cleanly
-  const extraPatientsSeed: Array<[string, string, number, string, string, string, string, string, string, string, string, string]> = [
-    ['PAT-2026-1025', 'Pranav Joshi', 33, 'Male', 'pranav.joshi@example.com', '+91-98100-21025', 'B+', 'Viral fever & body ache (3 days)', 'Normal', 'DEPT-GEN', 'Waiting', isoNow(-14)],
-    ['PAT-2026-1026', 'Swathi Deshpande', 44, 'Female', 'swathi.deshpande@example.com', '+91-98100-21026', 'A+', 'Lower back stiffness & mild sciatica', 'Normal', 'DEPT-ORT', 'Waiting', isoNow(-11)],
-  ];
-  for (const p of extraPatientsSeed) {
-    db.prepare(
-      `INSERT OR IGNORE INTO Patients (patient_id, full_name, age, gender, email, phone, blood_group, medical_history, triage_level, department_id, status, check_in_time)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run(...p);
-  }
-
-  const shashiApptExists = db.prepare("SELECT appointment_id FROM Appointments WHERE appointment_id = 'APT-609'").get();
-  if (!shashiApptExists) {
-    const tomorrow = todayDate(1);
-    const newDocAppts: Array<[string, string, string, string, string, string, string, string, string, string, string, string, number]> = [
-      ['APT-609', 'PAT-2026-1025', 'DOC-609', 'DEPT-GEN', tomorrow, '10:30', 'Normal', 'Normal', 'Persistent viral fever and fatigue', 'General medicine consultation', 'Pending', 'GEN-209', 14],
-      ['APT-610', 'PAT-2026-1026', 'DOC-610', 'DEPT-ORT', tomorrow, '11:00', 'Normal', 'Normal', 'Lower back pain radiating to leg', 'Orthopedics & spine evaluation', 'Pending', 'ORT-210', 15],
-    ];
-    for (const a of newDocAppts) {
-      db.prepare(
-        `INSERT OR IGNORE INTO Appointments (appointment_id, patient_id, doctor_id, department_id, appointment_date, time_slot, appointment_type, priority_level, symptoms, reason, status, queue_number, estimated_wait_minutes, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).run(...a, isoNow(-18));
-      db.prepare(
-        `INSERT OR IGNORE INTO QueueTokens (token_id, token_number, patient_id, department_id, doctor_id, priority_rank, priority_label, status, estimated_wait_minutes, issued_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).run(`TOK-${a[11]}`, a[11], a[1], a[3], a[2], 3, 'Normal', 'Waiting', a[12], isoNow(-16));
     }
   }
 
@@ -670,66 +562,6 @@ export function initializeAndRegisterHospitalRoutes(
       JSON.stringify(DEFAULT_SLOTS),
       isoNow()
     );
-  }
-
-  // Backfill EmergencyRequests from EmergencyRecords if empty
-  const emgReqCount = db.prepare('SELECT COUNT(*) AS c FROM EmergencyRequests').get() as { c: number };
-  if (emgReqCount.c === 0) {
-    const existingEmg = db.prepare('SELECT * FROM EmergencyRecords').all() as Array<{
-      emergency_id: string;
-      patient_id: string;
-      severity_score: number;
-      emergency_code: string;
-      chief_complaint: string;
-      assigned_doctor_id: string | null;
-      treatment_stage: string;
-      created_at: string;
-      updated_at: string;
-    }>;
-    const insertEmgReq = db.prepare(
-      `INSERT OR IGNORE INTO EmergencyRequests (emergency_id, patient_id, appointment_id, doctor_id, department_id, severity_score, priority_level, emergency_code, symptoms, triage_notes, triage_verified, treatment_stage, status, created_at, updated_at)
-       VALUES (?, ?, NULL, ?, 'DEPT-EMG', ?, ?, ?, ?, 'Triage nurse vital signs verified', 1, ?, ?, ?, ?)`
-    );
-    for (const e of existingEmg) {
-      const assignedDoc =
-        e.assigned_doctor_id === 'DOC-609' || e.assigned_doctor_id === 'DOC-610' || e.assigned_doctor_id === 'DOC-611'
-          ? e.assigned_doctor_id
-          : 'DOC-609';
-      insertEmgReq.run(
-        e.emergency_id,
-        e.patient_id,
-        assignedDoc,
-        e.severity_score,
-        e.severity_score >= 4 ? 'Critical' : 'Urgent',
-        e.emergency_code,
-        e.chief_complaint,
-        e.treatment_stage,
-        e.treatment_stage === 'Cleared' ? 'Resolved' : 'In Treatment',
-        e.created_at,
-        e.updated_at
-      );
-    }
-  }
-
-  // Backfill MedicalRecords & Notifications if empty
-  const medRecCount = db.prepare('SELECT COUNT(*) AS c FROM MedicalRecords').get() as { c: number };
-  if (medRecCount.c === 0) {
-    db.prepare(
-      `INSERT INTO MedicalRecords (record_id, patient_id, doctor_id, appointment_id, diagnosis, symptoms, prescription, notes, recorded_at)
-       VALUES ('REC-1001', 'PAT-2026-1025', 'DOC-609', 'APT-609', 'Acute viral pyrexia', 'Viral fever & body ache (3 days)', 'Paracetamol 500mg SOS, Oral hydration', 'Monitor temperature twice daily.', ?)`
-    ).run(isoNow(-15));
-  }
-
-  const notifCount = db.prepare('SELECT COUNT(*) AS c FROM Notifications').get() as { c: number };
-  if (notifCount.c === 0) {
-    db.prepare(
-      `INSERT INTO Notifications (notification_id, target_role, target_doctor_id, title, message, severity, is_read, created_at)
-       VALUES ('NTF-01', 'admin', NULL, 'Active Emergency Triage', 'CODE-CARDIAC active in Emergency Trauma. Priority Queue Rank 1.', 'Emergency', 0, ?)`
-    ).run(isoNow(-12));
-    db.prepare(
-      `INSERT INTO Notifications (notification_id, target_role, target_doctor_id, title, message, severity, is_read, created_at)
-       VALUES ('NTF-02', 'doctor', 'DOC-609', 'General Medicine Consultation Scheduled', 'Patient Pranav Joshi (GEN-209) booked at 10:30.', 'Info', 0, ?)`
-    ).run(isoNow(-8));
   }
 
   // -------------------------------------------------------------------------
@@ -2013,7 +1845,7 @@ export function initializeAndRegisterHospitalRoutes(
       const audio = await synthesizeEnglishVoice(text, voiceGender, emotion);
       res.json({
         ...audio,
-        provider: 'gemini-tts',
+        provider: 'gemini-3.8-flash-lite-tts',
       });
     } catch (err) {
       const errObj = err as {
@@ -2128,9 +1960,9 @@ export function initializeAndRegisterHospitalRoutes(
     }
 
     const doc = db
-      .prepare('SELECT doctor_id, full_name, department_id, avg_consult_minutes, status, is_active FROM Doctors WHERE doctor_id = ?')
+      .prepare('SELECT doctor_id, full_name, department_id, avg_consult_minutes, consultation_fee, status, is_active FROM Doctors WHERE doctor_id = ?')
       .get(doctorId) as
-      | { doctor_id: string; full_name: string; department_id: string; avg_consult_minutes: number; status: string; is_active: number }
+      | { doctor_id: string; full_name: string; department_id: string; avg_consult_minutes: number; consultation_fee: number; status: string; is_active: number }
       | undefined;
 
     if (!doc || doc.is_active !== 1 || doc.status === 'Off Shift') {
@@ -2235,11 +2067,18 @@ export function initializeAndRegisterHospitalRoutes(
       return;
     }
 
+    db.prepare(
+      `INSERT OR IGNORE INTO AppointmentPayments
+       (appointment_id, patient_id, doctor_id, amount, payment_method, payment_status, transaction_ref, paid_for_member, created_at)
+       VALUES (?, ?, ?, ?, 'QR Code', 'Pending Payment', '', '', ?)`
+    ).run(appointmentId, patientId, doctorId, Number(doc.consultation_fee || 0), now);
+
     res.status(201).json({
       appointment_id: appointmentId,
       queue_number: queueNumber,
       estimated_wait_minutes: estimatedWait,
       doctor_name: doc.full_name,
+      consultation_fee: Number(doc.consultation_fee || 0),
     });
   });
 
@@ -3203,6 +3042,29 @@ export function initializeAndRegisterHospitalRoutes(
     res.json({ ok: true });
   });
 
+  app.get('/api/public/ai-knowledge-status', (_req, res) => {
+    const snap = buildLiveHospitalKnowledgeSnapshot(db);
+    res.json({
+      live_sync_enabled: true,
+      hospital_name: snap.hospital_name,
+      last_manual_sync_at: getLastKnowledgeSyncAt(),
+      snapshot_at: snap.synced_at,
+      counts: snap.stats,
+    });
+  });
+
+  app.post('/api/admin/ai-knowledge/sync', requireRole('admin'), (_req, res) => {
+    clearClinicalAiNarrativeCache();
+    const syncedAt = markLiveKnowledgeSynced();
+    const snap = buildLiveHospitalKnowledgeSnapshot(db);
+    res.json({
+      ok: true,
+      synced_at: syncedAt,
+      counts: snap.stats,
+      message: 'AI assistant live hospital knowledge synchronized and caches refreshed.',
+    });
+  });
+
   app.post('/api/admin/reports', requireRole('admin'), (req: AuthedRequest, res) => {
     const reportType = String(req.body?.report_type || 'Hospital Snapshot Report').trim();
     const summaryJson = JSON.stringify(req.body?.summary || {});
@@ -3237,5 +3099,18 @@ export function initializeAndRegisterHospitalRoutes(
     requireAuth,
     requireRole,
     createNotification,
+  });
+
+  registerFeatureEnhancementRoutes(app, db, {
+    isoNow,
+    todayDate,
+    recalculateDepartmentWaitTimes,
+    requireAuth,
+    requireRole,
+    createNotification,
+    getDoctorSlotSchedule,
+    isValidDateStr,
+    isValidTimeStr,
+    nowTimeHHMM,
   });
 }
